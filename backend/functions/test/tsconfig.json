@@ -1,0 +1,13 @@
+{
+  // The unit tests, type-checked by `pnpm typecheck` (tsc -p test) and
+  // resolved by the linter's type-aware rules, which read the nearest
+  // tsconfig.json. allowJs types the scripts/*.mjs the tests import from
+  // their JSDoc, and the backend/payments modules those import.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "allowJs": true
+  },
+  "include": ["."]
+}

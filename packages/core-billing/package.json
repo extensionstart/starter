@@ -1,0 +1,35 @@
+{
+  "name": "@extensionstart/core-billing",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@extensionstart/core-ext": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@extensionstart/config": "workspace:*",
+    "@types/chrome": "^0.2.2",
+    "@types/react": "^19.1.12",
+    "eslint": "^9.30.0",
+    "react": "^19.1.1",
+    "typescript": "^5.9.2",
+    "vitest": "^4.1.10"
+  }
+}

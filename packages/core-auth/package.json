@@ -1,0 +1,37 @@
+{
+  "name": "@extensionstart/core-auth",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./supabase": "./src/supabase/index.ts",
+    "./shared-session": "./src/shared-session.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@supabase/supabase-js": ">=2.48.0",
+    "firebase": ">=10.4.0"
+  },
+  "peerDependenciesMeta": {
+    "@supabase/supabase-js": {
+      "optional": true
+    },
+    "firebase": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@extensionstart/config": "workspace:*",
+    "@supabase/supabase-js": "^2.48.0",
+    "@types/chrome": "^0.2.2",
+    "eslint": "^9.30.0",
+    "firebase": "^12.3.0",
+    "typescript": "^5.9.2",
+    "vitest": "^4.1.10"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../tooling/config/module.schema.json",
+  "id": "core-ext",
+  "title": "Extension core",
+  "description": "Framework-free stores, storage views, typed messaging, alarms and migrations for the MV3 service worker.",
+  "removable": false,
+  "files": ["packages/core-ext/**"],
+  "permissions": ["storage"]
+}

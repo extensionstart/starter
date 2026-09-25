@@ -1,0 +1,55 @@
+---
+/**
+ * The browser marks the install button uses, as one inline sprite
+ * (<use href="#logo-chrome">). Rendered once by the layout. Each mark is one
+ * color, currentColor, so it takes the button's text color in every tone
+ * and theme. The cut-outs are masks, which sit outside the symbols so every
+ * browser resolves them.
+ */
+// Chrome's segment edges: a tangent to the inner circle, three times around.
+const edge = "M24 14H48";
+---
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <mask id="logo-chrome-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">
+      <rect width="48" height="48" fill="#fff"></rect>
+      <circle cx="24" cy="24" r="11.5" fill="#000"></circle>
+      <path d={edge} stroke="#000" stroke-width="3"></path>
+      <path d={edge} stroke="#000" stroke-width="3" transform="rotate(120 24 24)"></path>
+      <path d={edge} stroke="#000" stroke-width="3" transform="rotate(240 24 24)"></path>
+    </mask>
+    <mask id="logo-edge-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">
+      <rect width="48" height="48" fill="#fff"></rect>
+      <path
+        d="M9 29c2-9 12-14 20-11 5 2 7 7 4 10-3 3-9 2-11-1 2 7 12 10 19 5"
+        fill="none"
+        stroke="#000"
+        stroke-width="5"
+        stroke-linecap="round"></path>
+    </mask>
+    <mask id="logo-firefox-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">
+      <rect width="48" height="48" fill="#fff"></rect>
+      <circle cx="25" cy="26" r="11" fill="#000"></circle>
+    </mask>
+  </defs>
+  <symbol id="logo-chrome" viewBox="0 0 48 48">
+    <circle cx="24" cy="24" r="22" fill="currentColor" mask="url(#logo-chrome-cut)"></circle>
+    <circle cx="24" cy="24" r="8" fill="currentColor"></circle>
+  </symbol>
+  <symbol id="logo-edge" viewBox="0 0 48 48">
+    <circle cx="24" cy="24" r="21" fill="currentColor" mask="url(#logo-edge-cut)"></circle>
+  </symbol>
+  <symbol id="logo-firefox" viewBox="0 0 48 48">
+    <circle cx="24" cy="24" r="21" fill="currentColor" mask="url(#logo-firefox-cut)"></circle>
+  </symbol>
+  <symbol id="logo-share" viewBox="0 0 24 24">
+    <path
+      d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"></path>
+  </symbol>
+</svg>

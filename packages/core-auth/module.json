@@ -1,0 +1,19 @@
+{
+  "$schema": "../../tooling/config/module.schema.json",
+  "id": "auth",
+  "title": "Auth core",
+  "description": "Auth strategies for both stacks: Google sign-in through chrome.identity, email/password, and anonymous-first linking.",
+  "removable": false,
+  "files": ["packages/core-auth/**"],
+  "env": [
+    {
+      "name": "WXT_API_URL",
+      "description": "extension env — the backend API base URL; sign-out calls its /auth/revoke (logout everywhere), so it stays when billing is dropped"
+    },
+    {
+      "name": "WXT_ANONYMOUS_AUTH",
+      "description": "'true' = anonymous-first: every install gets a guest uid; sign-in links in place (uid preserved)"
+    }
+  ],
+  "permissions": ["identity"]
+}

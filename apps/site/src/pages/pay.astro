@@ -1,0 +1,58 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { siteConfig } from "../site";
+
+/*
+ * Paddle checkout host (only used with the Paddle payment provider).
+ *
+ * The backend creates a transaction and Paddle builds its checkout.url from
+ * your "default payment link" — this page. Paddle.js here reads the ?_ptxn=
+ * parameter and opens the checkout overlay; card entry happens inside
+ * Paddle's iframe, never in your code. Setup:
+ *   1. src/site.ts → paddle.clientToken (Paddle > Developer tools >
+ *      Authentication, client-side token) and paddle.sandbox.
+ *   2. Paddle > Checkout > Checkout settings → default payment link =
+ *      https://<your-site>/pay (approve the domain under Website approval;
+ *      sandbox accepts test domains without approval).
+ * Stripe or Polar as your provider? This page just says it is unused.
+ */
+const { clientToken, sandbox } = siteConfig.paddle;
+---
+
+<Layout>
+  <section class="mx-auto w-full max-w-xl px-4 pt-24 pb-16 text-center sm:px-6">
+    <p class="eyebrow">Checkout</p>
+    <h1 class="mt-3 text-4xl tracking-tight text-neutral-950 dark:text-neutral-200">Secure checkout</h1>
+    {
+      clientToken !== "" ? (
+        <p id="pay-status" class="mx-auto mt-4 max-w-md text-neutral-600 dark:text-neutral-400">
+          Opening the secure checkout…
+        </p>
+      ) : (
+        <p class="mx-auto mt-4 max-w-md text-neutral-600 dark:text-neutral-400">
+          This page opens Paddle checkouts once <code>paddle.clientToken</code> is set in
+          <code>src/site.ts</code>. Using Stripe or Polar? You can remove it.
+        </p>
+      )
+    }
+  </section>
+
+  {
+    clientToken !== "" && (
+      <>
+        <script is:inline src="https://cdn.paddle.com/paddle/v2/paddle.js" />
+        <script is:inline define:vars={{ clientToken, sandbox }}>
+          if (sandbox) window.Paddle.Environment.set("sandbox");
+          window.Paddle.Initialize({ token: clientToken });
+          // Paddle.js auto-opens the checkout for ?_ptxn=<transaction id>.
+          // No parameter (someone opened /pay directly): say so instead of
+          // showing a spinner forever.
+          if (!new URLSearchParams(window.location.search).has("_ptxn")) {
+            document.getElementById("pay-status").textContent =
+              "Nothing to pay right now. Start a purchase from the extension.";
+          }
+        </script>
+      </>
+    )
+  }
+</Layout>

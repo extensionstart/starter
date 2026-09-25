@@ -1,0 +1,8 @@
+{
+  "$schema": "../../tooling/config/module.schema.json",
+  "id": "ui",
+  "title": "UI kit",
+  "description": "Material 3 primitives: Button, Card, TextField, Modal, ListItem, Badge, Skeleton, Toast; and the color palettes (palettes/*.css).",
+  "removable": false,
+  "files": ["packages/ui/**"]
+}

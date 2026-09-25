@@ -1,0 +1,55 @@
+/* Mono: black and white on neutral grays. The brand is the ink itself, so the
+   filled button is black in the light theme and white in the dark one.
+   How a palette works, and how to make your own: ember.css. */
+
+@theme {
+  /* Tailwind's stock colors are off: only the scales the kit declares exist. */
+  --color-*: initial;
+
+  /* Grays: the kit's gray steps with a trace of cool (265° oklch). */
+  --color-neutral-50: oklch(0.985 0.0012 265);
+  --color-neutral-100: oklch(0.97 0.0018 265);
+  --color-neutral-200: oklch(0.922 0.0048 265);
+  --color-neutral-300: oklch(0.87 0.0054 265);
+  --color-neutral-400: oklch(0.708 0.0066 265);
+  --color-neutral-500: oklch(0.556 0.0066 265);
+  --color-neutral-600: oklch(0.439 0.0066 265);
+  --color-neutral-700: oklch(0.371 0.0066 265);
+  --color-neutral-800: oklch(0.269 0.0054 265);
+  --color-neutral-900: oklch(0.215 0.0048 265);
+  --color-neutral-950: oklch(0.184 0.0031 265);
+
+  /* Brand scale: the grays themselves. */
+  --color-accent-50: var(--color-neutral-50);
+  --color-accent-100: var(--color-neutral-100);
+  --color-accent-200: var(--color-neutral-200);
+  --color-accent-300: var(--color-neutral-300);
+  --color-accent-400: var(--color-neutral-400);
+  --color-accent-500: var(--color-neutral-500);
+  --color-accent-600: var(--color-neutral-600);
+  --color-accent-700: var(--color-neutral-700);
+  --color-accent-800: var(--color-neutral-800);
+  --color-accent-900: var(--color-neutral-900);
+  --color-accent-950: var(--color-neutral-950);
+
+  /* Brand text on light surfaces. */
+  --color-accent-ink: var(--color-neutral-900);
+
+  /* Brand roles, light theme: near-black ink, a gray selection, a black button. */
+  --color-primary: var(--color-neutral-900);
+  --color-secondary: var(--color-neutral-200);
+  --color-secondary-foreground: var(--color-neutral-900);
+  --color-brand: var(--color-neutral-900);
+  --color-brand-foreground: #fff;
+}
+
+@layer base {
+  /* Brand roles, dark theme: the same roles turned over. */
+  .dark {
+    --color-primary: var(--color-neutral-100);
+    --color-secondary: var(--color-neutral-700);
+    --color-secondary-foreground: var(--color-neutral-100);
+    --color-brand: var(--color-neutral-100);
+    --color-brand-foreground: var(--color-neutral-900);
+  }
+}

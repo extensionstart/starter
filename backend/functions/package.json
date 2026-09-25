@@ -1,0 +1,41 @@
+{
+  "name": "@extensionstart/functions",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit && tsc -p test",
+    "lint": "eslint src test scripts",
+    "test": "vitest run --project unit",
+    "serve": "pnpm build && firebase emulators:start",
+    "firebase:deploy": "firebase deploy --only functions,firestore:rules --force && cd ../firebase-hosting && firebase deploy --only hosting",
+    "seed:stripe": "node ../payments/stripe/seed-products.mjs",
+    "seed:polar": "node ../payments/polar/seed-products.mjs",
+    "seed:paddle": "node ../payments/paddle/seed-products.mjs",
+    "stripe:webhook": "node ../payments/stripe/create-webhook.mjs",
+    "stripe:listen": "node scripts/stripe-listen.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-extensionstart \"vitest run --project rules\"",
+    "test:lifecycle": "vitest run --project lifecycle",
+    "doctor": "node scripts/doctor.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.0.11",
+    "firebase-admin": "^14.2.0",
+    "firebase-functions": "^7.4.0",
+    "hono": "^4.12.31",
+    "stripe": "^20.4.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "eslint": "^9.30.0",
+    "firebase": "^12.3.0",
+    "typescript": "^5.9.2",
+    "vitest": "^4.1.10"
+  }
+}

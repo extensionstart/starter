@@ -1,0 +1,25 @@
+{
+  "extends": ["./.wxt/tsconfig.json", "../../tooling/config/tsconfig.base.json"],
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "paths": {
+      // `paths` does not merge across extends — restate WXT's aliases
+      // (.wxt/tsconfig.json) before adding our own.
+      "@": ["."],
+      "@/*": ["./*"],
+      "~": ["."],
+      "~/*": ["./*"],
+      "@@": ["."],
+      "@@/*": ["./*"],
+      "~~": ["."],
+      "~~/*": ["./*"],
+      // Typecheck view of the build-time backend switch (wxt.config.ts).
+      // Both barrels are in the project, so the supabase stack typechecks too.
+      // TypeScript takes the first path that exists: a clone whose wizard
+      // pruned firebase resolves the supabase barrel.
+      "#backend": ["./entrypoints/background/firebase/index.ts", "./entrypoints/background/supabase/index.ts"]
+    }
+  }
+}

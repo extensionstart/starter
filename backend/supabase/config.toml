@@ -1,0 +1,11 @@
+# Supabase CLI project config. Run the CLI from backend/ (this directory is
+# the conventional ./supabase inside it): `cd backend && supabase link …`.
+project_id = "extensionstart"
+
+[functions.api]
+# The API authenticates in-app: bearer tokens on user routes, the payment
+# provider's signature on /billing/webhook, and /health, /billing/prices and
+# the /return pages are public. The platform-level JWT gate would break the
+# webhook and the public routes, exactly like the Firebase backend runs with
+# invoker: "public".
+verify_jwt = false

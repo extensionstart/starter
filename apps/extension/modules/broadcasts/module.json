@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../tooling/config/module.schema.json",
+  "id": "broadcasts",
+  "title": "Broadcasts",
+  "description": "Remote announcements: Firestore-mirrored banner messages with per-message dismissal. The wizard's Firebase step writes the first one (broadcasts/welcome) as the example.",
+  "files": [
+    "apps/extension/entrypoints/background/firebase/broadcasts.ts",
+    "apps/extension/entrypoints/background/supabase/broadcasts.ts",
+    "apps/extension/utils/broadcasts.ts",
+    "apps/extension/components/BroadcastBanner.tsx",
+    "apps/extension/modules/broadcasts/**"
+  ],
+  "wiring": [
+    "apps/extension/entrypoints/background/firebase/index.ts",
+    "apps/extension/entrypoints/background/supabase/index.ts",
+    "apps/extension/components/HubPage.tsx",
+    "apps/extension/e2e/extension.spec.ts"
+  ]
+}

@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "backend/*"
+  - "tooling/*"
+  # One level deep on purpose: tooling/npm-placeholders/* holds an npm name
+  # stub (tooling/npm-placeholders/README.md), not a workspace package.

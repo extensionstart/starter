@@ -1,0 +1,199 @@
+/**
+ * The paywall config: three questions, one object.
+ *
+ *   definePaywall({
+ *     features: { highlight: "free", summarize: { free: 5, per: "day" }, "export-pdf": "pro" },
+ *     trial:    { days: 14 },                                   // or false
+ *     prompt:   { after: { actions: 10, days: 3 }, cooldown: "1d" }, // or "first-run" | false
+ *   })
+ *
+ * 1. `features`: what is free and what is Pro. Every feature id the product
+ *    gates, with its own free allowance. This is the plan map.
+ * 2. `trial`: temporary Pro. No card by default (full Pro for N days from
+ *    install); `card: true` means the trial starts at checkout instead.
+ * 3. `prompt`: the nudge policy. A click on a locked feature always raises
+ *    the wall, and so does the use that spends an allowance; the prompt is
+ *    the extra ask after the product has shown its value.
+ *
+ * Every wall can be closed ("Maybe later" or the X), and closing one starts
+ * the prompt cooldown. Store-policy guard, enforced here (not in prose): a
+ * product with no free feature must declare `paidOnly: true`, and
+ * prep-store-submission then requires the listing disclosure.
+ */
+
+export type Period = "day" | "week" | "month" | "ever";
+
+interface FeatureOptions {
+  /** Needs an account (sync, cloud): the sign-in wall comes first. */
+  signin?: boolean;
+}
+
+/**
+ * - `"free"`: core, never gated; each use counts toward the prompt.
+ * - `"pro"` / `{ pro: true }`: Pro only; a click raises the wall (reason "pro").
+ * - `{ free: N, per }`: N free uses per period, unlimited on Pro (reason "limit").
+ * - `{ credits: N }`: consumes N server-metered credits on any plan (reason "credits").
+ */
+export type FeatureRule =
+  | "free"
+  | "pro"
+  | ({ pro: true } & FeatureOptions)
+  | ({ free: number; per: Period } & FeatureOptions)
+  | ({ credits: number } & FeatureOptions);
+
+export interface TrialConfig {
+  /** Days of full Pro. */
+  days: number;
+  /** Trial starts at checkout (card collected) instead of at install. @default false */
+  card?: boolean;
+  /** Days before the end when TrialBanner starts the countdown. @default 3 */
+  notice?: number;
+}
+
+export interface PromptConfig {
+  /** Show the upgrade prompt once this much value happened, whichever first. */
+  after?: { actions?: number; days?: number };
+  /** Quiet period after "Maybe later": "30m", "12h", "1d", "7d". @default "1d" */
+  cooldown?: string;
+}
+
+export interface PaywallConfig<Id extends string = string> {
+  features: Record<Id, FeatureRule>;
+  /** @default false (no trial) */
+  trial?: TrialConfig | false;
+  /**
+   * `"first-run"`: the offer is visible from the first session (dismissible).
+   * An object: after N actions or N days. `false`/omitted: no nudge; walls
+   * only from locked clicks, spent allowances, or `open()`.
+   */
+  prompt?: PromptConfig | "first-run" | false;
+  /** No free plan at all: allowed, but the store listing must say so. */
+  paidOnly?: boolean;
+}
+
+/* ---------------- resolved (internal) shape ---------------- */
+
+export type FeatureKind = "free" | "pro" | "limited" | "credits";
+
+export interface Feature {
+  id: string;
+  kind: FeatureKind;
+  /** limited: free uses per period. */
+  limit: number | null;
+  per: Period | null;
+  /** credits: cost per use. */
+  credits: number | null;
+  signin: boolean;
+}
+
+export interface ResolvedTrial {
+  days: number;
+  card: boolean;
+  notice: number;
+}
+
+export interface ResolvedPrompt {
+  afterActions: number | null;
+  afterDays: number | null;
+  cooldownMs: number;
+}
+
+export interface ResolvedConfig {
+  features: Record<string, Feature>;
+  trial: ResolvedTrial | null;
+  prompt: ResolvedPrompt | null;
+  paidOnly: boolean;
+}
+
+const DURATION_UNITS: Record<string, number> = {
+  m: 60_000,
+  h: 3_600_000,
+  d: 86_400_000,
+};
+
+/** "30m" | "12h" | "1d" | "7d" → milliseconds. */
+export function parseDuration(value: string): number {
+  const match = /^(\d+)([mhd])$/.exec(value.trim());
+  if (!match) throw new Error(`[paywall] bad duration "${value}" (use e.g. "30m", "12h", "1d")`);
+  return Number(match[1]) * (DURATION_UNITS[match[2] as string] as number);
+}
+
+function isPositiveInt(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
+function resolveFeature(id: string, rule: FeatureRule): Feature {
+  const base = { id, limit: null, per: null, credits: null, signin: false };
+  if (rule === "free") return { ...base, kind: "free" };
+  if (rule === "pro") return { ...base, kind: "pro" };
+  if (typeof rule !== "object" || rule === null) {
+    throw new Error(`[paywall] feature "${id}": unknown rule ${String(rule)}`);
+  }
+  const options = { signin: rule.signin === true };
+  if ("free" in rule) {
+    if (!isPositiveInt(rule.free)) throw new Error(`[paywall] feature "${id}": free must be a positive integer`);
+    if (!["day", "week", "month", "ever"].includes(rule.per)) {
+      throw new Error(`[paywall] feature "${id}": per must be "day" | "week" | "month" | "ever"`);
+    }
+    return { ...base, ...options, kind: "limited", limit: rule.free, per: rule.per };
+  }
+  if ("credits" in rule) {
+    if (!isPositiveInt(rule.credits)) throw new Error(`[paywall] feature "${id}": credits must be a positive integer`);
+    return { ...base, ...options, kind: "credits", credits: rule.credits };
+  }
+  if ("pro" in rule && rule.pro === true) return { ...base, ...options, kind: "pro" };
+  throw new Error(`[paywall] feature "${id}": unknown rule shape`);
+}
+
+/** Days of a card trial (started at checkout), for the pricing CTA; 0 when the trial is no-card or absent. */
+export function cardTrialDays(config: PaywallConfig): number {
+  const trial = config.trial;
+  return trial !== undefined && trial !== false && trial.card === true ? trial.days : 0;
+}
+
+/** Validates and normalizes. Throws on anything the engine cannot honor. */
+export function resolveConfig(config: PaywallConfig): ResolvedConfig {
+  const ids = Object.keys(config.features ?? {});
+  if (ids.length === 0) throw new Error("[paywall] features: list at least one feature");
+  const features: Record<string, Feature> = {};
+  for (const id of ids) features[id] = resolveFeature(id, config.features[id] as FeatureRule);
+
+  const paidOnly = config.paidOnly === true;
+  const hasFreePath = ids.some((id) => features[id]?.kind === "free" || features[id]?.kind === "limited");
+  if (!hasFreePath && !paidOnly) {
+    throw new Error(
+      "[paywall] no free or limited feature: core functionality must work before the wall. If the whole product is paid, set paidOnly: true and disclose it in the store listing.",
+    );
+  }
+
+  let trial: ResolvedTrial | null = null;
+  if (config.trial !== undefined && config.trial !== false) {
+    if (!isPositiveInt(config.trial.days)) throw new Error("[paywall] trial.days must be a positive integer");
+    const notice = config.trial.notice ?? Math.min(3, config.trial.days);
+    if (!Number.isInteger(notice) || notice < 0 || notice > config.trial.days) {
+      throw new Error("[paywall] trial.notice must be between 0 and trial.days");
+    }
+    trial = { days: config.trial.days, card: config.trial.card === true, notice };
+  }
+
+  let prompt: ResolvedPrompt | null = null;
+  if (config.prompt === "first-run") {
+    prompt = { afterActions: 0, afterDays: 0, cooldownMs: parseDuration("1d") };
+  } else if (config.prompt !== undefined && config.prompt !== false) {
+    const after = config.prompt.after ?? {};
+    const afterActions = after.actions ?? null;
+    const afterDays = after.days ?? null;
+    if (afterActions === null && afterDays === null) {
+      throw new Error('[paywall] prompt.after needs actions and/or days (or use "first-run" / false)');
+    }
+    if (afterActions !== null && (!Number.isInteger(afterActions) || afterActions < 0)) {
+      throw new Error("[paywall] prompt.after.actions must be a non-negative integer");
+    }
+    if (afterDays !== null && (!Number.isInteger(afterDays) || afterDays < 0)) {
+      throw new Error("[paywall] prompt.after.days must be a non-negative integer");
+    }
+    prompt = { afterActions, afterDays, cooldownMs: parseDuration(config.prompt.cooldown ?? "1d") };
+  }
+
+  return { features, trial, prompt, paidOnly };
+}

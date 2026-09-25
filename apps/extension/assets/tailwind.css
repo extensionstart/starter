@@ -1,0 +1,259 @@
+@import "tailwindcss";
+/* The color palette: the gray and brand scales and the brand roles. One of
+   packages/ui/palettes/ (ember, blue, violet, teal, pink, mono); the setup
+   wizard's Color palette question rewrites this line. */
+@import "../../../packages/ui/palettes/ember.css";
+
+/* Workspace packages are outside this app's auto-detected content root. */
+@source "../../../packages/ui/src";
+@source "../../../packages/paywall/src"; /* module:paywall */
+
+/* Class-based dark mode so the theme setting can override the OS —
+   utils/theme.ts toggles `.dark` on the page's <html> (or a content
+   script's shadow wrapper). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+ * ExtensionStart design tokens
+ *
+ * Color model: one gray scale (neutral) and one brand scale (accent), both
+ * from the palette imported above, plus three semantic intents (success /
+ * warning / danger) declared below. To rebrand, pick another palette, or
+ * copy one and change its values. The stock Tailwind palette is off, so
+ * raw palette utilities (`bg-blue-600`, `text-gray-500`, `bg-purple-400`,
+ * …) do not compile — use the token scales instead.
+ *
+ * Components use the color roles (background, foreground, muted-foreground,
+ * border, primary, brand…), which flip with the theme on their own. Raw
+ * steps are for illustrations only.
+ *
+ * Radius convention, the Material 3 shape scale:
+ *   rounded-sm   → 4px, extra-small: text fields, snackbars, menus
+ *   rounded-lg   → 8px, small: chips
+ *   rounded-xl   → 12px, medium: cards, option rows
+ *   rounded-2xl  → 16px, large: sheets and large containers
+ *   rounded-3xl  → 28px, extra-large: dialogs
+ *   rounded-full → buttons, segmented buttons, pills, avatars
+ *
+ * Fonts: @font-face lives in @extensionstart/ui/fonts.css, imported by HTML
+ * surfaces only —
+ * never by the content script. Shadow UI on host pages falls back to the
+ * system stack by design (shipping font files to every page would need
+ * web_accessible_resources and a per-page fetch).
+ * ------------------------------------------------------------------------- */
+
+@theme {
+  /* The palette cleared the stock colors; these join its two scales. */
+  --color-white: #fff;
+  --color-black: #000;
+
+  /* Semantic: success (Google Green; 950 extrapolated). Status only. */
+  --color-success-50: #e6f4ea;
+  --color-success-100: #ceead6;
+  --color-success-200: #a8dab5;
+  --color-success-300: #81c995;
+  --color-success-400: #5bb974;
+  --color-success-500: #34a853;
+  --color-success-600: #1e8e3e;
+  --color-success-700: #188038;
+  --color-success-800: #137333;
+  --color-success-900: #0d652d;
+  --color-success-950: #07401c;
+
+  /* Semantic: warning (Google Yellow; 950 extrapolated). Yellow never
+     passes as text before 950 — tinted chips use warning-950 ink. */
+  --color-warning-50: #fef7e0;
+  --color-warning-100: #feefc3;
+  --color-warning-200: #fde293;
+  --color-warning-300: #fdd663;
+  --color-warning-400: #fcc934;
+  --color-warning-500: #fbbc04;
+  --color-warning-600: #f9ab00;
+  --color-warning-700: #f29900;
+  --color-warning-800: #ea8600;
+  --color-warning-900: #e37400;
+  --color-warning-950: #a04a00;
+
+  /* Semantic: danger (Google Red; 950 extrapolated). */
+  --color-danger-50: #fce8e6;
+  --color-danger-100: #fad2cf;
+  --color-danger-200: #f6aea9;
+  --color-danger-300: #f28b82;
+  --color-danger-400: #ee675c;
+  --color-danger-500: #ea4335;
+  --color-danger-600: #d93025;
+  --color-danger-700: #c5221f;
+  --color-danger-800: #b31412;
+  --color-danger-900: #a50e0e;
+  --color-danger-950: #680606;
+
+  /* Typography — the Google trio, bundled in @extensionstart/ui/fonts.css; no CDN.
+     Display carries headings, Sans carries body/UI, Code carries uids,
+     shortcuts, and stats. In the content script the faces are absent and
+     these stacks resolve to the system fallbacks. */
+  --font-sans:
+    "Google Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display:
+    "Google Sans Flex", "Google Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Google Sans Code", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Radius scale — see convention at the top of this file. */
+  --radius-*: initial;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  /* M3 extra-large: dialogs. */
+  --radius-3xl: 1.75rem;
+
+  /* M3 easing: standard for state changes and small moves, emphasized
+     decelerate for elements entering the screen. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+
+  /* The one entrance, for transient chrome (the on-page status card): a
+     fade and a 16px rise, emphasized decelerate. `animate-enter`. */
+  --animate-enter: enter 200ms var(--ease-emphasized-decelerate) both;
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(1rem);
+    }
+  }
+
+  /* Spacing base unit: all spacing/sizing utilities derive from this. */
+  --spacing: 0.25rem;
+}
+
+/* ---------------------------------------------------------------------------
+ * Color roles: what components color with. Each holds the light value here
+ * and the dark value in the `.dark` rule below, which redefines the same
+ * variables wherever the theme class sits (<html> in extension pages, the
+ * shadow wrapper on web pages), so component code never pairs a class with
+ * a `dark:` twin. The names are shadcn/ui's where the meaning is the same;
+ * `X-foreground` is the text that sits on `X`. The brand roles (primary,
+ * secondary, brand) come from the palette; the rest are here and follow
+ * its gray scale.
+ *
+ *   background / foreground       the page and its text
+ *   muted-foreground              secondary text, icons, captions
+ *   card                          a raised card (the on-page status card)
+ *   muted                         quiet fills: skeletons, avatars, badges
+ *   border                        dividers and card edges
+ *   input                         text-field and outlined-control edges
+ *   primary                       brand ink: links, text buttons, selection,
+ *                                 focus; readable on every surface
+ *   secondary / -foreground       a selected row, the brand tint
+ *   brand / -foreground           the filled button and its label, the
+ *                                 brand at full strength
+ *   destructive / -foreground     errors
+ *   success / -foreground         a success tint and its text
+ *   warning / -foreground         a warning tint and its text (yellow only
+ *                                 reads as text at warning-950)
+ *
+ * A tint's edge is its foreground at 20%: `border-success-foreground/20`.
+ * ------------------------------------------------------------------------- */
+@theme {
+  --color-background: var(--color-neutral-50);
+  --color-foreground: var(--color-neutral-900);
+  --color-muted-foreground: var(--color-neutral-600);
+  --color-card: var(--color-neutral-100);
+  --color-muted: color-mix(in oklab, var(--color-neutral-200), var(--color-neutral-300));
+  --color-border: var(--color-neutral-300);
+  --color-input: var(--color-neutral-500);
+  --color-destructive: var(--color-danger-700);
+  --color-destructive-foreground: var(--color-white);
+  --color-success: var(--color-success-50);
+  --color-success-foreground: var(--color-success-800);
+  --color-warning: var(--color-warning-50);
+  --color-warning-foreground: var(--color-warning-950);
+}
+
+@layer base {
+  /* color-scheme themes scrollbars and native controls. */
+  :root,
+  :host {
+    color-scheme: light;
+  }
+
+  /* The dark value of every role here (the palette has the brand roles'). */
+  .dark {
+    color-scheme: dark;
+    --color-background: var(--color-neutral-900);
+    --color-foreground: var(--color-neutral-100);
+    --color-muted-foreground: var(--color-neutral-400);
+    --color-card: color-mix(in oklab, var(--color-neutral-900), var(--color-neutral-800));
+    --color-muted: var(--color-neutral-700);
+    --color-border: var(--color-neutral-700);
+    --color-input: var(--color-neutral-400);
+    --color-destructive: var(--color-danger-300);
+    --color-destructive-foreground: var(--color-danger-950);
+    --color-success: var(--color-success-950);
+    --color-success-foreground: var(--color-success-200);
+    --color-warning: var(--color-warning-950);
+    --color-warning-foreground: var(--color-warning-200);
+  }
+
+  /* The page behind every surface is the background too: a dialog that
+     grows the popup, or a short tab in the side panel, otherwise shows the
+     browser's white under a dark UI. */
+  html {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+
+  /* Headings: the display face at medium weight — hierarchy comes from
+     size and tone, not extra boldness. Body stays at 400. */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+    font-weight: 500;
+  }
+}
+
+/* M3 state layer: an overlay in the content color over the container and
+   under the content, 8% on hover, 10% while pressed or focused. The element
+   needs a position (relative or absolute). */
+@utility state-layer {
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-color: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms var(--ease-standard);
+  }
+  &:hover::before {
+    opacity: 0.08;
+  }
+  &:active::before,
+  &:focus-visible::before {
+    opacity: 0.1;
+  }
+}
+
+/* M3 focus ring: 3px in primary, 2px outside the element (a label shows it
+   for the input it wraps). focus-ring-inset draws it 3px inside, for tabs,
+   list rows, and segments that sit edge to edge. */
+@utility focus-ring {
+  &:focus-visible,
+  &:has(:focus-visible) {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+@utility focus-ring-inset {
+  &:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: -3px;
+  }
+}

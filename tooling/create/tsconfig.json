@@ -1,0 +1,19 @@
+{
+  // The wizard is plain JavaScript with JSDoc types: tsc checks the code
+  // that ships (index.js, lib) without emitting anything. Not strict yet
+  // (implicit any is allowed). The tests' fakes implement only what each
+  // test calls, so they run rather than typecheck.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["index.js", "lib", "eslint.config.js"]
+}

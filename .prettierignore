@@ -1,0 +1,18 @@
+# Prettier also reads .gitignore; this file adds what is tracked but not
+# formatted by Prettier.
+
+
+# Build output ignored by the backend folders' own .gitignore files.
+backend/functions/lib/
+backend/firebase-hosting/.stage/
+
+# Lockfiles, and the return pages sync-core embeds as strings.
+pnpm-lock.yaml
+**/package-lock.json
+backend/supabase/functions/api/return-pages.ts
+
+# Prose and page templates are written by hand.
+**/*.md
+**/*.mdx
+**/*.astro
+**/*.html

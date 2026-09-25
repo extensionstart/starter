@@ -1,0 +1,30 @@
+{
+  "name": "create-extstart",
+  "version": "0.4.0",
+  "description": "ExtensionStart setup wizard \u2014 configures and prunes your clone of the kit in place. Run with `pnpm create extstart`.",
+  "homepage": "https://extensionstart.com",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bin": {
+    "create-extstart": "./index.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "eslint": "^9.30.0",
+    "globals": "^14.0.0",
+    "typescript": "^5.9.2"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  }
+}

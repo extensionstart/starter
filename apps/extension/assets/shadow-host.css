@@ -1,0 +1,32 @@
+/*
+ * The shadow host of every mountShadowUi mount (utils/shadow-ui.tsx).
+ *
+ * WXT resets the host with `:host { all: initial !important }`. These
+ * rules follow it in the same shadow stylesheet, so they win on order, and
+ * as important declarations from inside the shadow tree they also beat the
+ * page's own CSS, inline styles included (for important declarations the
+ * inner context wins the cascade). The host is a 0 by 0 fixed box in the
+ * viewport corner that paints nothing itself; the UI inside positions
+ * against the viewport with `fixed`, like the status card.
+ *
+ * mountShadowUi also promotes the host into the browser's top layer
+ * (Popover API), where z-index no longer applies and every page layer
+ * renders beneath it. The maximum z-index below is the fallback for
+ * browsers without the API (Firefox before 125).
+ */
+:host {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: visible !important;
+  background: transparent !important;
+  display: block !important;
+  z-index: 2147483647 !important;
+}

@@ -1,0 +1,54 @@
+/* Pink: a hot pink with white button labels, on rosy grays.
+   How a palette works, and how to make your own: ember.css. */
+
+@theme {
+  /* Tailwind's stock colors are off: only the scales the kit declares exist. */
+  --color-*: initial;
+
+  /* Grays: the kit's gray steps, tinted toward the pink (350° oklch). */
+  --color-neutral-50: oklch(0.985 0.002 350);
+  --color-neutral-100: oklch(0.97 0.003 350);
+  --color-neutral-200: oklch(0.922 0.008 350);
+  --color-neutral-300: oklch(0.87 0.009 350);
+  --color-neutral-400: oklch(0.708 0.011 350);
+  --color-neutral-500: oklch(0.556 0.011 350);
+  --color-neutral-600: oklch(0.439 0.011 350);
+  --color-neutral-700: oklch(0.371 0.011 350);
+  --color-neutral-800: oklch(0.269 0.009 350);
+  --color-neutral-900: oklch(0.215 0.008 350);
+  --color-neutral-950: oklch(0.184 0.0052 350);
+
+  /* Brand scale: Tailwind CSS's pink (MIT). */
+  --color-accent-50: oklch(97.1% 0.014 343.198);
+  --color-accent-100: oklch(94.8% 0.028 342.258);
+  --color-accent-200: oklch(89.9% 0.061 343.231);
+  --color-accent-300: oklch(82.3% 0.12 346.018);
+  --color-accent-400: oklch(71.8% 0.202 349.761);
+  --color-accent-500: oklch(65.6% 0.241 354.308);
+  --color-accent-600: oklch(59.2% 0.249 0.584);
+  --color-accent-700: oklch(52.5% 0.223 3.958);
+  --color-accent-800: oklch(45.9% 0.187 3.815);
+  --color-accent-900: oklch(40.8% 0.153 2.432);
+  --color-accent-950: oklch(28.4% 0.109 3.907);
+
+  /* Brand text on light surfaces: 700 darkened toward 950. */
+  --color-accent-ink: color-mix(in oklab, var(--color-accent-700), var(--color-accent-950) 35%);
+
+  /* Brand roles, light theme. The filled button (brand) uses the 600 step,
+     where a white label reads at 4.5:1 or better; it stays the same in the
+     dark theme. */
+  --color-primary: var(--color-accent-ink);
+  --color-secondary: var(--color-accent-100);
+  --color-secondary-foreground: var(--color-accent-ink);
+  --color-brand: var(--color-accent-600);
+  --color-brand-foreground: #fff;
+}
+
+@layer base {
+  /* Brand roles, dark theme. */
+  .dark {
+    --color-primary: var(--color-accent-400);
+    --color-secondary: var(--color-accent-950);
+    --color-secondary-foreground: var(--color-accent-200);
+  }
+}

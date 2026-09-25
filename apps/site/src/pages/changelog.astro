@@ -1,0 +1,48 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { siteConfig } from "../site";
+
+/*
+ * CHANGELOG — a plain static list, on purpose. Add a new entry to the TOP
+ * of the array for each release; no content collections, no markdown
+ * pipeline to maintain. A broadcast announcing a release (Firestore
+ * `broadcasts`, see the broadcasts guide) can link here.
+ */
+const releases: Array<{ version: string; date: string; notes: string[] }> = [
+  {
+    version: "1.0.0",
+    date: "[FILL IN: release date]",
+    notes: ["Initial release."],
+  },
+];
+---
+
+<Layout title="Changelog" description={`Release history for the ${siteConfig.name} browser extension.`}>
+  <section class="mx-auto w-full max-w-3xl px-4 pt-16 pb-20 sm:px-6">
+    <p class="eyebrow">Releases</p>
+    <h1 class="mt-3 text-4xl tracking-tight text-neutral-950 sm:text-5xl dark:text-neutral-200">Changelog</h1>
+    <p class="mt-2 text-sm text-neutral-500 dark:text-neutral-400">
+      What changed in each release of {siteConfig.name}.
+    </p>
+
+    <div class="mt-10 space-y-10">
+      {
+        releases.map((release) => (
+          <article>
+            <h2 class="text-xl text-neutral-900 dark:text-neutral-200">
+              v{release.version}
+              <span class="ml-2 font-mono text-xs text-neutral-500 dark:text-neutral-400">
+                {release.date}
+              </span>
+            </h2>
+            <ul class="prose-site mt-3 list-disc space-y-1.5 pl-5">
+              {release.notes.map((note) => (
+                <li>{note}</li>
+              ))}
+            </ul>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+</Layout>

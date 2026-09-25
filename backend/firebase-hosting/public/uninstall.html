@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Uninstalled</title>
+    <!--
+      Uninstall survey. Opened by the browser via runtime.setUninstallURL
+      (see apps/extension/entrypoints/background/uninstall.ts). Anonymous by
+      design: the query string carries version/browser/days/plan only, never
+      a uid or email. Answers POST once to the /uninstall route.
+
+      No third-party scripts, no ads, no sign-in — keep it that way; pages
+      that load trackers at uninstall time are the reason this API has a bad
+      reputation.
+
+      The look is page.css, the checkout return pages' stylesheet; the form
+      and its colors are below. A value marked palette names its token (see
+      page.css).
+    -->
+    <link rel="stylesheet" href="/page.css" />
+    <style>
+      :root {
+        --panel: #fff;
+        --line-strong: oklch(0.87 0.009 85); /* palette: neutral-300 */
+        --link: #dd2c00; /* palette: accent-800 */
+        --accent: #ff8a00; /* palette: brand */
+        --accent-ink: #141210; /* palette: brand-foreground */
+        --accent-tint: #fff6e5; /* palette: accent-50 */
+        --accent-line: #ffd98f; /* palette: accent-200 */
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --panel: oklch(0.215 0.008 70); /* palette: neutral-900 */
+          --line-strong: oklch(0.371 0.011 72); /* palette: neutral-700 */
+          --link: #ff9e2c; /* palette: accent-400 */
+          --accent: #ff8a00; /* palette dark: brand */
+          --accent-ink: #141210; /* palette dark: brand-foreground */
+          --accent-tint: #3a2004; /* palette: accent-950 */
+          --accent-line: rgba(255, 138, 0, 0.35); /* palette: accent-500 / 35% */
+        }
+      }
+      /* A long form: it starts at the top of the page, and only its header is centered. */
+      body {
+        min-height: 100vh;
+        flex-direction: row;
+        justify-content: center;
+        padding: 64px 24px;
+      }
+      main {
+        max-width: 32rem;
+        margin: 0;
+        text-align: start;
+        animation: none;
+      }
+      header { text-align: center; }
+      a { color: var(--link); text-underline-offset: 3px; }
+      .reinstall { margin: 12px 0 0; font-size: 15px; color: var(--body); }
+      .note {
+        margin: 28px 0 0;
+        padding: 14px 16px;
+        border: 1px solid var(--accent-line);
+        border-radius: 12px;
+        background: var(--accent-tint);
+        font-size: 14px;
+        line-height: 1.55;
+      }
+      form { margin-top: 40px; }
+      fieldset { border: 0; padding: 0; margin: 0; }
+      legend {
+        padding: 0;
+        margin-bottom: 12px;
+        font-family: "Google Sans Flex", "Google Sans", ui-sans-serif, system-ui, sans-serif;
+        font-size: 18px;
+        font-weight: 500;
+      }
+      legend span { font-family: "Google Sans", ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 400; color: var(--muted); }
+      label.option {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        margin-bottom: 8px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel);
+        font-size: 15px;
+        cursor: pointer;
+        transition: border-color 150ms, background-color 150ms;
+      }
+      label.option:hover { border-color: var(--line-strong); }
+      label.option:has(input:checked) { border-color: var(--accent); background: var(--accent-tint); }
+      input[type="radio"] {
+        appearance: none;
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        border: 1.5px solid var(--muted);
+        border-radius: 50%;
+      }
+      input[type="radio"]:checked { border-color: var(--accent); }
+      input[type="radio"]:checked::after {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      input[type="radio"]:focus-visible,
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        min-height: 88px;
+        margin-top: 16px;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        color: var(--ink);
+        font: inherit;
+        font-size: 15px;
+        resize: vertical;
+        transition: border-color 150ms;
+      }
+      textarea::placeholder { color: var(--muted); }
+      textarea:focus { outline: none; border-color: var(--accent); }
+      button {
+        margin-top: 20px;
+        padding: 10px 24px;
+        border: 0;
+        border-radius: 9999px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: opacity 150ms;
+      }
+      button:disabled { opacity: 0.45; cursor: default; }
+      .fine { margin: 16px 0 0; padding-top: 0; border-top: 0; }
+      .done {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+        margin-top: 40px;
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel);
+      }
+      .done .mark { width: 40px; height: 40px; margin: 0; flex: none; }
+      .done .mark svg { width: 20px; height: 20px; }
+      .done h2 {
+        margin: 0;
+        font-family: "Google Sans Flex", "Google Sans", ui-sans-serif, system-ui, sans-serif;
+        font-size: 20px;
+        font-weight: 500;
+        line-height: 1.3;
+      }
+      .done p { margin: 4px 0 0; color: var(--body); font-size: 15px; }
+      [hidden] { display: none !important; }
+      @media (max-width: 480px) {
+        body { padding-top: 48px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z" /></svg>
+        </div>
+        <p class="eyebrow">Uninstalled</p>
+        <h1>The extension was uninstalled</h1>
+        <p class="lead">You're all set. Nothing else runs on your machine.</p>
+        <p class="reinstall" id="reinstall" hidden>
+          Didn't mean to? <a id="reinstall-link" href="#">Reinstall it from the store</a>.
+        </p>
+      </header>
+      <p class="note" id="billing-note" hidden>
+        Uninstalling does not cancel your subscription. To cancel, reinstall
+        and open Account &rarr; Manage billing, or email support from your
+        account email.
+      </p>
+
+      <form id="survey">
+        <fieldset>
+          <legend>What made you uninstall? <span>Optional, one click</span></legend>
+          <label class="option"><input type="radio" name="reason" value="broke" /> It broke or slowed down pages I use</label>
+          <label class="option"><input type="radio" name="reason" value="price" /> Too expensive, or didn't want to pay</label>
+          <label class="option"><input type="radio" name="reason" value="unclear" /> I didn't understand how to use it</label>
+          <label class="option"><input type="radio" name="reason" value="alternative" /> I found a better alternative</label>
+          <label class="option"><input type="radio" name="reason" value="privacy" /> Privacy concerns</label>
+          <label class="option"><input type="radio" name="reason" value="accident" /> Installed by accident, or just testing</label>
+          <label class="option"><input type="radio" name="reason" value="other" /> Another reason</label>
+        </fieldset>
+        <textarea id="details" aria-label="Details" placeholder="Anything we could have done better? (optional)"></textarea>
+        <button type="submit" id="send" disabled>Send</button>
+        <p class="fine">This survey is anonymous: no account, email, or browsing data is attached.</p>
+      </form>
+
+      <div class="done" id="done" role="status" hidden>
+        <div class="mark success" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+        </div>
+        <div>
+          <h2>Thank you</h2>
+          <p>Your answer helps decide what gets fixed next. You can close this tab.</p>
+          <p id="done-reinstall" hidden>
+            Changed your mind? <a id="done-reinstall-link" href="#">Reinstall it from the store</a>.
+          </p>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      // The API lives on this project's Cloud Functions. <project>.web.app and
+      // <project>.firebaseapp.com both start with the project id; if you serve
+      // this page from a custom domain, hardcode your functions URL here.
+      var API_URL =
+        "https://us-central1-" + location.hostname.split(".")[0] + ".cloudfunctions.net/api/uninstall";
+
+      var params = new URLSearchParams(location.search);
+      var form = document.getElementById("survey");
+      var send = document.getElementById("send");
+      var details = document.getElementById("details");
+
+      // Reinstall links appear only when the extension passed its listing URL
+      // (an https store page — never render arbitrary schemes).
+      var store = params.get("s") || "";
+      if (store.indexOf("https://") === 0) {
+        ["", "done-"].forEach(function (prefix) {
+          document.getElementById(prefix + "reinstall").hidden = false;
+          document.getElementById(prefix + "reinstall-link").href = store;
+        });
+      }
+
+      // Paying (or trialing) users need to know uninstall !== cancel.
+      if (params.get("p") === "paid" || params.get("p") === "trial") {
+        document.getElementById("billing-note").hidden = false;
+      }
+
+      form.addEventListener("change", function () {
+        send.disabled = form.reason.value === "";
+        details.placeholder =
+          form.reason.value === "alternative"
+            ? "Which one? (optional)"
+            : "Anything we could have done better? (optional)";
+      });
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (form.reason.value === "") return;
+        send.disabled = true;
+        send.textContent = "Sending…";
+        fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            reason: form.reason.value,
+            details: details.value.trim() || undefined,
+            version: params.get("v") || undefined,
+            browser: params.get("b") || undefined,
+            plan: params.get("p") || undefined,
+            daysInstalled: params.get("d") === null ? undefined : Number(params.get("d")),
+          }),
+        })
+          .catch(function () {})
+          .then(function () {
+            form.hidden = true;
+            document.getElementById("done").hidden = false;
+          });
+      });
+    </script>
+  </body>
+</html>

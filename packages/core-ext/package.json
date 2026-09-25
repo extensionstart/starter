@@ -1,0 +1,23 @@
+{
+  "name": "@extensionstart/core-ext",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/chrome-mock.ts",
+    "./testing/setup": "./src/testing/setup.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@extensionstart/config": "workspace:*",
+    "@types/chrome": "^0.2.2",
+    "eslint": "^9.30.0",
+    "typescript": "^5.9.2",
+    "vitest": "^4.1.10"
+  }
+}

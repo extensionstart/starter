@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../tooling/config/module.schema.json",
+  "id": "sidepanel",
+  "title": "Side panel surface",
+  "description": "Chromium side-panel surface: the same AccountHub UI docked in Chrome's side panel, opened by the toolbar icon (sidePanel permission + setPanelBehavior). Firefox builds already exclude it. Drop it if your product is popup-only.",
+  "files": ["apps/extension/entrypoints/sidepanel/**", "apps/extension/modules/sidepanel/**"],
+  "wiring": [
+    "apps/extension/entrypoints/background/index.ts",
+    "apps/extension/entrypoints/background/paywall.ts",
+    "apps/extension/utils/hub-presence.ts",
+    "apps/extension/e2e/extension.spec.ts"
+  ],
+  "permissions": ["sidePanel"]
+}

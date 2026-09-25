@@ -1,0 +1,54 @@
+/* Teal: a deep teal with white button labels, on green-gray grays.
+   How a palette works, and how to make your own: ember.css. */
+
+@theme {
+  /* Tailwind's stock colors are off: only the scales the kit declares exist. */
+  --color-*: initial;
+
+  /* Grays: the kit's gray steps, tinted toward the teal (185° oklch). */
+  --color-neutral-50: oklch(0.985 0.002 185);
+  --color-neutral-100: oklch(0.97 0.003 185);
+  --color-neutral-200: oklch(0.922 0.008 185);
+  --color-neutral-300: oklch(0.87 0.009 185);
+  --color-neutral-400: oklch(0.708 0.011 185);
+  --color-neutral-500: oklch(0.556 0.011 185);
+  --color-neutral-600: oklch(0.439 0.011 185);
+  --color-neutral-700: oklch(0.371 0.011 185);
+  --color-neutral-800: oklch(0.269 0.009 185);
+  --color-neutral-900: oklch(0.215 0.008 185);
+  --color-neutral-950: oklch(0.184 0.0052 185);
+
+  /* Brand scale: Tailwind CSS's teal (MIT). */
+  --color-accent-50: oklch(98.4% 0.014 180.72);
+  --color-accent-100: oklch(95.3% 0.051 180.801);
+  --color-accent-200: oklch(91% 0.096 180.426);
+  --color-accent-300: oklch(85.5% 0.138 181.071);
+  --color-accent-400: oklch(77.7% 0.152 181.912);
+  --color-accent-500: oklch(70.4% 0.14 182.503);
+  --color-accent-600: oklch(60% 0.118 184.704);
+  --color-accent-700: oklch(51.1% 0.096 186.391);
+  --color-accent-800: oklch(43.7% 0.078 188.216);
+  --color-accent-900: oklch(38.6% 0.063 188.416);
+  --color-accent-950: oklch(27.7% 0.046 192.524);
+
+  /* Brand text on light surfaces: 700 darkened toward 950. */
+  --color-accent-ink: color-mix(in oklab, var(--color-accent-700), var(--color-accent-950) 35%);
+
+  /* Brand roles, light theme. The filled button (brand) uses the 700 step:
+     teal runs light, and 700 is where a white label reads at 4.5:1 or
+     better. It stays the same in the dark theme. */
+  --color-primary: var(--color-accent-ink);
+  --color-secondary: var(--color-accent-100);
+  --color-secondary-foreground: var(--color-accent-ink);
+  --color-brand: var(--color-accent-700);
+  --color-brand-foreground: #fff;
+}
+
+@layer base {
+  /* Brand roles, dark theme. */
+  .dark {
+    --color-primary: var(--color-accent-400);
+    --color-secondary: var(--color-accent-950);
+    --color-secondary-foreground: var(--color-accent-200);
+  }
+}

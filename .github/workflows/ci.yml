@@ -1,0 +1,168 @@
+# CI: format, lint, typecheck and tests; the e2e suite against the built
+# extension; Chrome and Firefox builds with zip artifacts. Runs on every push
+# to main, and release.yml calls it before a store release.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+# Read-only token for every job. On main every commit gets its own run (a
+# shared group would cancel pending ones); elsewhere a newer push cancels
+# the run it supersedes.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint · Typecheck · Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # version comes from packageManager in package.json
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      # Backend steps carry module markers: the setup wizard keeps the steps of
+      # the stack a clone ships. Steps that need both stacks sit in both blocks.
+      # module:backend-firebase:start
+      # module:backend-supabase:start
+      - name: Supabase backend / synced core parity
+        run: node backend/supabase/scripts/sync-core.mjs --check
+      # module:backend-supabase:end
+      # module:backend-firebase:end
+      # module:backend-firebase:start
+      - name: Cloud Build install parity (npm installs backend/functions)
+        # Firebase packs backend/functions standalone and Cloud Build installs it
+        # with `npm ci` from its own package-lock.json, not pnpm. Install it here
+        # the same way, in a scratch dir, honoring backend/functions/.npmrc: a
+        # lockfile out of sync with package.json fails here, not at deploy.
+        run: |
+          tmp=$(mktemp -d)
+          cp backend/functions/package.json backend/functions/package-lock.json backend/functions/.npmrc "$tmp"/
+          (cd "$tmp" && npm ci --ignore-scripts --no-audit --no-fund)
+      # module:backend-firebase:end
+      # module:backend-firebase:start
+      # module:backend-supabase:start
+      - name: Supabase-stack extension build (WXT_BACKEND switch)
+        run: WXT_BACKEND=supabase pnpm --filter @extensionstart/extension build
+      # module:backend-supabase:end
+      # module:backend-firebase:end
+      - name: Wizard plan smoke (both backends, no changes)
+        run: |
+          node tooling/create/index.js --yes --dry-run --skip-verify --force
+          node tooling/create/index.js --yes --dry-run --skip-verify --force --backend supabase # module:backend-supabase
+      - run: pnpm turbo run test
+        env:
+          CI: "true"
+      # module:site:start
+      - name: Website build
+        run: pnpm --filter @extensionstart/site build
+      # module:site:end
+
+  e2e:
+    name: Extension e2e (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @extensionstart/extension exec playwright install --with-deps chromium
+      - run: pnpm --filter @extensionstart/extension e2e
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: apps/extension/test-results
+          if-no-files-found: ignore
+
+  # module:backend-supabase:start
+  # Deno typecheck and tests of the Supabase Edge Function (npm: specifiers
+  # resolve at check time; the tests use an in-memory client, so no Supabase
+  # project is needed).
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
+        with:
+          deno-version: v2.x
+      # The pnpm workspace's package.json would make Deno 2 look for
+      # node_modules; the function resolves npm: specifiers on its own.
+      - run: deno check backend/supabase/functions/api/index.ts
+        env:
+          DENO_NO_PACKAGE_JSON: "1"
+      - run: deno test backend/supabase/tests
+        env:
+          DENO_NO_PACKAGE_JSON: "1"
+  # module:backend-supabase:end
+
+  # module:backend-firebase:start
+  rules:
+    name: Firestore rules tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # Firestore emulator needs a JRE
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: pnpm install --frozen-lockfile
+      - run: npm install -g firebase-tools@15.30.2
+      - run: pnpm --filter @extensionstart/functions test:rules
+  # module:backend-firebase:end
+
+  build:
+    name: Build (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chrome
+            zip-script: zip
+          - browser: firefox
+            zip-script: zip:firefox
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @extensionstart/extension ${{ matrix.zip-script }}
+      - name: Zero-remote-code audit
+        run: pnpm --filter @extensionstart/extension audit:remote-code
+      - name: AMO lint
+        if: matrix.browser == 'firefox'
+        run: npx --yes web-ext@10.7.0 lint --source-dir apps/extension/.output/firefox-mv2 --no-config-discovery
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: extension-${{ matrix.browser }}-${{ github.sha }}
+          path: apps/extension/.output/*.zip
+          if-no-files-found: error
+          # .output is a dot-directory; upload-artifact skips hidden paths by default.
+          include-hidden-files: true

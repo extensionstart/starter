@@ -1,0 +1,42 @@
+{
+  "$schema": "../../tooling/config/module.schema.json",
+  "id": "paywall",
+  "title": "Paywall engine",
+  "description": "Three-question paywall: what is free, what is on trial, when to ask. Feature limits, trials, prompts, and the Paywall / LockBadge / UsageMeter / TrialBanner UI.",
+  "files": [
+    "packages/paywall/**",
+    "backend/functions/src/gate-events.ts",
+    "apps/extension/paywall.config.ts",
+    "apps/extension/entrypoints/background/paywall.ts",
+    "apps/extension/entrypoints/background/usage-events.ts",
+    "apps/extension/components/PaywallOverlay.tsx",
+    "apps/extension/components/content/StatusCard.tsx",
+    "apps/extension/utils/hub-presence.ts"
+  ],
+  "dependsOn": ["auth", "billing"],
+  "npmDependencies": {
+    "@extensionstart/paywall": "workspace:*"
+  },
+  "env": [
+    {
+      "name": "WXT_API_URL",
+      "description": "extension env — deployed Cloud Functions base URL; /gate/events lives under it"
+    }
+  ],
+  "permissions": ["alarms"],
+  "wiring": [
+    "apps/extension/components/AppProviders.tsx",
+    "apps/extension/entrypoints/background/index.ts",
+    "apps/extension/utils/messaging.ts",
+    "apps/extension/components/YourFeature.tsx",
+    "apps/extension/components/SettingsView.tsx",
+    "apps/extension/components/account/AccountHub.tsx",
+    "apps/extension/components/account/PlanRow.tsx",
+    "apps/extension/components/PlanPicker.tsx",
+    "apps/extension/components/HubPage.tsx",
+    "apps/extension/entrypoints/content/index.tsx",
+    "apps/extension/assets/tailwind.css",
+    "apps/extension/e2e/extension.spec.ts",
+    "apps/extension/site.config.ts"
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "$schema": "../../tooling/config/module.schema.json",
+  "id": "backend-firebase",
+  "title": "Firebase backend (default stack)",
+  "description": "Cloud Functions + Firestore + Firebase Auth: the API, the entitlement store, the auth strategy, and the offscreen sign-in fallback. Exactly one backend-* module ships; the wizard's backend question picks it. The webNavigation permission brings the offscreen sign-in popup to the front: it listens only for navigations to the sign-in pages.",
+  "files": [
+    "backend/functions/**",
+    "backend/firebase-hosting/**",
+    "apps/extension/utils/firebase.ts",
+    "apps/extension/entrypoints/background/firebase/**",
+    "apps/extension/entrypoints/offscreen/**",
+    "packages/core-auth/src/strategy.ts",
+    "packages/core-auth/src/google.ts",
+    "packages/core-auth/src/email.ts",
+    "packages/core-auth/test/auth-contract.test.ts",
+    "packages/core-auth/test/strategy.test.ts",
+    "packages/core-auth/test/google.test.ts",
+    "backend/supabase/scripts/sync-core.mjs"
+  ],
+  "wiring": [
+    "packages/core-auth/src/index.ts",
+    "apps/extension/utils/messaging.ts",
+    ".github/workflows/ci.yml",
+    "backend/supabase/README.md"
+  ],
+  "npmDependencies": {
+    "firebase": "^12.3.0"
+  },
+  "env": [
+    {
+      "name": "WXT_GOOGLE_OAUTH_CLIENT_ID",
+      "description": "Google OAuth client ID (Web application type) for the chrome.identity web-auth-flow; the offscreen signInWithPopup fallback is used when unset"
+    },
+    {
+      "name": "WXT_FIREBASE_HOSTING_URL",
+      "description": "authDomain hosting URL for the offscreen signInWithPopup fallback"
+    },
+    {
+      "name": "WXT_FIREBASE_API_KEY",
+      "description": "optional per-build override of the web config in utils/firebase.ts (CI and e2e builds)"
+    },
+    {
+      "name": "WXT_FIREBASE_AUTH_DOMAIN",
+      "description": "optional per-build override of the web config in utils/firebase.ts (CI and e2e builds)"
+    },
+    {
+      "name": "WXT_FIREBASE_PROJECT_ID",
+      "description": "optional per-build override of the web config in utils/firebase.ts (CI and e2e builds)"
+    },
+    {
+      "name": "WXT_FIREBASE_STORAGE_BUCKET",
+      "description": "optional per-build override of the web config in utils/firebase.ts (CI and e2e builds)"
+    },
+    {
+      "name": "WXT_FIREBASE_MESSAGING_SENDER_ID",
+      "description": "optional per-build override of the web config in utils/firebase.ts (CI and e2e builds)"
+    },
+    {
+      "name": "WXT_FIREBASE_APP_ID",
+      "description": "optional per-build override of the web config in utils/firebase.ts (CI and e2e builds)"
+    }
+  ],
+  "permissions": ["offscreen", "webNavigation"]
+}

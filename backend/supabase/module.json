@@ -1,0 +1,102 @@
+{
+  "$schema": "../../tooling/config/module.schema.json",
+  "id": "backend-supabase",
+  "title": "Supabase backend (alternative stack)",
+  "description": "The same API on Supabase: one Hono Edge Function, Postgres with row security for entitlements/usage/broadcasts, auth app_metadata as the claims mirror, and the Supabase auth strategy. Exactly one backend-* module ships; the wizard's backend question picks it. Guide: https://extensionstart.com/docs/guides/supabase/",
+  "files": [
+    "backend/supabase/**",
+    "apps/extension/utils/supabase.ts",
+    "apps/extension/components/account/ResetCodeForm.tsx",
+    "apps/extension/entrypoints/background/supabase/**",
+    "packages/core-auth/src/supabase/**",
+    "packages/core-auth/test/supabase-strategy.test.ts",
+    "apps/extension/test/supabase-client.test.ts"
+  ],
+  "wiring": [
+    ".github/workflows/ci.yml",
+    "apps/extension/utils/messaging.ts",
+    "apps/extension/components/account/SignInView.tsx"
+  ],
+  "npmDependencies": {
+    "@supabase/supabase-js": "^2.48.0",
+    "fake-indexeddb": "^6.2.5"
+  },
+  "env": [
+    {
+      "name": "WXT_BACKEND",
+      "description": "extension env \u2014 backend stack for this build: firebase (default) or supabase; picks the background wiring at build time"
+    },
+    {
+      "name": "WXT_SUPABASE_URL",
+      "description": "extension env \u2014 the Supabase project URL (https://<project-ref>.supabase.co)"
+    },
+    {
+      "name": "WXT_SUPABASE_ANON_KEY",
+      "description": "extension env \u2014 the public anon key (row security is the authority, like a Firebase web config)"
+    },
+    {
+      "name": "PAYMENT_PROVIDER",
+      "description": "server env \u2014 payment provider for this deploy: stripe (default), polar, or paddle; only the active provider's secrets are needed"
+    },
+    {
+      "name": "POLAR_ACCESS_TOKEN",
+      "description": "server secret \u2014 Polar organization access token (polar_oat_\u2026), only when PAYMENT_PROVIDER=polar"
+    },
+    {
+      "name": "POLAR_WEBHOOK_SECRET",
+      "description": "server secret \u2014 Polar webhook endpoint secret (standard-webhooks), only when PAYMENT_PROVIDER=polar"
+    },
+    {
+      "name": "POLAR_SANDBOX",
+      "description": "server env \u2014 \"true\" targets sandbox-api.polar.sh (separate account and token)"
+    },
+    {
+      "name": "PADDLE_API_KEY",
+      "description": "server secret \u2014 Paddle API key (pdl_\u2026_apikey_\u2026; keys expire, default 90 days), only when PAYMENT_PROVIDER=paddle"
+    },
+    {
+      "name": "PADDLE_WEBHOOK_SECRET",
+      "description": "server secret \u2014 Paddle notification destination secret (pdl_ntfset_\u2026), only when PAYMENT_PROVIDER=paddle"
+    },
+    {
+      "name": "PADDLE_SANDBOX",
+      "description": "server env \u2014 \"true\" targets sandbox-api.paddle.com (separate seller account and keys)"
+    },
+    {
+      "name": "STRIPE_SECRET_KEY",
+      "description": "server secret (Edge Function) \u2014 Stripe API key via `supabase secrets set`"
+    },
+    {
+      "name": "STRIPE_WEBHOOK_SECRET",
+      "description": "server secret (Edge Function) \u2014 webhook signing secret"
+    },
+    {
+      "name": "BILLING_SUCCESS_URL",
+      "description": "server env \u2014 checkout success return page (https)"
+    },
+    {
+      "name": "BILLING_CANCEL_URL",
+      "description": "server env \u2014 checkout cancel return page (https)"
+    },
+    {
+      "name": "BILLING_PORTAL_RETURN_URL",
+      "description": "server env \u2014 customer portal return URL"
+    },
+    {
+      "name": "BILLING_TRIAL_DAYS",
+      "description": "server env \u2014 trial started at checkout, in days; 0 = none (default). Must equal the days of a `trial: { days, card: true }` in paywall.config.ts"
+    },
+    {
+      "name": "BILLING_AUTOMATIC_TAX",
+      "description": "server env \u2014 \"true\" enables Stripe Tax on checkout"
+    },
+    {
+      "name": "BILLING_ALLOW_PROMO_CODES",
+      "description": "server env \u2014 \"false\" hides the promo-code field (default on)"
+    },
+    {
+      "name": "BILLING_DISABLED",
+      "description": "server env \u2014 \"true\" deploys the API without any Stripe secrets (billing module dropped)"
+    }
+  ]
+}

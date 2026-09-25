@@ -1,0 +1,38 @@
+# Edge Partner Center API keys expire every 72 days. This cron (every ~60
+# days, and on demand) opens a reminder issue to rotate the key and update
+# the EDGE_API_KEY secret. It does nothing until that secret exists.
+# Rotation steps: docs/publishing.md.
+name: Edge API key rotation reminder
+
+on:
+  schedule:
+    - cron: "0 9 1 1,3,5,7,9,11 *" # 09:00 UTC on the 1st of every other month
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open rotation reminder issue (skip if one is already open)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: |
+          [ -n "$EDGE_API_KEY" ] || { echo "No EDGE_API_KEY secret: this repo does not publish to Edge."; exit 0; }
+          title="Rotate Edge Partner Center API key (expires every 72 days)"
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Reminder: the Edge Partner Center API key expires every 72 days. Rotate it and update the \`EDGE_API_KEY\` secret (see docs/publishing.md#edge)."
+          else
+            gh issue create --title "$title" --body "The Edge Partner Center API key expires every **72 days**.
+
+          1. Partner Center → Account settings → **Publish API** → generate a new API key.
+          2. Update the \`EDGE_API_KEY\` GitHub secret (Settings → Secrets → Actions).
+          3. Verify with \`pnpm --filter @extensionstart/extension submit:dry\`.
+
+          Full runbook: docs/publishing.md. Close this issue once rotated."
+          fi

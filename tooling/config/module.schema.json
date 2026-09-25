@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://extensionstart.com/schemas/module.schema.json",
+  "title": "ExtensionStart module manifest",
+  "description": "Declares everything a feature module owns so the setup wizard (tooling/create) can prune its code, npm dependencies, env vars, and manifest permissions together.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "description", "files"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "Stable module id: --keep lists, dependsOn, and the module:<id> wiring markers name it."
+    },
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "removable": {
+      "type": "boolean",
+      "default": true,
+      "description": "false = core module the CLI must never prune."
+    },
+    "internal": {
+      "type": "boolean",
+      "default": false,
+      "description": "true = seller-internal module (e.g. sales tooling): the CLI never offers it and ALWAYS prunes it from buyer clones; --keep refuses it."
+    },
+    "files": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Repo-root-relative paths owned by this module (its package dir plus any files it contributes to apps/*): exact files, or a directory as `dir/**`."
+    },
+    "dependsOn": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Ids of modules this module requires; the resolver refuses to prune a dependency of a kept module."
+    },
+    "wiring": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Repo-root-relative SHARED files that contain `module:<id>` marker comments for this module. The pruner strips marked lines (`// module:<id>` suffix) and marked blocks (`// module:<id>:start` … `// module:<id>:end`) from exactly these files when the module is dropped — pruning must leave typecheck+lint green."
+    },
+    "npmDependencies": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "npm deps (name -> semver) that exist ONLY because of this module; removed from the target package.json when pruned."
+    },
+    "env": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": "string" }
+        }
+      },
+      "description": "Env vars this module reads; pruned from .env.example with the module."
+    },
+    "permissions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "chrome.* manifest permissions this module needs (WXT merges them; pruning a module shrinks the generated manifest — faster CWS review)."
+    },
+    "hostPermissions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "host_permissions patterns this module needs."
+    }
+  }
+}

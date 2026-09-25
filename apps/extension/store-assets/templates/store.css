@@ -1,0 +1,312 @@
+/*
+ * Shared styles for the store-asset templates.
+ *
+ * The templates render as plain file:// pages, with no Tailwind build, so
+ * the palette's colors are copied in below: a value marked palette names its
+ * token in packages/ui/palettes/, and the setup wizard's Color palette
+ * question rewrites it from the palette you pick. Google Sans is the kit's
+ * bundled font — no CDN.
+ */
+
+@font-face {
+  font-family: "Google Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  src: url("../../../../packages/ui/fonts/google-sans-latin-wght.woff2") format("woff2-variations");
+}
+
+:root {
+  /* The palette's gray scale. */
+  --neutral-50: oklch(0.985 0.002 85); /* palette: neutral-50 */
+  --neutral-100: oklch(0.97 0.003 85); /* palette: neutral-100 */
+  --neutral-200: oklch(0.922 0.008 88); /* palette: neutral-200 */
+  --neutral-300: oklch(0.87 0.009 85); /* palette: neutral-300 */
+  --neutral-400: oklch(0.708 0.011 80); /* palette: neutral-400 */
+  --neutral-500: oklch(0.556 0.011 78); /* palette: neutral-500 */
+  --neutral-600: oklch(0.439 0.011 75); /* palette: neutral-600 */
+  --neutral-700: oklch(0.371 0.011 72); /* palette: neutral-700 */
+  --neutral-800: oklch(0.269 0.009 70); /* palette: neutral-800 */
+  --neutral-900: oklch(0.215 0.008 70); /* palette: neutral-900 */
+  --neutral-950: #141210; /* palette: neutral-950 */
+
+  /* The palette's brand scale. */
+  --accent-300: #ffc400; /* palette: accent-300 */
+  --accent-400: #ff9e2c; /* palette: accent-400 */
+  --accent-500: #ff8a00; /* palette: accent-500 */
+  --accent-600: #f27400; /* palette: accent-600 */
+  --accent-700: #e65100; /* palette: accent-700 */
+  --accent-950: #3a2004; /* palette: accent-950 */
+
+  --font-sans:
+    "Google Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--neutral-50);
+  /* Dark canvas with a soft accent glow — same recipe on every asset. */
+  background:
+    radial-gradient(90rem 50rem at 85% -20%, color-mix(in oklch, var(--accent-600) 34%, transparent), transparent 60%),
+    radial-gradient(70rem 40rem at -10% 110%, color-mix(in oklch, var(--accent-950) 65%, transparent), transparent 65%),
+    var(--neutral-950);
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- Copy block (screenshots) -------------------------------------- */
+
+.copy {
+  padding: 56px 88px 0;
+  text-align: center;
+}
+
+.copy h1 {
+  font-size: 46px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.copy h1 em {
+  font-style: normal;
+  background: linear-gradient(92deg, var(--accent-300), var(--accent-500));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.copy p {
+  margin-top: 14px;
+  font-size: 21px;
+  line-height: 1.45;
+  color: var(--neutral-400);
+}
+
+/* ---- Browser-chrome mock frame ------------------------------------- */
+
+.frame {
+  width: 1020px;
+  margin: 44px auto 0;
+  flex: 1; /* crops at the bottom edge of the canvas for depth */
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px 14px 0 0;
+  border: 1px solid color-mix(in oklch, var(--neutral-50) 14%, transparent);
+  border-bottom: none;
+  background: var(--neutral-900);
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--neutral-950) 60%, transparent),
+    0 -2px 80px color-mix(in oklch, var(--accent-500) 12%, transparent),
+    0 30px 80px rgb(0 0 0 / 0.5);
+  overflow: hidden;
+}
+
+.frame-bar {
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+  background: var(--neutral-900);
+  border-bottom: 1px solid color-mix(in oklch, var(--neutral-50) 8%, transparent);
+}
+
+.frame-dots {
+  display: flex;
+  gap: 7px;
+}
+
+.frame-dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--neutral-700);
+}
+
+.frame-url {
+  flex: 1;
+  max-width: 460px;
+  margin: 0 auto;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--neutral-800);
+  color: var(--neutral-500);
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Toolbar "extension icon" puck at the right edge of the bar. */
+.frame-ext {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--accent-400), var(--accent-600));
+}
+
+/* ---- Screenshot slot ------------------------------------------------ */
+/* generate.mjs puts store-assets/shots/<name>.png in the slot; until that
+ * file exists, the placeholder names it. */
+
+.shot-slot {
+  position: relative;
+  flex: 1;
+  background: var(--neutral-950);
+}
+
+.shot-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-image: radial-gradient(color-mix(in oklch, var(--neutral-50) 7%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--neutral-500);
+  font-size: 18px;
+}
+
+.shot-slot.has-shot .placeholder {
+  display: none;
+}
+
+/* ---- Promo tile & marquee ------------------------------------------ */
+
+.brand-mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--accent-400), var(--accent-700));
+  box-shadow: 0 10px 30px color-mix(in oklch, var(--accent-500) 35%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-mark svg {
+  width: 30px;
+  height: 30px;
+}
+
+.tile {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+  padding: 0 32px;
+}
+
+.tile h1 {
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.tile p {
+  font-size: 14px;
+  color: var(--neutral-400);
+}
+
+.marquee {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 72px;
+  padding: 0 96px;
+}
+
+.marquee-copy {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.marquee-copy h1 {
+  font-size: 62px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+
+.marquee-copy h1 em {
+  font-style: normal;
+  background: linear-gradient(92deg, var(--accent-300), var(--accent-500));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.marquee-copy p {
+  font-size: 23px;
+  line-height: 1.45;
+  color: var(--neutral-400);
+  max-width: 560px;
+}
+
+.chips {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.chips span {
+  font-size: 15px;
+  color: var(--neutral-300);
+  border: 1px solid color-mix(in oklch, var(--neutral-50) 16%, transparent);
+  background: color-mix(in oklch, var(--neutral-50) 5%, transparent);
+  border-radius: 999px;
+  padding: 8px 16px;
+}
+
+.marquee-art {
+  width: 460px;
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+}
+
+.marquee-art .mini-frame {
+  width: 100%;
+  height: 82%;
+  border-radius: 14px 14px 0 0;
+  border: 1px solid color-mix(in oklch, var(--neutral-50) 14%, transparent);
+  border-bottom: none;
+  background: var(--neutral-900);
+  box-shadow: 0 -2px 80px color-mix(in oklch, var(--accent-500) 14%, transparent);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.mini-frame .frame-bar {
+  height: 36px;
+}

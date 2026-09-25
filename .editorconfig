@@ -1,0 +1,15 @@
+# Prettier formats code, JSON, CSS and YAML (pnpm format); this keeps the
+# files it skips (Markdown, MDX, Astro, HTML) in the same shape in any editor.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{md,mdx}]
+# Two trailing spaces are a line break in Markdown.
+trim_trailing_whitespace = false

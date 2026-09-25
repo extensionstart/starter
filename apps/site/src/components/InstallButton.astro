@@ -1,0 +1,52 @@
+---
+import { siteConfig } from "../site";
+
+/**
+ * The one install button. Server-rendered as "Add to Chrome"; public/install.js
+ * sets data-browser on <html>, and the CSS in global.css swaps the label and
+ * mark for Edge, Firefox (only when urls.firefoxAddons is set), and phones
+ * ("Send to my computer" opens the share sheet). With no store URL yet it
+ * renders a disabled "Coming soon".
+ */
+interface Props {
+  size?: "lg" | "sm";
+  tone?: "fill" | "outline" | "dark";
+  /** Full width of its container. */
+  block?: boolean;
+  class?: string;
+}
+
+const { size = "lg", tone = "fill", block = false, class: className } = Astro.props;
+const { chromeWebStore, edgeAddons, firefoxAddons } = siteConfig.urls;
+const classes = ["btn-store", `btn-store-${size}`, `btn-store-${tone}`, block && "w-full justify-center", className];
+---
+
+{
+  chromeWebStore !== "" ? (
+    <a
+      href={chromeWebStore}
+      rel="noopener"
+      class:list={classes}
+      data-install
+      data-edge={edgeAddons || undefined}
+      data-firefox={firefoxAddons || undefined}
+    >
+      <span class="btn-store-mark" aria-hidden="true">
+        <svg class="for-chrome"><use href="#logo-chrome" /></svg>
+        <svg class="for-edge"><use href="#logo-edge" /></svg>
+        <svg class="for-firefox"><use href="#logo-firefox" /></svg>
+        <svg class="for-mobile"><use href="#logo-share" /></svg>
+      </span>
+      <span class="for-chrome">Add to Chrome</span>
+      <span class="for-edge">Add to Edge</span>
+      <span class="for-firefox">Add to Firefox</span>
+      <span class="for-mobile" data-share-label>
+        Send to my computer
+      </span>
+    </a>
+  ) : (
+    <span class:list={[...classes, "btn-store-soon"]} aria-disabled="true">
+      {size === "sm" ? "Coming soon" : "Coming soon to the Chrome Web Store"}
+    </span>
+  )
+}

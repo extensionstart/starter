@@ -1,0 +1,81 @@
+/* ---------------------------------------------------------------------------
+ * Ember, the kit's own palette: a bright orange with dark button labels, on
+ * warm graphite grays.
+ *
+ * A palette is every brand color the extension and the website use: the
+ * gray scale (neutral), the brand scale (accent), and the color roles built
+ * from the brand scale, light values in @theme, dark ones in the `.dark`
+ * rule. apps/extension/assets/tailwind.css and the website's
+ * src/styles/global.css import one palette on their first lines; the setup
+ * wizard's Color palette question switches both. The gray and status roles
+ * (background, foreground, border, destructive…) live in tailwind.css and
+ * follow the gray scale here.
+ *
+ * The pages that load no stylesheet (the checkout return and uninstall
+ * pages, the store asset templates) follow a comment after each color
+ * naming its token here (`palette: accent-800`), and the wizard writes the
+ * values in.
+ *
+ * To make your own, copy the closest palette, change its values, and run
+ * the wizard with `--palette <file name>`. The contrast test
+ * (tooling/create/test/palettes.test.js) checks every palette in this
+ * folder, in both themes.
+ * ------------------------------------------------------------------------- */
+
+@theme {
+  /* Tailwind's stock colors are off: only the scales the kit declares exist. */
+  --color-*: initial;
+
+  /* Grays: warm graphite, a few points of chroma toward ~80° oklch so the
+     ember sits in the surface, not on it. */
+  --color-neutral-50: oklch(0.985 0.002 85);
+  --color-neutral-100: oklch(0.97 0.003 85);
+  --color-neutral-200: oklch(0.922 0.008 88);
+  --color-neutral-300: oklch(0.87 0.009 85);
+  --color-neutral-400: oklch(0.708 0.011 80);
+  --color-neutral-500: oklch(0.556 0.011 78);
+  --color-neutral-600: oklch(0.439 0.011 75);
+  --color-neutral-700: oklch(0.371 0.011 72);
+  --color-neutral-800: oklch(0.269 0.009 70);
+  --color-neutral-900: oklch(0.215 0.008 70);
+  --color-neutral-950: #141210;
+
+  /* Brand scale: the ember ramp. */
+  --color-accent-50: #fff6e5;
+  --color-accent-100: #ffeac2;
+  --color-accent-200: #ffd98f;
+  --color-accent-300: #ffc400;
+  --color-accent-400: #ff9e2c;
+  --color-accent-500: #ff8a00;
+  --color-accent-600: #f27400;
+  --color-accent-700: #e65100;
+  --color-accent-800: #dd2c00;
+  --color-accent-900: #b32300;
+  --color-accent-950: #3a2004;
+
+  /* Brand text on light surfaces: 700 darkened toward 950. The ramp's own
+     dark end turns red (accent-900 sits 5° from the error red). */
+  --color-accent-ink: color-mix(in oklab, var(--color-accent-700), var(--color-accent-950) 35%);
+
+  /* Brand roles, light theme.
+       primary            brand ink: links, text buttons, selection, focus;
+                          readable on every surface
+       secondary / -fg    a selected row, the brand tint
+       brand / -fg        the filled button and its label, the brand at full
+                          strength: the bright ember with a dark label, the
+                          same in both themes */
+  --color-primary: var(--color-accent-ink);
+  --color-secondary: var(--color-accent-100);
+  --color-secondary-foreground: var(--color-accent-ink);
+  --color-brand: var(--color-accent-500);
+  --color-brand-foreground: #141210;
+}
+
+@layer base {
+  /* Brand roles, dark theme. */
+  .dark {
+    --color-primary: var(--color-accent-400);
+    --color-secondary: var(--color-accent-950);
+    --color-secondary-foreground: var(--color-accent-200);
+  }
+}

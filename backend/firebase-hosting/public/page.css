@@ -1,0 +1,189 @@
+/*
+  The look of the pages this site hosts: the checkout returns (success.html,
+  cancel.html, portal.html) and the uninstall survey, which adds its own
+  form styles. No fonts to load: a page must read at a glance. The Supabase
+  function serves the return pages with this file inlined
+  (backend/supabase/scripts/sync-core.mjs), so edit it here and rerun the sync.
+
+  Colors come from the palette (packages/ui/palettes/): a value marked
+  palette names its token, and the setup wizard's Color palette question
+  rewrites it from the palette you pick.
+*/
+:root {
+  color-scheme: light dark;
+  --bg: oklch(0.985 0.002 85); /* palette: neutral-50 */
+  --line: oklch(0.922 0.008 88); /* palette: neutral-200 */
+  --ink: oklch(0.215 0.008 70); /* palette: neutral-900 */
+  --body: oklch(0.439 0.011 75); /* palette: neutral-600 */
+  --muted: oklch(0.556 0.011 78); /* palette: neutral-500 */
+  --eyebrow: #dd2c00; /* palette: accent-800 */
+  --glow: rgba(255, 138, 0, 0.1); /* palette: accent-500 / 10% */
+  --glow-far: rgba(255, 196, 0, 0.06); /* palette: accent-300 / 6% */
+  --grain: 0.035;
+  --tile-bg: oklch(0.97 0.003 85); /* palette: neutral-100 */
+  --tile-line: oklch(0.922 0.008 88); /* palette: neutral-200 */
+  --tile-ink: oklch(0.439 0.011 75); /* palette: neutral-600 */
+}
+.mark.success {
+  --tile-bg: #e6f4ea;
+  --tile-line: #a8dab5;
+  --tile-ink: #188038;
+}
+.mark.accent {
+  --tile-bg: #fff6e5; /* palette: accent-50 */
+  --tile-line: #ffd98f; /* palette: accent-200 */
+  --tile-ink: #e65100; /* palette: accent-700 */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141210; /* palette: neutral-950 */
+    --line: oklch(0.269 0.009 70); /* palette: neutral-800 */
+    --ink: oklch(0.922 0.008 88); /* palette: neutral-200 */
+    --body: oklch(0.708 0.011 80); /* palette: neutral-400 */
+    --muted: oklch(0.556 0.011 78); /* palette: neutral-500 */
+    --eyebrow: #ff9e2c; /* palette: accent-400 */
+    --glow: rgba(255, 138, 0, 0.09); /* palette: accent-500 / 9% */
+    --glow-far: rgba(255, 196, 0, 0.045); /* palette: accent-300 / 4.5% */
+    --grain: 0.05;
+    --tile-bg: oklch(0.215 0.008 70); /* palette: neutral-900 */
+    --tile-line: oklch(0.269 0.009 70); /* palette: neutral-800 */
+    --tile-ink: oklch(0.708 0.011 80); /* palette: neutral-400 */
+  }
+  .mark.success {
+    --tile-bg: #07401c;
+    --tile-line: #137333;
+    --tile-ink: #5bb974;
+  }
+  .mark.accent {
+    --tile-bg: #3a2004; /* palette: accent-950 */
+    --tile-line: rgba(255, 138, 0, 0.35); /* palette: accent-500 / 35% */
+    --tile-ink: #ff9e2c; /* palette: accent-400 */
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  /* Flex with an auto-margin main, not a centering grid: extensions
+     append their own nodes to <body>, and in a grid each one takes a
+     row and a share of the height, pushing the content up. */
+  display: flex;
+  flex-direction: column;
+  padding: 48px 24px;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.6 "Google Sans",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+/* One ember glow at the top, grain over it: the landing page's atmosphere. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+body::before {
+  background:
+    radial-gradient(44rem 22rem at 50% -8%, var(--glow), transparent 64%),
+    radial-gradient(30rem 16rem at 80% 0%, var(--glow-far), transparent 66%);
+}
+body::after {
+  opacity: var(--grain);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+main {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 27rem;
+  margin: auto;
+  text-align: center;
+  animation: enter 180ms ease-out both;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 28px;
+  border: 1px solid var(--tile-line);
+  border-radius: 12px;
+  background: var(--tile-bg);
+  color: var(--tile-ink);
+}
+.mark svg {
+  width: 24px;
+  height: 24px;
+}
+.eyebrow,
+.fine {
+  font-family: "Google Sans Code", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+.eyebrow {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--eyebrow);
+}
+h1 {
+  margin: 0;
+  font-family:
+    "Google Sans Flex",
+    "Google Sans",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.lead {
+  margin: 16px 0 0;
+  color: var(--body);
+  text-wrap: pretty;
+}
+.fine {
+  margin: 32px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  main {
+    animation: none;
+  }
+}
+@media (max-width: 480px) {
+  h1 {
+    font-size: 30px;
+  }
+}

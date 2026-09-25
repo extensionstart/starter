@@ -1,0 +1,19 @@
+{
+  "hosting": {
+    "predeploy": ["node ../functions/scripts/check-project.mjs", "node stage.mjs"],
+    "public": ".stage",
+    "cleanUrls": true,
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "headers": [
+      {
+        "regex": "^/auth(\\.html)?$",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "frame-ancestors chrome-extension:"
+          }
+        ]
+      }
+    ]
+  }
+}

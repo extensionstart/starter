@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { isReturnPage } from "@/utils/checkout-tabs";
+
+const HOSTING = "https://my-proj.web.app";
+const SUPABASE_API = "https://abc.supabase.co/functions/v1/api";
+
+describe("isReturnPage", () => {
+  it("closes on our return pages, on either stack", () => {
+    expect(isReturnPage(`${HOSTING}/success?session_id=cs_1`, "https://checkout.stripe.com")).toBe(true);
+    expect(isReturnPage(`${HOSTING}/cancel.html`, "https://checkout.stripe.com")).toBe(true);
+    expect(isReturnPage(`${HOSTING}/portal`, "https://billing.stripe.com")).toBe(true);
+    expect(isReturnPage(`${SUPABASE_API}/return/success`, "https://checkout.stripe.com")).toBe(true);
+    expect(isReturnPage(`${SUPABASE_API}/return/portal`, "https://polar.sh")).toBe(true);
+  });
+
+  it("keeps a provider's own page open, even one whose path looks like ours", () => {
+    // Polar's customer portal is /<org>/portal on polar.sh: the tab we opened.
+    expect(isReturnPage("https://polar.sh/acme/portal?customer_session_token=t", "https://polar.sh")).toBe(false);
+    expect(isReturnPage("https://sandbox.polar.sh/acme/portal", "https://sandbox.polar.sh")).toBe(false);
+  });
+
+  it("ignores everything else", () => {
+    expect(isReturnPage("https://checkout.stripe.com/c/pay/cs_1", "https://checkout.stripe.com")).toBe(false);
+    expect(isReturnPage(`${HOSTING}/successful-story`, "https://checkout.stripe.com")).toBe(false);
+    expect(isReturnPage("not a url", "https://checkout.stripe.com")).toBe(false);
+  });
+});

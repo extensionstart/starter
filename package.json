@@ -1,0 +1,33 @@
+{
+  "name": "extensionstart-monorepo",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "pnpm@8.9.2",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "turbo run dev --filter=@extensionstart/extension",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "turbo run test",
+    "e2e": "pnpm --filter @extensionstart/extension e2e",
+    "zip": "pnpm --filter @extensionstart/extension zip",
+    "zip:firefox": "pnpm --filter @extensionstart/extension zip:firefox",
+    "zip:edge": "pnpm --filter @extensionstart/extension zip:edge",
+    "build:firefox": "pnpm --filter @extensionstart/extension build:firefox",
+    "build:edge": "pnpm --filter @extensionstart/extension build:edge",
+    "store-assets": "pnpm --filter @extensionstart/extension store-assets",
+    "audit:remote-code": "pnpm --filter @extensionstart/extension audit:remote-code",
+    "submit": "pnpm --filter @extensionstart/extension submit",
+    "submit:dry": "pnpm --filter @extensionstart/extension submit:dry"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.0",
+    "turbo": "^2.5.0"
+  }
+}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Checkout canceled</title>
+    <!--
+      Checkout return page: the provider redirects here after a canceled checkout, and
+      the extension that opened the tab closes it a moment later
+      (apps/extension/utils/checkout-tabs.ts). No scripts. The Supabase
+      function serves a generated copy (backend/supabase/scripts/sync-core.mjs),
+      so edit it here and rerun the sync.
+    -->
+    <link rel="stylesheet" href="/page.css" />
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+      </div>
+      <p class="eyebrow">Checkout</p>
+      <h1>Checkout canceled</h1>
+      <p class="lead">No charge was made and your plan has not changed. You can upgrade from the extension any time.</p>
+      <p class="fine">You can close this tab.</p>
+    </main>
+    <!-- No window.close() here: browsers only let a script close windows it
+         opened, and the provider's redirect chain disqualifies this tab. The
+         extension that opened the tab closes it (utils/checkout-tabs.ts). -->
+  </body>
+</html>

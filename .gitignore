@@ -1,0 +1,32 @@
+# Dependencies, build output and caches
+node_modules/
+.output/
+.wxt/
+dist/
+.astro/
+.turbo/
+.firebase/
+coverage/
+*.log
+stats.html
+stats-*.json
+web-ext.config.ts
+
+# Editors and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.sw?
+
+# Env files hold secrets and per-developer values: only the .env.example
+# templates are tracked (the Supabase CLI keeps function secrets in
+# backend/supabase/.env and functions/.env too).
+.env
+.env.*
+!.env.example
+
+# Playwright results and store-asset renders (`pnpm store-assets`)
+apps/extension/test-results/
+apps/extension/playwright-report/
+apps/extension/store-assets/out/

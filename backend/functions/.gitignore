@@ -1,0 +1,4 @@
+# Compiled output, emulator secrets, and each developer's Firebase project
+lib/
+.secret.local
+.firebaserc

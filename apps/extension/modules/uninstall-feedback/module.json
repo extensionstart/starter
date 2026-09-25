@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../../tooling/config/module.schema.json",
+  "id": "uninstall-feedback",
+  "title": "Uninstall survey",
+  "description": "runtime.setUninstallURL opens a one-question survey page (Firebase Hosting) on uninstall; answers land anonymously in Firestore via POST /uninstall.",
+  "dependsOn": ["backend-firebase"],
+  "files": [
+    "apps/extension/entrypoints/background/uninstall.ts",
+    "apps/extension/modules/uninstall-feedback/**",
+    "backend/functions/src/uninstall-feedback.ts",
+    "backend/functions/test/uninstall-feedback.test.ts",
+    "backend/firebase-hosting/public/uninstall.html"
+  ],
+  "env": [
+    {
+      "name": "WXT_FIREBASE_HOSTING_URL",
+      "description": "extension env — Firebase Hosting origin; the uninstall survey page is served from it"
+    }
+  ],
+  "permissions": [],
+  "wiring": ["apps/extension/entrypoints/background/index.ts", "apps/extension/site.config.ts"]
+}

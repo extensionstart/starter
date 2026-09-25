@@ -1,0 +1,33 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "description": "Supply-chain policy: batched weekly updates, nothing automerges into the runtime bundle, a release must be three days old (most hijacked versions are pulled within hours), and GitHub Actions run pinned to commit digests. A hijacked release lands in a reviewable PR, not the next build.",
+  "schedule": ["before 9am on monday"],
+  "prConcurrentLimit": 5,
+  "rangeStrategy": "bump",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 9am on monday"]
+  },
+  "packageRules": [
+    {
+      "description": "Runtime deps that ship in the extension/backend bundle: never automerge, group for review.",
+      "matchDepTypes": ["dependencies", "peerDependencies"],
+      "groupName": "runtime dependencies",
+      "automerge": false
+    },
+    {
+      "description": "Dev tooling: still no automerge (build scripts run on install), but grouped separately.",
+      "matchDepTypes": ["devDependencies"],
+      "groupName": "dev tooling",
+      "automerge": false
+    },
+    {
+      "description": "Security patches jump the schedule.",
+      "matchCategories": ["security"],
+      "schedule": ["at any time"],
+      "prPriority": 10
+    }
+  ],
+  "minimumReleaseAge": "3 days"
+}
