@@ -5,7 +5,7 @@ The setup wizard for [ExtensionStart](https://extensionstart.com), the browser e
 You get the full repo; the wizard configures **your clone in place**. It downloads no templates.
 
 ```bash
-git clone https://github.com/extensionstart/kit.git my-extension && cd my-extension
+git clone https://github.com/extensionstart/starter.git my-extension && cd my-extension
 pnpm create extstart
 ```
 
