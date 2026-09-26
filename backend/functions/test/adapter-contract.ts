@@ -1,7 +1,7 @@
 /**
- * The contract every BillingAdapter must pass. Each provider (Stripe,
- * Polar, Paddle) runs this suite through a binding that encodes canonical
- * lifecycle events into its webhook format.
+ * The contract every BillingAdapter must pass. Each provider's adapter
+ * runs this suite through a binding that encodes canonical lifecycle
+ * events into its webhook format.
  *
  * The suite drives the full server pipeline — handleWebhook (signature
  * verify + mapping) → processWebhookResult (dedupe, stale-guard, claims) —
@@ -302,9 +302,10 @@ export function runBillingAdapterContract(name: string, makeBinding: () => Adapt
     });
 
     it("rejects a bad signature", async () => {
-      // Polar/Paddle bindings verify real HMACs here; the Stripe binding
-      // fakes verification (its gateway wraps the SDK), and
-      // stripe-gateway.test.ts checks the real one against SDK-signed events.
+      // A binding whose verifier is the kit's own code verifies real HMACs
+      // here; the Stripe binding fakes verification (its gateway wraps the
+      // SDK), and stripe-gateway.test.ts checks the real one against
+      // SDK-signed events.
       const binding = makeBinding();
       await expect(binding.adapter.handleWebhook("{}", () => "definitely-invalid")).rejects.toThrow();
     });

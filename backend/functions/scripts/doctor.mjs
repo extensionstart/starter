@@ -70,11 +70,21 @@ if (billingDisabled) {
   ok("BILLING_DISABLED=true — skipping the billing checks");
 }
 
+// Each provider this clone ships, with its two secrets (src/billing/provider.ts).
+const PROVIDER_SECRETS = {
+  stripe: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
+  polar: ["POLAR_ACCESS_TOKEN", "POLAR_WEBHOOK_SECRET"], // module:payments-polar
+  paddle: ["PADDLE_API_KEY", "PADDLE_WEBHOOK_SECRET"], // module:payments-paddle
+};
+
 // One provider per deploy (stripe default) — the secret names and the
 // webhook check below follow it.
 const provider = env["PAYMENT_PROVIDER"] || "stripe";
-if (!["stripe", "polar", "paddle"].includes(provider)) {
-  bad(`PAYMENT_PROVIDER=${provider} names no provider: the deploy stops on it`, "use stripe, polar, or paddle");
+if (!Object.hasOwn(PROVIDER_SECRETS, provider)) {
+  bad(
+    `PAYMENT_PROVIDER=${provider} names no provider: the deploy stops on it`,
+    `use ${Object.keys(PROVIDER_SECRETS).join(", ")}`,
+  );
 } else if (!billingDisabled) {
   ok(`Payment provider: ${provider}`);
 }
@@ -102,12 +112,7 @@ if (
   );
 }
 
-// 3. Secrets — the active provider's pair only (src/billing/provider.ts).
-const PROVIDER_SECRETS = {
-  stripe: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
-  polar: ["POLAR_ACCESS_TOKEN", "POLAR_WEBHOOK_SECRET"],
-  paddle: ["PADDLE_API_KEY", "PADDLE_WEBHOOK_SECRET"],
-};
+// 3. Secrets — the active provider's pair only.
 let stripeKey = null;
 if (projectId && !billingDisabled) {
   for (const name of PROVIDER_SECRETS[provider] ?? PROVIDER_SECRETS.stripe) {
@@ -180,8 +185,8 @@ if (apiLive && !billingDisabled) {
   }
 }
 
-// 7. The Stripe webhook endpoint (Polar and Paddle webhooks are created in
-// their dashboards): registered for this API, with every event mapEvent
+// 7. The Stripe webhook endpoint (any other provider's webhook is created
+// in its dashboard): registered for this API, with every event mapEvent
 // acts on. Endpoints created before a newer handler (invoice.paid for the
 // monthly credit allowance, say) miss its events silently.
 if (stripeKey && apiUrl && !billingDisabled) {

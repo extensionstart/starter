@@ -1,0 +1,41 @@
+{
+  "$schema": "../../../tooling/config/module.schema.json",
+  "id": "payments-paddle",
+  "title": "Paddle payments",
+  "description": "Paddle Billing as the payment provider (merchant of record): its adapter behind the billing port, the adapter's contract test, the catalog seed (pnpm seed:paddle), the adapter's Supabase copy, and the website's /pay page (Paddle's default payment link, with its paddle block in apps/site/src/site.ts), plus its lines in the provider switch, the doctor, and the content script's excludeMatches. Stripe always ships; the wizard keeps this module only when the payment provider answer is paddle. Guide: https://extensionstart.com/docs/guides/payments/paddle/",
+  "dependsOn": ["billing"],
+  "files": [
+    "backend/payments/paddle/**",
+    "backend/functions/src/billing/paddle.ts",
+    "backend/functions/test/paddle-contract.test.ts",
+    "backend/supabase/functions/api/core/paddle.ts",
+    "apps/site/src/pages/pay.astro"
+  ],
+  "wiring": [
+    "backend/functions/src/billing/provider.ts",
+    "backend/supabase/functions/api/core/provider.ts",
+    "backend/supabase/scripts/sync-core.mjs",
+    "backend/functions/scripts/doctor.mjs",
+    "backend/functions/scripts/doctor-checks.mjs",
+    "backend/functions/test/provider.test.ts",
+    "backend/functions/test/doctor-checks.test.ts",
+    "apps/extension/entrypoints/content/index.tsx",
+    "apps/extension/e2e/extension.spec.ts",
+    "apps/site/src/site.ts",
+    "AGENTS.md"
+  ],
+  "env": [
+    {
+      "name": "PADDLE_API_KEY",
+      "description": "server secret — Paddle API key (pdl_…_apikey_…; keys expire, default 90 days), only when PAYMENT_PROVIDER=paddle"
+    },
+    {
+      "name": "PADDLE_WEBHOOK_SECRET",
+      "description": "server secret — Paddle notification destination secret (pdl_ntfset_…), only when PAYMENT_PROVIDER=paddle"
+    },
+    {
+      "name": "PADDLE_SANDBOX",
+      "description": "server env — \"true\" targets sandbox-api.paddle.com (separate seller account and keys)"
+    }
+  ]
+}

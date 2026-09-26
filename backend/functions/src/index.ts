@@ -49,8 +49,8 @@ const billing = billingFromEnv(
  * verified) demands a value for every declared secret param whether or not
  * a function binds it: a non-interactive deploy fails, an interactive one
  * prompts for a value. Declaring only the active provider's pair, and none
- * with billing disabled, is what lets a Stripe buyer deploy without Polar or
- * Paddle secrets and a dropped-billing buyer deploy with no secrets at all.
+ * with billing disabled, is what lets a deploy run without the other
+ * providers' secrets and a dropped-billing buyer deploy with no secrets at all.
  */
 const providerSecrets = billingDisabled ? [] : billing.secretNames.map((name) => defineSecret(name));
 

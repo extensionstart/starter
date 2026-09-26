@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../tooling/config/module.schema.json",
+  "id": "payments-polar",
+  "title": "Polar payments",
+  "description": "Polar as the payment provider (merchant of record): its adapter behind the billing port, the adapter's contract test, the catalog seed (pnpm seed:polar), and the adapter's Supabase copy, plus its lines in the provider switch, the doctor, and the content script's excludeMatches. Stripe always ships; the wizard keeps this module only when the payment provider answer is polar. Guide: https://extensionstart.com/docs/guides/payments/polar/",
+  "dependsOn": ["billing"],
+  "files": [
+    "backend/payments/polar/**",
+    "backend/functions/src/billing/polar.ts",
+    "backend/functions/test/polar-contract.test.ts",
+    "backend/supabase/functions/api/core/polar.ts"
+  ],
+  "wiring": [
+    "backend/functions/src/billing/provider.ts",
+    "backend/supabase/functions/api/core/provider.ts",
+    "backend/supabase/scripts/sync-core.mjs",
+    "backend/functions/scripts/doctor.mjs",
+    "backend/functions/scripts/doctor-checks.mjs",
+    "backend/functions/test/provider.test.ts",
+    "backend/functions/test/doctor-checks.test.ts",
+    "apps/extension/entrypoints/content/index.tsx",
+    "apps/extension/e2e/extension.spec.ts",
+    "apps/extension/test/checkout-tabs.test.ts",
+    "AGENTS.md"
+  ],
+  "env": [
+    {
+      "name": "POLAR_ACCESS_TOKEN",
+      "description": "server secret — Polar organization access token (polar_oat_…), only when PAYMENT_PROVIDER=polar"
+    },
+    {
+      "name": "POLAR_WEBHOOK_SECRET",
+      "description": "server secret — Polar webhook endpoint secret (standard-webhooks), only when PAYMENT_PROVIDER=polar"
+    },
+    {
+      "name": "POLAR_SANDBOX",
+      "description": "server env — \"true\" targets sandbox-api.polar.sh (separate account and token)"
+    }
+  ]
+}

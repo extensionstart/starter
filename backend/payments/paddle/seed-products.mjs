@@ -6,7 +6,7 @@
  * BILLING_TRIAL_DAYS follow the deploy's settings: the environment, else
  * backend/functions/.env on the Firebase stack (../deploy-env.mjs).
  *
- * The catalog is ../catalog.mjs (shared with the Stripe and Polar seeds),
+ * The catalog is ../catalog.mjs (shared with the other providers' seeds),
  * adapted to Paddle's model:
  *   - two products (Premium, Credit Pack), prices carry the plans; the
  *     kit's lookup key lives in price custom_data (Paddle has no

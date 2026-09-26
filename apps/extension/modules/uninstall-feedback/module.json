@@ -19,5 +19,10 @@
     }
   ],
   "permissions": [],
-  "wiring": ["apps/extension/entrypoints/background/index.ts", "apps/extension/site.config.ts"]
+  "wiring": [
+    "apps/extension/entrypoints/background/index.ts",
+    "apps/extension/site.config.ts",
+    "AGENTS.md",
+    "backend/README.md"
+  ]
 }

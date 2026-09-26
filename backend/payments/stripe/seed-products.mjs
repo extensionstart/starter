@@ -11,7 +11,7 @@
  * needs updating). An archived PRODUCT behind an existing price is
  * reactivated, because checkout refuses it while the lookup key still
  * resolves. The catalog itself (lookup keys, default amounts, credit
- * metadata) is ../catalog.mjs, shared with the Polar and Paddle seeds.
+ * metadata) is ../catalog.mjs, shared with the other providers' seeds.
  */
 import process from "node:process";
 import { CURRENCY, PLANS, PRODUCTS } from "../catalog.mjs";

@@ -113,7 +113,7 @@ export function deriveBillingState(snapshot: EntitlementSnapshot): BillingState 
  */
 export interface CatalogPrice {
   // mirror:core-billing:start catalog-price
-  /** The kit's plan key: Stripe lookup_key, Polar/Paddle metadata. */
+  /** The kit's plan key: the price's lookup_key, or a metadata field where the provider has none. */
   lookupKey: string;
   /** Smallest currency unit, e.g. 499 for $4.99. */
   amount: number;

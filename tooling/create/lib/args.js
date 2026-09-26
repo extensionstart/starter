@@ -50,7 +50,7 @@ const OPTIONS = [
     flag: "--payments",
     value: PAYMENT_PROVIDERS.join("|"),
     choices: PAYMENT_PROVIDERS,
-    help: "payment provider (default stripe)",
+    help: "payment provider (default stripe); the others are removed, Stripe always stays",
   },
   {
     key: "billingModel",

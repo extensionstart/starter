@@ -68,7 +68,9 @@ export function indexedDbStorage(dbName = "extensionstart-auth") {
   };
 }
 
-export const supabase = createClient(url ?? "https://placeholder.supabase.co", anonKey ?? "placeholder-anon-key", {
+// `||`, not `??`: the wizard writes the two keys empty until the Supabase step
+// fills them, and createClient throws on an empty URL at import time.
+export const supabase = createClient(url || "https://placeholder.supabase.co", anonKey || "placeholder-anon-key", {
   auth: {
     storage: indexedDbStorage(),
     persistSession: true,

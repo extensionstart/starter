@@ -24,7 +24,7 @@ describe("catalog helpers", () => {
     });
   });
 
-  it("one-time prices have no interval and a count of 1; string amounts parse (Paddle)", () => {
+  it("one-time prices have no interval and a count of 1; string amounts parse", () => {
     expect(
       toCatalogPrice({ lookupKey: "credits_pack_small", amount: "499", currency: "usd", metadata: { credits: "500" } }),
     ).toMatchObject({ amount: 499, interval: null, intervalCount: 1, credits: 500, monthlyCredits: null });

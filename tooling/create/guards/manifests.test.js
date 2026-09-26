@@ -95,10 +95,10 @@ function markers(modules) {
     for (const match of source.matchAll(/(?:\/\/|\/\*|<!--|(?:^|\s)#)\s*module:([a-z][a-z0-9-]*)/gm))
       found.push([match[1], rel]);
   };
-  for (const top of ["apps", "packages", "backend", ".github/workflows"])
+  for (const top of ["apps", "packages", "backend", ".github/workflows", ".claude/commands"])
     if (existsSync(join(ROOT, top))) walk(join(ROOT, top));
-  // Root files the pruner edits: the ignore files and the README.
-  for (const file of [".gitignore", ".prettierignore", "README.md", "AGENTS.md"])
+  // Root files the pruner edits: the agent instructions, the README, the ignore and workspace files.
+  for (const file of [".gitignore", ".prettierignore", "pnpm-workspace.yaml", "README.md", "AGENTS.md"])
     if (existsSync(join(ROOT, file))) scan(join(ROOT, file), file);
   return found;
 }

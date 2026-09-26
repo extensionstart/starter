@@ -23,9 +23,9 @@ export function cardTrialDays(source) {
 
 /**
  * BILLING_TRIAL_DAYS against the paywall: checkout starts the trial for
- * every eligible buyer (Stripe per session, Polar and Paddle through the
- * products their seeds create), so it must be exactly the trial the
- * paywall offers, or 0 when it offers none.
+ * every eligible buyer (Stripe per session; a provider that keeps trials on
+ * the product, through the products its seed creates), so it must be
+ * exactly the trial the paywall offers, or 0 when it offers none.
  * @param {Record<string, string | undefined>} env backend/functions/.env
  * @param {string} paywallSource apps/extension/paywall.config.ts
  * @param {string} provider
@@ -71,11 +71,13 @@ const RETURN_URLS = {
     ["BILLING_CANCEL_URL", "/cancel"],
     ["BILLING_PORTAL_RETURN_URL", "/portal"],
   ],
+  // module:payments-polar:start
   polar: [
     ["BILLING_SUCCESS_URL", "/success"],
     ["BILLING_PORTAL_RETURN_URL", "/portal"],
   ],
-  paddle: [],
+  // module:payments-polar:end
+  paddle: [], // module:payments-paddle
 };
 
 /**
@@ -133,7 +135,11 @@ export function missingWebhookEvents(enabled, required) {
 }
 
 /** Where each provider's plans are created: the fix for a plan nothing sells. */
-const SEEDS = { stripe: "pnpm seed:stripe", polar: "pnpm seed:polar", paddle: "pnpm seed:paddle" };
+const SEEDS = {
+  stripe: "pnpm seed:stripe",
+  polar: "pnpm seed:polar", // module:payments-polar
+  paddle: "pnpm seed:paddle", // module:payments-paddle
+};
 
 /**
  * The plans the picker sells (site.config.ts lookup keys) against the

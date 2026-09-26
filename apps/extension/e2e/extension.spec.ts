@@ -723,7 +723,12 @@ test("content script stays off the extension's own sign-in and billing pages", a
     readFileSync(fileURLToPath(new URL("../.output/chrome-mv3/manifest.json", import.meta.url)), "utf8"),
   ) as { content_scripts: Array<{ exclude_matches?: string[] }> };
   const excluded = manifest.content_scripts[0]?.exclude_matches ?? [];
-  for (const pattern of ["*://accounts.google.com/*", "*://*.stripe.com/*", "*://*.polar.sh/*", "*://*.paddle.com/*"]) {
+  for (const pattern of [
+    "*://accounts.google.com/*",
+    "*://*.stripe.com/*",
+    "*://*.polar.sh/*", // module:payments-polar
+    "*://*.paddle.com/*", // module:payments-paddle
+  ]) {
     expect(excluded).toContain(pattern);
   }
 

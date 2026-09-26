@@ -8,7 +8,7 @@
  * with its token instead,
  * `--eyebrow: #dd2c00; /* palette: accent-800 *\/`, and choosing a palette
  * rewrites the marked values from the palette file. Pure; unit tested in
- * test/palettes.test.js, which also checks every palette's contrast.
+ * guards/palettes.test.js, which also checks every palette's contrast.
  */
 
 /**

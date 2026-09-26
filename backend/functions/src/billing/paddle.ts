@@ -277,7 +277,7 @@ async function verifyPaddleWebhook(
   if (!valid) throw new WebhookVerificationError("[paddle] webhook signature verification failed");
 
   // Signed but unreadable is still not an event we can apply: the same
-  // 400 as a bad signature, like the Polar adapter.
+  // 400 as a bad signature, like the other adapters.
   let parsed: { event_id?: string; event_type?: string; occurred_at?: string; data?: Record<string, unknown> } | null;
   try {
     parsed = JSON.parse(body) as typeof parsed;

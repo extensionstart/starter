@@ -15,7 +15,12 @@
   "wiring": [
     ".github/workflows/ci.yml",
     "apps/extension/utils/messaging.ts",
-    "apps/extension/components/account/SignInView.tsx"
+    "apps/extension/components/account/SignInView.tsx",
+    "AGENTS.md",
+    "README.md",
+    ".prettierignore",
+    ".gitignore",
+    "backend/README.md"
   ],
   "npmDependencies": {
     "@supabase/supabase-js": "^2.48.0",
@@ -36,31 +41,7 @@
     },
     {
       "name": "PAYMENT_PROVIDER",
-      "description": "server env \u2014 payment provider for this deploy: stripe (default), polar, or paddle; only the active provider's secrets are needed"
-    },
-    {
-      "name": "POLAR_ACCESS_TOKEN",
-      "description": "server secret \u2014 Polar organization access token (polar_oat_\u2026), only when PAYMENT_PROVIDER=polar"
-    },
-    {
-      "name": "POLAR_WEBHOOK_SECRET",
-      "description": "server secret \u2014 Polar webhook endpoint secret (standard-webhooks), only when PAYMENT_PROVIDER=polar"
-    },
-    {
-      "name": "POLAR_SANDBOX",
-      "description": "server env \u2014 \"true\" targets sandbox-api.polar.sh (separate account and token)"
-    },
-    {
-      "name": "PADDLE_API_KEY",
-      "description": "server secret \u2014 Paddle API key (pdl_\u2026_apikey_\u2026; keys expire, default 90 days), only when PAYMENT_PROVIDER=paddle"
-    },
-    {
-      "name": "PADDLE_WEBHOOK_SECRET",
-      "description": "server secret \u2014 Paddle notification destination secret (pdl_ntfset_\u2026), only when PAYMENT_PROVIDER=paddle"
-    },
-    {
-      "name": "PADDLE_SANDBOX",
-      "description": "server env \u2014 \"true\" targets sandbox-api.paddle.com (separate seller account and keys)"
+      "description": "server env \u2014 payment provider for this deploy: stripe (default) or the provider of a kept payments-* module; only the active provider's secrets are needed"
     },
     {
       "name": "STRIPE_SECRET_KEY",

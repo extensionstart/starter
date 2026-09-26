@@ -2,14 +2,13 @@
 # formatted by Prettier.
 
 
-# Build output ignored by the backend folders' own .gitignore files.
-backend/functions/lib/
-backend/firebase-hosting/.stage/
-
-# Lockfiles, and the return pages sync-core embeds as strings.
+# Lockfiles.
 pnpm-lock.yaml
 **/package-lock.json
+# module:backend-supabase:start
+# The return pages sync-core embeds as strings.
 backend/supabase/functions/api/return-pages.ts
+# module:backend-supabase:end
 
 # Prose and page templates are written by hand.
 **/*.md

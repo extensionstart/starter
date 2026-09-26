@@ -41,9 +41,9 @@ export function isPaidStatus(status: EntitlementStatus | null): boolean {
 }
 
 /**
- * A provider's subscription status as the kit's. Stripe and Polar use all
- * of these names, Paddle a subset. Anything else (Stripe's and Polar's
- * `incomplete`: checkout not finished) is undefined, and changes nothing.
+ * A provider's subscription status as the kit's: each provider uses these
+ * names, or a subset of them. Anything else (`incomplete`: checkout not
+ * finished) is undefined, and changes nothing.
  */
 const SUBSCRIPTION_STATUSES: Record<string, EntitlementStatus> = {
   trialing: "trialing",

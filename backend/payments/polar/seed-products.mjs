@@ -6,7 +6,7 @@
  * It and BILLING_TRIAL_DAYS follow the deploy's settings: the environment,
  * else backend/functions/.env on the Firebase stack (../deploy-env.mjs).
  *
- * The catalog is ../catalog.mjs (shared with the Stripe and Paddle seeds),
+ * The catalog is ../catalog.mjs (shared with the other providers' seeds),
  * adapted to Polar's model:
  *   - one product = one billing cadence, so monthly/yearly/lifetime are
  *     separate PRODUCTS; the kit's lookup key lives in product metadata.

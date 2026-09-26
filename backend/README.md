@@ -1,36 +1,83 @@
-# backend/
+# backend/ (Firebase stack)
 
-- `firebase-hosting/` — Firebase Hosting site: the checkout success, cancel
-  and portal return pages, the uninstall survey, and the hosted
-  `signInWithPopup` page used by the offscreen auth fallback (reserved
-  `/__/auth/*` handlers); see its README. Before deploying, paste YOUR Firebase web
-  config into `public/signInWithPopup.js` (TODO marker; the wizard's
-  `--firebase` step does it). `pnpm firebase:deploy` in `functions/` deploys
-  this site too; standalone, from this directory:
-  `firebase use <your-project-id> && firebase deploy --only hosting`.
-- `functions/` — Cloud Functions v2 Hono app behind a single `api` onRequest
-  function. Routes: `/health`, `/billing/checkout|portal|prices|webhook`,
-  `/credits/consume|balance`, `/gate/events` (paywall usage mirror),
-  `/auth/revoke`, `/uninstall`. `src/routes.ts` holds the routes both
-  backends serve and `src/index.ts` wires them to Firestore and Firebase
-  Auth. Setup + deploy:
-  `firebase use <your-project-id>`, `cp .env.example .env` (fill in the
-  `BILLING_*` values — `.env` is gitignored and per-project), then follow
-  the billing guide (https://extensionstart.com/docs/guides/billing/ —
-  single-deploy order); `pnpm run doctor` verifies the chain.
-  `firebase:deploy` runs the functions deploy with `--force`: Cloud
-  Functions v2 builds a container image per deploy into Artifact Registry,
-  and without a cleanup policy the Firebase CLI stops the first deploy of
-  a project to ask how many days to keep them. `--force` applies the CLI's
-  default (images older than one day are deleted) without asking; it also
-  removes functions that are gone from the source without a confirmation,
-  which is what a deploy of this single `api` codebase should do. Change
-  the policy any time: `firebase functions:artifacts:setpolicy --days N`.
-  Cloud Build installs the function with `npm ci` from
-  `functions/package-lock.json`, npm's lockfile beside the workspace's pnpm
-  one: after changing a dependency in `functions/package.json`, refresh it
-  with `npm install --package-lock-only --ignore-scripts` in `functions/`
-  (CI's install-parity step fails while it is stale).
+<!-- module:backend-supabase:start -->
+The Supabase stack is in `supabase/` (its own README). `payments/` holds the
+provider seeds both stacks run.
+
+<!-- module:backend-supabase:end -->
+## functions/: the API
+
+A Cloud Functions v2 Hono app behind a single `api` onRequest function.
+`src/routes.ts` holds the routes every stack serves and `src/index.ts`
+wires them to Firestore and Firebase Auth. Routes: `/health`,
+`/auth/revoke`.
+<!-- module:billing:start -->
+Billing adds `/billing/checkout|portal|prices|webhook`,
+`/credits/consume|balance` and `/gate/events` (the paywall usage mirror).
+<!-- module:billing:end -->
+<!-- module:uninstall-feedback:start -->
+`/uninstall` receives the uninstall survey.
+<!-- module:uninstall-feedback:end -->
+
+Setup and deploy: `firebase use <your-project-id>`, `cp .env.example .env`
+(`.env` is gitignored and per-project), then `pnpm firebase:deploy`.
+<!-- module:billing:start -->
+Fill in the `BILLING_*` values first and follow the billing guide
+(https://extensionstart.com/docs/guides/billing/, single-deploy order);
+`pnpm run doctor` verifies the chain.
+<!-- module:billing:end -->
+
+`firebase:deploy` runs the functions deploy with `--force`: Cloud
+Functions v2 builds a container image per deploy into Artifact Registry,
+and without a cleanup policy the Firebase CLI stops the first deploy of a
+project to ask how many days to keep them. `--force` applies the CLI's
+default (images older than one day are deleted) without asking; it also
+removes functions that are gone from the source without a confirmation,
+which is what a deploy of this single `api` codebase should do. Change the
+policy any time: `firebase functions:artifacts:setpolicy --days N`.
+
+Cloud Build installs the function with `npm ci` from
+`functions/package-lock.json`, npm's lockfile beside the workspace's pnpm
+one: after changing a dependency in `functions/package.json`, refresh it
+with `npm install --package-lock-only --ignore-scripts` in `functions/`
+(CI's install-parity step fails while it is stale).
+
+## firebase-hosting/: the Hosting site
+
+Your project's Firebase Hosting (`https://<project-id>.web.app`, the same
+site as `https://<project-id>.firebaseapp.com`). Every Firebase clone
+deploys it, because the extension and the API send people here:
+
+- `/`: your website, the site template (`apps/site`): landing, `/help/`,
+  `/privacy/`, `/terms/`, `/welcome/`. The predeploy (`stage.mjs`) builds
+  it and stages it with the pages below.
+- `/success`, `/cancel`, `/portal`: where checkout and the customer portal
+  return (the API's fallback when no `BILLING_*_URL` is set in
+  `functions/.env`); the extension closes the tab on arrival.
+<!-- module:uninstall-feedback:start -->
+- `/uninstall`: the uninstall survey the extension opens when it is
+  removed (`WXT_FIREBASE_HOSTING_URL`); it posts to the API's `/uninstall`.
+<!-- module:uninstall-feedback:end -->
+- `page.css`: the look of these pages.
+- `/auth` with `signInWithPopup.js`: the page the offscreen sign-in fallback
+  frames (Chromium, when `WXT_GOOGLE_OAUTH_CLIENT_ID` is unset; see
+  https://extensionstart.com/docs/guides/auth/). Only an extension may
+  frame it (a `frame-ancestors chrome-extension:` header in
+  `firebase.json`), and it answers only a `chrome-extension://` parent.
+
+The wizard's Firebase step deploys it (Hosting needs no Blaze plan), pastes
+your Firebase web-app config into `public/signInWithPopup.js` (the TODO
+marker), and points the extension's Help & support and privacy link at the
+website. `pnpm firebase:deploy` in `functions/` deploys it again after the
+API. On its own, from `firebase-hosting/`:
+
+```sh
+firebase use <your-project-id>
+firebase deploy --only hosting
+```
+
+In `apps/extension/.env`, `WXT_FIREBASE_HOSTING_URL` is this origin
+(`https://<project-id>.firebaseapp.com`).
 
 ## Project guard
 

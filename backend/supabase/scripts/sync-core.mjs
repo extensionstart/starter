@@ -34,8 +34,8 @@ const FILES = [
   "billing/provider.ts",
   "billing/stripe-adapter.ts",
   "billing/stripe-gateway.ts",
-  "billing/polar.ts",
-  "billing/paddle.ts",
+  "billing/polar.ts", // module:payments-polar
+  "billing/paddle.ts", // module:payments-paddle
   "gate-events.ts",
   "routes.ts",
 ];

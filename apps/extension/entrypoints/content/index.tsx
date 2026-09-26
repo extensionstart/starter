@@ -22,15 +22,19 @@ const WELCOME_EXCLUDE = welcomeExcludePattern();
 export default defineContentScript({
   matches: ["https://*/*"],
   // Never inject into the pages the extension opens itself: a paywall (or
-  // the status card) rendering over Google's account chooser, Stripe
-  // Checkout, the customer portal or the Polar/Paddle checkout blocks the
-  // user mid-flow. Keep this list when narrowing `matches` for a real
-  // product, unless the narrowed matches already exclude them.
+  // the status card) rendering over Google's account chooser or the payment
+  // provider's checkout or customer portal blocks the user mid-flow. Keep
+  // this list when narrowing `matches` for a real product, unless the
+  // narrowed matches already exclude them.
   excludeMatches: [
     "*://accounts.google.com/*", // Google sign-in (web-auth-flow and the popup fallback)
-    "*://*.stripe.com/*", // Checkout + customer portal
+    "*://*.stripe.com/*", // Stripe Checkout + customer portal
+    // module:payments-polar:start
     "*://*.polar.sh/*", // Polar checkout + portal (sandbox included)
+    // module:payments-polar:end
+    // module:payments-paddle:start
     "*://*.paddle.com/*", // Paddle checkout
+    // module:payments-paddle:end
     ...(HOSTING_URL ? [`${HOSTING_URL}/*`] : []),
     ...(SUPABASE_URL ? [`${SUPABASE_URL}/*`] : []),
     ...(WELCOME_EXCLUDE ? [WELCOME_EXCLUDE] : []), // the website welcome page (siteConfig.urls.welcome)

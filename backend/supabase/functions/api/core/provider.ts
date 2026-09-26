@@ -3,24 +3,29 @@
 
 /**
  * The payment provider a deploy runs on, read from its settings: one
- * provider per deploy (PAYMENT_PROVIDER: stripe, polar, or paddle), its two
- * secrets, and the BILLING_* knobs. Both backends build their adapter here;
- * each reads the secrets its own way and says where its return pages live.
+ * provider per deploy (PAYMENT_PROVIDER, one of PAYMENT_PROVIDERS below;
+ * Stripe when unset), its two secrets, and the BILLING_* knobs. Both
+ * backends build their adapter here; each reads the secrets its own way and
+ * says where its return pages live.
  */
-import { createPaddleAdapter } from "./paddle.ts";
-import { createPolarAdapter } from "./polar.ts";
+import { createPaddleAdapter } from "./paddle.ts"; // module:payments-paddle
+import { createPolarAdapter } from "./polar.ts"; // module:payments-polar
 import { createStripeAdapter } from "./stripe-adapter.ts";
 import { createStripeGateway } from "./stripe-gateway.ts";
 import type { BillingAdapter } from "./types.ts";
 
-export const PAYMENT_PROVIDERS = ["stripe", "polar", "paddle"] as const;
+export const PAYMENT_PROVIDERS = [
+  "stripe",
+  "polar", // module:payments-polar
+  "paddle", // module:payments-paddle
+] as const;
 export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
 
 /** Each provider's two secrets: its API key, then its webhook signing secret. */
 export const PROVIDER_SECRETS: Record<PaymentProvider, readonly [key: string, webhook: string]> = {
   stripe: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
-  polar: ["POLAR_ACCESS_TOKEN", "POLAR_WEBHOOK_SECRET"],
-  paddle: ["PADDLE_API_KEY", "PADDLE_WEBHOOK_SECRET"],
+  polar: ["POLAR_ACCESS_TOKEN", "POLAR_WEBHOOK_SECRET"], // module:payments-polar
+  paddle: ["PADDLE_API_KEY", "PADDLE_WEBHOOK_SECRET"], // module:payments-paddle
 };
 
 /**
@@ -65,6 +70,7 @@ export function billingFromEnv(env: Env, returnUrl: (page: "success" | "cancel" 
     const successUrl = env("BILLING_SUCCESS_URL") ?? returnUrl("success");
     const portalReturnUrl = env("BILLING_PORTAL_RETURN_URL") ?? returnUrl("portal");
     switch (provider) {
+      // module:payments-polar:start
       case "polar":
         return createPolarAdapter({
           accessToken: key,
@@ -74,6 +80,8 @@ export function billingFromEnv(env: Env, returnUrl: (page: "success" | "cancel" 
           portalReturnUrl,
           trialDays,
         });
+      // module:payments-polar:end
+      // module:payments-paddle:start
       case "paddle":
         return createPaddleAdapter({
           apiKey: key,
@@ -81,6 +89,7 @@ export function billingFromEnv(env: Env, returnUrl: (page: "success" | "cancel" 
           sandbox: env("PADDLE_SANDBOX") === "true",
           trialDays,
         });
+      // module:payments-paddle:end
       case "stripe":
         return createStripeAdapter(createStripeGateway(key, webhookSecret), {
           successUrl,

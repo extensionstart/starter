@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billingFromEnv, paymentProviderFrom, trialDaysFrom } from "../src/billing/provider.js";
+import { billingFromEnv, PAYMENT_PROVIDERS, paymentProviderFrom, trialDaysFrom } from "../src/billing/provider.js";
 
 describe("paymentProviderFrom (PAYMENT_PROVIDER)", () => {
   it("unset or blank is Stripe, the default", () => {
@@ -7,12 +7,12 @@ describe("paymentProviderFrom (PAYMENT_PROVIDER)", () => {
     expect(paymentProviderFrom("")).toBe("stripe");
   });
 
-  it.each(["stripe", "polar", "paddle"])("%s selects itself", (name) => {
+  it.each([...PAYMENT_PROVIDERS])("%s selects itself", (name) => {
     expect(paymentProviderFrom(name)).toBe(name);
   });
 
   it("a typo fails loudly instead of quietly running Stripe", () => {
-    for (const typo of ["strpie", "Polar", "paddle ", "lemonsqueezy"]) {
+    for (const typo of ["strpie", "Stripe", "stripe ", "lemonsqueezy"]) {
       expect(() => paymentProviderFrom(typo)).toThrow(/unknown PAYMENT_PROVIDER/);
     }
   });
@@ -42,14 +42,22 @@ describe("billingFromEnv", () => {
       provider: "stripe",
       secretNames: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
     });
+    // module:payments-paddle:start
     expect(billingFromEnv(env({ PAYMENT_PROVIDER: "paddle" }), returnUrl).secretNames).toEqual([
       "PADDLE_API_KEY",
       "PADDLE_WEBHOOK_SECRET",
     ]);
+    // module:payments-paddle:end
+    // module:payments-polar:start
+    expect(billingFromEnv(env({ PAYMENT_PROVIDER: "polar" }), returnUrl).secretNames).toEqual([
+      "POLAR_ACCESS_TOKEN",
+      "POLAR_WEBHOOK_SECRET",
+    ]);
+    // module:payments-polar:end
     expect(() => billingFromEnv(env({ BILLING_TRIAL_DAYS: "7.5" }), returnUrl)).toThrow(/BILLING_TRIAL_DAYS/);
   });
 
-  it.each(["stripe", "polar", "paddle"])("builds the %s adapter from the two secrets", (provider) => {
+  it.each([...PAYMENT_PROVIDERS])("builds the %s adapter from the two secrets", (provider) => {
     const adapter = billingFromEnv(env({ PAYMENT_PROVIDER: provider }), returnUrl).createAdapter(["key", "secret"]);
     expect(adapter.createCheckout).toBeTypeOf("function");
   });

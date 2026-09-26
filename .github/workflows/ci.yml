@@ -60,11 +60,7 @@ jobs:
         run: WXT_BACKEND=supabase pnpm --filter @extensionstart/extension build
       # module:backend-supabase:end
       # module:backend-firebase:end
-      - name: Wizard plan smoke (both backends, no changes)
-        run: |
-          node tooling/create/index.js --yes --dry-run --skip-verify --force
-          node tooling/create/index.js --yes --dry-run --skip-verify --force --backend supabase # module:backend-supabase
-      - run: pnpm turbo run test
+      - run: pnpm test
         env:
           CI: "true"
       - name: Website build

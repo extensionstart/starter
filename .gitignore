@@ -4,7 +4,6 @@ node_modules/
 .wxt/
 dist/
 .astro/
-.turbo/
 .firebase/
 coverage/
 *.log
@@ -22,11 +21,23 @@ web-ext.config.ts
 .claude/launch.json
 
 # Env files hold secrets and per-developer values: only the .env.example
-# templates are tracked (the Supabase CLI keeps function secrets in
-# backend/supabase/.env and functions/.env too).
+# templates are tracked.
+# module:backend-supabase:start
+# The Supabase CLI keeps function secrets in backend/supabase/.env and
+# functions/.env too.
+# module:backend-supabase:end
 .env
 .env.*
 !.env.example
+
+# module:backend-firebase:start
+# The Firebase stack: compiled functions, emulator secrets, each developer's
+# Firebase project, and the folder stage.mjs assembles for each Hosting deploy.
+backend/functions/lib/
+backend/functions/.secret.local
+backend/functions/.firebaserc
+backend/firebase-hosting/.stage/
+# module:backend-firebase:end
 
 # Playwright results and store-asset renders (`pnpm store-assets`)
 apps/extension/test-results/

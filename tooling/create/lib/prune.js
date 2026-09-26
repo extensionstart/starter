@@ -175,13 +175,22 @@ export function removePermissions(source, perms) {
 const DEPENDENCY_SECTIONS = ["dependencies", "devDependencies", "peerDependencies", "peerDependenciesMeta"];
 
 /**
+ * The script files a package script's command runs (`node ../payments/x/seed.mjs`):
+ * every word that names a .js, .mjs, .cjs or .ts file, as written.
+ * @param {string} command
+ */
+const scriptFiles = (command) => command.split(/[\s;&|()]+/).filter((word) => /^[\w./@-]+\.(?:[cm]?js|ts)$/.test(word));
+
+/**
  * A package.json without the named dependencies (in every dependency
- * section) and without the `exports` entries that point at a file
- * `isGone` says the prune deleted. The source comes back unchanged when
- * neither applies.
+ * section), without the `exports` entries that point at a file `isGone`
+ * says the prune deleted, and without the `scripts` that run such a file
+ * (a dropped payment provider's `seed:*`). The source comes back unchanged
+ * when none applies.
  * @param {string} jsonSource
  * @param {{ names?: string[], isGone?: (target: string) => boolean }} drop
- *   isGone: gets an export target as written, relative to the package
+ *   isGone: gets an export target or a script's file as written, relative
+ *   to the package
  */
 export function prunePackageJson(jsonSource, { names = [], isGone = () => false }) {
   const pkg = JSON.parse(jsonSource);
@@ -205,6 +214,14 @@ export function prunePackageJson(jsonSource, { names = [], isGone = () => false 
     for (const [subpath, entry] of Object.entries(pkg.exports)) {
       if (targets(entry).some(isGone)) {
         delete pkg.exports[subpath];
+        changed = true;
+      }
+    }
+  }
+  if (pkg.scripts && typeof pkg.scripts === "object") {
+    for (const [name, command] of Object.entries(pkg.scripts)) {
+      if (typeof command === "string" && scriptFiles(command).some(isGone)) {
+        delete pkg.scripts[name];
         changed = true;
       }
     }

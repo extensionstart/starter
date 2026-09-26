@@ -14,8 +14,7 @@
         "test",
         "test-*",
         "coverage",
-        "scripts",
-        ".turbo"
+        "scripts"
       ]
     }
   ],

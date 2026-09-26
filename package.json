@@ -9,13 +9,13 @@
     "pnpm": ">=12"
   },
   "scripts": {
-    "dev": "turbo run dev --filter=@extensionstart/extension",
-    "build": "turbo run build",
-    "typecheck": "turbo run typecheck",
-    "lint": "turbo run lint",
+    "dev": "pnpm --filter @extensionstart/extension dev",
+    "build": "pnpm -r --if-present run build",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "lint": "pnpm -r --if-present run lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "turbo run test",
+    "test": "pnpm -r --if-present run test",
     "e2e": "pnpm --filter @extensionstart/extension e2e",
     "zip": "pnpm --filter @extensionstart/extension zip",
     "zip:firefox": "pnpm --filter @extensionstart/extension zip:firefox",
@@ -28,7 +28,10 @@
     "submit:dry": "pnpm --filter @extensionstart/extension submit:dry"
   },
   "devDependencies": {
-    "prettier": "^3.6.0",
-    "turbo": "^2.5.0"
+    "prettier": "^3.6.0"
+  },
+  "prettier": {
+    "printWidth": 120,
+    "trailingComma": "all"
   }
 }

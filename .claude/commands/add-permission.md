@@ -17,8 +17,8 @@ the e2e suite exists to catch it).
 2. **Owning module** — every permission belongs to a module. Add it to that module's
    `module.json` (`permissions` / `hostPermissions`) with the rationale in the
    `description`, in the same PR as the code. The pruner and the CWS listing
-   justifications read from these manifests. Example shape:
-   `apps/extension/modules/sidepanel/module.json`. If the feature is core (not
+   justifications read from these manifests. Shape: `tooling/config/module.schema.json`
+   (example: `apps/extension/modules/broadcasts/module.json`). If the feature is core (not
    prunable), the permission still needs its rationale as a comment next to the
    `wxt.config.ts` entry.
 3. **Scope check** — before adding, confirm there is no narrower path:

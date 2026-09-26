@@ -2,9 +2,9 @@
 // Source of truth: backend/functions/src/billing/catalog.ts (CI fails on drift).
 
 /**
- * Catalog helpers shared by the three providers: credit amounts live in
+ * Catalog helpers every provider adapter shares: credit amounts live in
  * provider price metadata as strings, currencies arrive in either case,
- * Paddle amounts are strings, and a one-time price has no interval. The
+ * amounts may arrive as strings, and a one-time price has no interval. The
  * output is the CatalogPrice the extension renders (types.ts, mirrored in
  * packages/core-billing).
  */
@@ -35,7 +35,7 @@ export function parseInterval(value: string | null | undefined): CatalogInterval
 
 export interface CatalogPriceInput {
   lookupKey: string;
-  /** Minor units; Paddle sends them as strings. */
+  /** Minor units; some providers send them as strings. */
   amount: number | string;
   currency: string;
   interval?: string | null;

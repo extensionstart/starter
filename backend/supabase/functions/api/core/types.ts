@@ -2,8 +2,8 @@
 // Source of truth: backend/functions/src/billing/types.ts (CI fails on drift).
 
 /**
- * The BillingAdapter contract — every payment provider (Stripe, Polar,
- * Paddle) implements this. Adapters are pure orchestration over injected
+ * The BillingAdapter contract — every payment provider's adapter
+ * implements this. Adapters are pure orchestration over injected
  * gateways; entitlement writes happen only in the webhook path (never
  * client-initiated — server-side validation only).
  *
@@ -131,7 +131,7 @@ export interface WebhookResult {
  */
 export interface CatalogPrice {
   // mirror:core-billing:start catalog-price
-  /** The kit's plan key: Stripe lookup_key, Polar/Paddle metadata. */
+  /** The kit's plan key: the price's lookup_key, or a metadata field where the provider has none. */
   lookupKey: string;
   /** Smallest currency unit, e.g. 499 for $4.99. */
   amount: number;
@@ -168,12 +168,12 @@ export interface CheckoutInput {
 export interface PortalInput {
   uid: string;
   /** Provider customer id when one has been recorded. Stripe requires it
-   *  (throws without); Polar resolves the customer by uid (external id). */
+   *  (throws without); an adapter that finds the customer by uid does not. */
   customerId: string | null;
 }
 
-/** Case-insensitive header lookup, provider-agnostic (Stripe reads one
- *  header, Polar the standard-webhooks trio, Paddle `paddle-signature`). */
+/** Case-insensitive header lookup, provider-agnostic (each provider signs
+ *  its webhooks in headers of its own; Stripe reads `stripe-signature`). */
 export type HeaderReader = (name: string) => string | undefined;
 
 /** Portal requested before any purchase recorded a provider customer. */

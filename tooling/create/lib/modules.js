@@ -212,6 +212,14 @@ function expandPattern(root, pattern) {
 }
 
 /**
+ * Modules whose backend/ files go with them: a backend-* STACK module owns
+ * its whole backend directory, and a payments-* PROVIDER module owns its
+ * adapter and seed (the provider switch that imports the adapter carries
+ * its wiring markers).
+ */
+const OWNS_BACKEND_FILES = /^(backend|payments)-/;
+
+/**
  * Build the full prune plan for the dropped modules. Read-only.
  * @param {string} root
  * @param {any[]} modules
@@ -229,9 +237,9 @@ export function buildPlan(root, modules, dropIds) {
   for (const m of dropped) {
     for (const pattern of m.files ?? []) {
       // Feature modules leave their backend routes in place (self-contained
-      // deploy; unused routes are harmless). A backend-* STACK module owns
-      // its whole backend directory, so its patterns do delete.
-      if (pattern.startsWith("backend/") && !m.id.startsWith("backend-")) {
+      // deploy; unused routes are harmless). Stack and provider modules
+      // own theirs, so their patterns do delete.
+      if (pattern.startsWith("backend/") && !OWNS_BACKEND_FILES.test(m.id)) {
         backendSkipped.push(pattern);
         continue;
       }

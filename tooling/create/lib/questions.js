@@ -18,7 +18,7 @@ import { BILLING_MODELS, detectBillingModel, FREE } from "./monetization.js";
 import { DOCS } from "./next-steps.js";
 import { createOutput } from "./output.js";
 import { detectPalette, PALETTES } from "./palettes.js";
-import { currentProvider, PAYMENT_PROVIDERS } from "./payments-setup.js";
+import { currentProvider, PROVIDER_MODULES, providerRemoved, shippedProviders } from "./payments-setup.js";
 import { color as c } from "./prompts.js";
 import { detectRecipe, RECIPES } from "./recipes.js";
 import { readStringField, SIGN_IN_POLICIES } from "./site-config.js";
@@ -256,18 +256,51 @@ async function askBilling(state, current, { args, prompter, out }) {
 }
 
 /**
- * The modules the answers decide. Billing and the side panel follow their
- * questions, the stack modules the backend answer (the unchosen stack
- * never ships), and every other module stays: the website, broadcasts,
- * and any module of your own.
+ * The payment provider, among the ones the clone ships: Stripe always,
+ * and each other provider while its module is still here. A provider the
+ * clone no longer ships is an error, not a plan. Asked only when there is
+ * a choice; defaults to what the clone records.
+ * @param {string[]} shipped what shippedProviders returns for this clone
+ * @param {string} current the provider the clone records
+ * @param {Context} ctx
+ */
+async function askProvider(shipped, current, { args, prompter }) {
+  if (args.payments !== null) {
+    if (!shipped.includes(args.payments)) throw new Error(providerRemoved(args.payments, shipped));
+    return args.payments;
+  }
+  const fallback = shipped.includes(current) ? current : "stripe";
+  if (!prompter || shipped.length === 1) return fallback;
+  return prompter.select(
+    "\nPayment provider",
+    shipped.map((name) => ({ name })),
+    fallback,
+    {
+      note: `Stripe always stays; the providers you do not pick come out · ${DOCS}/guides/billing/#set-up-a-payment-provider`,
+    },
+  );
+}
+
+/**
+ * The modules the answers decide. Billing, the side panel, and the payment
+ * providers follow their questions (the unchosen providers' modules go;
+ * Stripe is part of billing), the stack modules the backend answer (the
+ * unchosen stack never ships), and every other module stays: the website,
+ * broadcasts, and any module of your own.
  * @param {any[]} modules
- * @param {{ backend: "firebase" | "supabase", availableBackends: string[], billing: boolean, sidePanel: boolean, locked: string[] }} answers
+ * @param {{ backend: "firebase" | "supabase", availableBackends: string[], billing: boolean, sidePanel: boolean, provider: string | null, locked: string[] }} answers
  * @param {import("./output.js").Output} out
  */
-function selectModules(modules, { backend, availableBackends, billing, sidePanel, locked }, out) {
+function selectModules(modules, { backend, availableBackends, billing, sidePanel, provider, locked }, out) {
   const backendId = `backend-${backend}`;
   const unchosen = BACKEND_IDS.filter((id) => id !== backendId);
-  const dropped = [...(billing ? [] : ["billing"]), ...(sidePanel ? [] : ["sidepanel"])];
+  const dropped = [
+    ...(billing ? [] : ["billing"]),
+    ...(sidePanel ? [] : ["sidepanel"]),
+    ...Object.entries(PROVIDER_MODULES)
+      .filter(([name, id]) => name !== provider && !locked.includes(id))
+      .map(([, id]) => id),
+  ];
   // Seller-internal modules (module.json "internal": true) never ship.
   const keepIds = modules
     .filter((m) => m.removable !== false && m.internal !== true && !BACKEND_IDS.includes(m.id))
@@ -364,17 +397,12 @@ export async function askQuestions(
     ? BILLING_MODELS[/** @type {keyof typeof BILLING_MODELS} */ (billingModel)].recipe
     : null;
 
-  // The provider is config only: all three adapters ship, and one
-  // PAYMENT_PROVIDER selects per deploy.
+  // The provider: Stripe always ships, and each other provider is a module
+  // the answer keeps or drops, so a configured clone offers only Stripe and
+  // the one it kept. PAYMENT_PROVIDER selects among them per deploy.
+  const shipped = shippedProviders(modules.map((m) => m.id));
   const provider = billingKept
-    ? (args.payments ??
-      (prompter
-        ? await prompter.select(
-            "\nPayment provider",
-            PAYMENT_PROVIDERS.map((p) => ({ name: p })),
-            PAYMENT_PROVIDERS.includes(current.provider) ? current.provider : "stripe",
-          )
-        : current.provider))
+    ? await askProvider(shipped, current.provider, ctx)
     : ignored("--payments", args.payments);
 
   const recipe =
@@ -392,13 +420,21 @@ export async function askQuestions(
         })
       : ignored("--recipe", args.recipe);
 
+  // A provider module an earlier run stripped stays, whatever the answer.
+  const lockedProviders = Object.entries(PROVIDER_MODULES).filter(
+    ([, id]) => moduleState(root, modules, id) === "locked",
+  );
+  for (const [name, id] of lockedProviders) {
+    if (provider !== null && provider !== name) out.say(c.dim(`  ${name} stays: ${LOCKED(id)}`));
+  }
   const locked = [
     ...(billingState === "locked" ? ["billing"] : []),
     ...(sidePanelState === "locked" ? ["sidepanel"] : []),
+    ...lockedProviders.map(([, id]) => id),
   ];
   const selection = selectModules(
     modules,
-    { backend: found.backend, availableBackends, billing: billingKept, sidePanel, locked },
+    { backend: found.backend, availableBackends, billing: billingKept, sidePanel, provider, locked },
     out,
   );
 

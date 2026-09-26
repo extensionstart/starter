@@ -6,6 +6,7 @@
   "files": [
     "backend/functions/**",
     "backend/firebase-hosting/**",
+    "backend/README.md",
     "apps/extension/utils/firebase.ts",
     "apps/extension/entrypoints/background/firebase/**",
     "apps/extension/entrypoints/offscreen/**",
@@ -21,7 +22,10 @@
     "packages/core-auth/src/index.ts",
     "apps/extension/utils/messaging.ts",
     ".github/workflows/ci.yml",
-    "backend/supabase/README.md"
+    "backend/supabase/README.md",
+    "AGENTS.md",
+    "README.md",
+    ".gitignore"
   ],
   "npmDependencies": {
     "firebase": "^12.3.0"

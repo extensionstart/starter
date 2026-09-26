@@ -18,7 +18,7 @@
  *
  * To make your own, copy the closest palette, change its values, and run
  * the wizard with `--palette <file name>`. The contrast test
- * (tooling/create/test/palettes.test.js) checks every palette in this
+ * (tooling/create/guards/palettes.test.js) checks every palette in this
  * folder, in both themes.
  * ------------------------------------------------------------------------- */
 

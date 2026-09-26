@@ -8,7 +8,8 @@
     "apps/extension/entrypoints/background/index.ts",
     "apps/extension/entrypoints/background/paywall.ts",
     "apps/extension/utils/hub-presence.ts",
-    "apps/extension/e2e/extension.spec.ts"
+    "apps/extension/e2e/extension.spec.ts",
+    "AGENTS.md"
   ],
   "permissions": ["sidePanel"]
 }

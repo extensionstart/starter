@@ -3,16 +3,13 @@ packages:
   - "packages/*"
   - "backend/*"
   - "tooling/*"
-  # One level deep on purpose: tooling/npm-placeholders/* holds an npm name
-  # stub (tooling/npm-placeholders/README.md), not a workspace package.
 
 # pnpm's settings live in this file: it reads only registry and auth from an
 # .npmrc, and none from package.json.
 
-# A version must be three days old (4320 minutes) before an install takes it,
-# the same delay as minimumReleaseAge in renovate.json: most hijacked
-# releases are pulled within hours. It covers pnpm-lock.yaml too: an install
-# refuses a locked version younger than that.
+# A version must be three days old (4320 minutes) before an install takes it:
+# most hijacked releases are pulled within hours. It covers pnpm-lock.yaml
+# too: an install refuses a locked version younger than that.
 minimumReleaseAge: 4320
 
 # Dependency install scripts run only when listed true here. Every dependency

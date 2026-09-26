@@ -30,12 +30,22 @@ import { pathToFileURL } from "node:url";
 import { apiErrorMessage, request, retry, wait, writeEnvFile } from "./cloud.js";
 import { hasEnv, readEnv, setEnv, unsetEnv } from "./env-file.js";
 import { blazeUrl, createFirebaseCli, createGoogleApi, mintAccessToken } from "./firebase-setup.js";
+import { discoverModules } from "./modules.js";
+import { DOCS } from "./next-steps.js";
 import { isVerbose, print, printCaptured, task } from "./output.js";
 import { color } from "./prompts.js";
 import { run, runCaptured } from "./run.js";
 import { accessToken, createSupabaseApi, projectUrl, refFromEnv, RERUN as SUPABASE_RERUN } from "./supabase-setup.js";
 
 export const PAYMENT_PROVIDERS = ["stripe", "polar", "paddle"];
+
+/**
+ * The module each provider but Stripe ships as. Stripe always ships; the
+ * wizard keeps the module of the provider the buyer picks and removes the
+ * others, adapter, seed and all.
+ * @type {Record<string, string>}
+ */
+export const PROVIDER_MODULES = { polar: "payments-polar", paddle: "payments-paddle" };
 
 /**
  * What each provider's setup needs. keyPattern's first group is the key's
@@ -94,6 +104,28 @@ export function resolveProvider(envSource, exampleSource) {
     if (found) return found;
   }
   return "stripe";
+}
+
+/**
+ * The providers a clone ships: Stripe, and each other one whose module
+ * the clone still has.
+ * @param {string[]} moduleIds the ids of the clone's module.json manifests
+ */
+export function shippedProviders(moduleIds) {
+  return PAYMENT_PROVIDERS.filter((name) => name === "stripe" || moduleIds.includes(PROVIDER_MODULES[name] ?? ""));
+}
+
+/**
+ * What to say when a provider the clone no longer ships is asked for.
+ * @param {string} provider
+ * @param {string[]} shipped what shippedProviders returns
+ */
+export function providerRemoved(provider, shipped) {
+  const label = PROVIDER_SPECS[/** @type {keyof typeof PROVIDER_SPECS} */ (provider)]?.label ?? provider;
+  return (
+    `${label} is not in this clone: an earlier wizard run removed it (the clone ships ${shipped.join(" and ")}). ` +
+    `To switch to ${label}, copy its files back from the kit first: ${DOCS}/guides/billing/#switch-providers`
+  );
 }
 
 /**
@@ -619,19 +651,27 @@ export async function runPaymentsSetup(
       : firebaseStack(root, { prompter, log, cli, api, runner, hostingDeployed, sleep });
   if ("reason" in stack) return { ok: false, reason: stack.reason };
 
-  // The wizard passes its answer; a standalone run asks, the recorded one first.
+  // The wizard passes its answer; a standalone run asks, the recorded one
+  // first, among the providers the clone ships.
+  const shipped = shippedProviders(discoverModules(root).map((m) => m.id));
   const recorded = currentProvider(root, kind);
-  const provider =
-    args.payments ??
-    (prompter
-      ? await prompter.select(
-          "\nPayment provider",
-          PAYMENT_PROVIDERS.map((name) => ({ name })),
-          PAYMENT_PROVIDERS.includes(recorded) ? recorded : "stripe",
-        )
-      : recorded);
+  let provider = args.payments ?? recorded;
+  if (!args.payments && prompter) {
+    provider =
+      shipped.length > 1
+        ? await prompter.select(
+            "\nPayment provider",
+            shipped.map((name) => ({ name })),
+            shipped.includes(recorded) ? recorded : "stripe",
+          )
+        : "stripe";
+  }
   if (!PAYMENT_PROVIDERS.includes(provider)) {
     throw new Error(`Unknown --payments "${provider}". Valid: ${PAYMENT_PROVIDERS.join(", ")}`);
+  }
+  if (!shipped.includes(provider)) {
+    log(providerRemoved(provider, shipped));
+    return { ok: false, reason: "provider-removed" };
   }
   const id = /** @type {keyof typeof PROVIDER_SPECS} */ (provider);
   const spec = PROVIDER_SPECS[id];

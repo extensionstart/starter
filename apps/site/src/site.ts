@@ -225,20 +225,22 @@ export const siteConfig: SiteConfig = {
     headline: "Ask your first question.",
     body: "Free to start. Works in Chrome, Edge, Brave, and Arc.",
   },
+  // module:payments-paddle:start
 
   /**
    * Only for the Paddle payment provider: /pay is the "default payment
    * link" page Paddle opens to complete a checkout (set it under Paddle >
    * Checkout > Checkout settings, and approve this site's domain under
    * Website approval). Paste the client-side token from Paddle > Developer
-   * tools > Authentication; leave "" if you use Stripe or Polar — the page
-   * then explains it is unused. sandbox: true targets the sandbox seller
+   * tools > Authentication; leave "" while Paddle is not your provider: the
+   * page then says it is unused. sandbox: true targets the sandbox seller
    * account while you test.
    */
   paddle: {
     clientToken: "",
     sandbox: true,
   },
+  // module:payments-paddle:end
 };
 
 export interface SiteConfig {
@@ -289,5 +291,5 @@ export interface SiteConfig {
   reviews: Array<{ quote: string; author: string; date: string }>;
   faq: Array<{ question: string; answer: string }>;
   cta: { headline: string; body: string };
-  paddle: { clientToken: string; sandbox: boolean };
+  paddle: { clientToken: string; sandbox: boolean }; // module:payments-paddle
 }

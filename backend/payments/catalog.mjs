@@ -1,7 +1,7 @@
 /**
- * The kit's template catalog, one list for the three provider seeds
- * (stripe/, polar/ and paddle/seed-products.mjs) and for the wizard test
- * that checks every lookup key a billing model sells is seeded.
+ * The kit's template catalog, one list for every provider's seed
+ * (<provider>/seed-products.mjs) and for the wizard test that checks
+ * every lookup key a billing model sells is seeded.
  *
  * It is a SUPERSET of the monetization models the wizard offers
  * (subscription, lifetime-only, hybrid-credits, credits-only): seeding is
@@ -18,7 +18,10 @@
 
 export const CURRENCY = "usd";
 
-/** Stripe and Paddle group prices under products; Polar sells one product per plan. */
+/**
+ * The products a provider groups prices under (Stripe does); a provider
+ * that sells one product per plan uses each plan's `name` instead.
+ */
 export const PRODUCTS = {
   premium: { name: "Premium", description: "ExtensionStart Premium — all paid features" },
   credit_pack: { name: "Credit Pack", description: "Top-up credits — roll over, never expire" },
@@ -34,7 +37,7 @@ export const PRODUCTS = {
  *   metadata?: Record<string, string>,
  * }} CatalogPlan
  * `amount` is in cents; `interval` null is a one-time price. `name` is the
- * product name on Polar, where each plan is its own product.
+ * product name on a provider where each plan is its own product.
  */
 
 /** @type {CatalogPlan[]} */

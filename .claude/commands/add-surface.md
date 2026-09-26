@@ -11,14 +11,16 @@ WXT generates `manifest.json` from the `apps/extension/entrypoints/` directory t
 **For a page surface** (popup-style HTML page):
 1. Create `apps/extension/entrypoints/<name>/index.html` (copy `entrypoints/popup/index.html`)
    + `main.tsx`, modeled on `mountHub` in `apps/extension/components/HubPage.tsx`.
-2. In `main.tsx`: import `"~/assets/tailwind.css"` and `"@extensionstart/ui/fonts.css"`, wrap the
-   tree in `<AppProviders>` (theme + toasts + error boundary), and mount
-   `<PaywallOverlay />` so the paywall renders on this surface too (it reads
-   `storage.local.paywall`). If the account hub lives on this page, as on the popup and
-   side panel, also call `connectHub` (`utils/hub-presence.ts`): walls then stay off the
-   page while it is open.
-3. UI reads auth/billing state from storage via hooks (`useAuth`, `useBilling` in
-   `apps/extension/hooks/`) — never Firebase directly, never with an ID token.
+2. In `main.tsx`: import `"~/assets/tailwind.css"` and `"@extensionstart/ui/fonts.css"`, and wrap
+   the tree in `<AppProviders>` (theme + toasts + error boundary).
+   <!-- module:billing:start -->
+   Mount `<PaywallOverlay />` so the paywall renders on this surface too (it reads
+   `storage.local.paywall`). If the account hub lives on this page, as on the popup, also
+   call `connectHub` (`utils/hub-presence.ts`): walls then stay off the page while it is
+   open.
+   <!-- module:billing:end -->
+3. UI reads state from storage through the hooks in `apps/extension/hooks/` (`useAuth`, …)
+   — never the backend SDK directly, never with an ID token.
 
 **For a content script:**
 1. Create `apps/extension/entrypoints/<name>.content/index.tsx` using
@@ -40,8 +42,9 @@ WXT generates `manifest.json` from the `apps/extension/entrypoints/` directory t
 - New `chrome.*` API ⇒ its permission must land in `wxt.config.ts` AND the owning
   `module.json` BEFORE the code — run /add-permission (a missing permission kills the
   entire background graph; the e2e suite guards this).
-- Give the surface a `module.json` under `apps/extension/modules/<id>/`
-  (`sidepanel/module.json` is the template) that owns its files and permissions — see
+- Give the surface a `module.json` under `apps/extension/modules/<id>/` that owns its
+  files and permissions (shape: `tooling/config/module.schema.json`; example:
+  `apps/extension/modules/broadcasts/module.json`) — see
   https://extensionstart.com/docs/guides/modules/.
 - Add an e2e assertion for the new surface in `apps/extension/e2e/extension.spec.ts`
   (at minimum: it loads and the background answers a message).

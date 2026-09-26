@@ -43,7 +43,7 @@ function returnPageOrigin(url: string): string | null {
 /**
  * True for our return page: a /success, /cancel or /portal path on another
  * origin than the provider's page the tab was opened on. The origin check
- * keeps provider pages with the same path (Polar's customer portal lives at
+ * keeps a provider's own page with the same path (a customer portal at
  * /<org>/portal) open.
  */
 export function isReturnPage(url: string, openedOrigin: string): boolean {

@@ -35,7 +35,7 @@ describe("functions deploy upload", () => {
   });
 
   it("leaves out the dev-only folders", () => {
-    for (const name of ["node_modules", "test", "test-rules", "test-integration", "coverage", "scripts", ".turbo"]) {
+    for (const name of ["node_modules", "test", "test-rules", "test-integration", "coverage", "scripts"]) {
       expect(ignored(name), name).toBe(true);
     }
   });

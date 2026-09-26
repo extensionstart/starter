@@ -2,7 +2,7 @@
   "$schema": "../../tooling/config/module.schema.json",
   "id": "billing",
   "title": "Billing & paywall",
-  "description": "What customers buy and when they are asked: checkout/portal and prices clients, webhook-written entitlements (Stripe, Polar or Paddle), useEntitlement('paid'), and the three-section paywall (paywall.config.ts: features, trial, prompt) with its Paywall / LockBadge / UsageMeter / TrialBanner UI. The webNavigation permission lets the background close the checkout tab when the provider returns it: utils/checkout-tabs.ts listens only for navigations to a return page, so no other browsing wakes the worker. The alarms permission flushes the queued usage events to /gate/events hourly.",
+  "description": "What customers buy and when they are asked: checkout/portal and prices clients, webhook-written entitlements (Stripe always ships; a second provider is its own payments-* module), useEntitlement('paid'), and the three-section paywall (paywall.config.ts: features, trial, prompt) with its Paywall / LockBadge / UsageMeter / TrialBanner UI. The webNavigation permission lets the background close the checkout tab when the provider returns it: utils/checkout-tabs.ts listens only for navigations to a return page, so no other browsing wakes the worker. The alarms permission flushes the queued usage events to /gate/events hourly.",
   "files": [
     "packages/core-billing/**",
     "backend/functions/src/billing/**",
@@ -26,7 +26,8 @@
     "apps/extension/entrypoints/background/usage-events.ts",
     "apps/extension/components/PaywallOverlay.tsx",
     "apps/extension/components/content/StatusCard.tsx",
-    "apps/extension/utils/hub-presence.ts"
+    "apps/extension/utils/hub-presence.ts",
+    ".claude/commands/change-paywall-recipe.md"
   ],
   "dependsOn": ["auth"],
   "permissions": ["webNavigation", "alarms"],
@@ -48,7 +49,14 @@
     "apps/extension/components/HubPage.tsx",
     "apps/extension/entrypoints/content/index.tsx",
     "apps/extension/assets/tailwind.css",
-    "apps/extension/site.config.ts"
+    "apps/extension/site.config.ts",
+    "AGENTS.md",
+    "README.md",
+    ".claude/commands/add-feature.md",
+    ".claude/commands/add-surface.md",
+    ".claude/commands/add-migration.md",
+    ".claude/commands/prep-store-submission.md",
+    "backend/README.md"
   ],
   "env": [
     {
@@ -61,31 +69,7 @@
     },
     {
       "name": "PAYMENT_PROVIDER",
-      "description": "server env — payment provider for this deploy: stripe (default), polar, or paddle; only the active provider's secrets are needed"
-    },
-    {
-      "name": "POLAR_ACCESS_TOKEN",
-      "description": "server secret — Polar organization access token (polar_oat_…), only when PAYMENT_PROVIDER=polar"
-    },
-    {
-      "name": "POLAR_WEBHOOK_SECRET",
-      "description": "server secret — Polar webhook endpoint secret (standard-webhooks), only when PAYMENT_PROVIDER=polar"
-    },
-    {
-      "name": "POLAR_SANDBOX",
-      "description": "server env — \"true\" targets sandbox-api.polar.sh (separate account and token)"
-    },
-    {
-      "name": "PADDLE_API_KEY",
-      "description": "server secret — Paddle API key (pdl_…_apikey_…; keys expire, default 90 days), only when PAYMENT_PROVIDER=paddle"
-    },
-    {
-      "name": "PADDLE_WEBHOOK_SECRET",
-      "description": "server secret — Paddle notification destination secret (pdl_ntfset_…), only when PAYMENT_PROVIDER=paddle"
-    },
-    {
-      "name": "PADDLE_SANDBOX",
-      "description": "server env — \"true\" targets sandbox-api.paddle.com (separate seller account and keys)"
+      "description": "server env — payment provider for this deploy: stripe (default) or the provider of a kept payments-* module; only the active provider's secrets are needed"
     },
     {
       "name": "STRIPE_SECRET_KEY",

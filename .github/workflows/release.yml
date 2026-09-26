@@ -2,7 +2,7 @@
 # the full CI workflow runs, then Chrome/Firefox/Edge zips go into a GitHub
 # Release with notes, then the `store-publish` environment waits for a human
 # approval before the submit job sends them to all three stores.
-# Runbook + required secrets: docs/publishing.md.
+# Runbook + required secrets: .claude/commands/prep-store-submission.md (Release pipeline).
 name: Release
 
 on:
@@ -63,7 +63,7 @@ jobs:
     needs: package
     runs-on: ubuntu-latest
     # Human gate: the `store-publish` environment must be configured with
-    # required reviewers (docs/publishing.md) — the job waits for approval.
+    # required reviewers (.claude/commands/prep-store-submission.md) — the job waits for approval.
     environment: store-publish
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -90,7 +90,7 @@ jobs:
           CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
           CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
           # Staged rollout: publish to N% of users first, then ramp with
-          # `publish-extension set-deploy-percentage` (docs/publishing.md). CWS only allows
+          # `publish-extension set-deploy-percentage`. CWS only allows
           # partial rollout for items with >10k users — set the repo
           # variable CHROME_DEPLOY_PERCENTAGE to 100 below that.
           CHROME_DEPLOY_PERCENTAGE: ${{ vars.CHROME_DEPLOY_PERCENTAGE || '10' }}

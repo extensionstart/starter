@@ -19,7 +19,7 @@
  *   pnpm submit:dry   # validates credentials, uploads nothing
  *   pnpm submit       # real submission (CI runs this from release.yml)
  *
- * Full runbook: docs/publishing.md.
+ * Full runbook: .claude/commands/prep-store-submission.md (Release pipeline).
  */
 import { readdirSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
@@ -105,7 +105,7 @@ for (const target of targets) {
 if (enabled.length === 0) {
   console.error(
     "✖ No store credentials found. Set at least one of CHROME_EXTENSION_ID, " +
-      "FIREFOX_EXTENSION_ID, EDGE_PRODUCT_ID (see docs/publishing.md).",
+      "FIREFOX_EXTENSION_ID, EDGE_PRODUCT_ID (see .claude/commands/prep-store-submission.md).",
   );
   process.exit(1);
 }

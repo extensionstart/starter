@@ -21,9 +21,12 @@ default, rename, restructure, deletion) ships with a numbered migration in the s
    - Migrations run before anything reads storage on every worker start, so keep them
      cheap and idempotent-safe.
 3. Update the code that reads/writes the shape (stores in `apps/extension/utils/`,
-   background modules). Remember the single-writer pattern: `storage.local.user` is
-   written only by the background auth watcher, `storage.local.entitlements` only by the
-   billing watcher — don't add competing writers.
+   background modules). Remember the single-writer pattern — don't add competing
+   writers: `storage.local.user` is written only by the background auth watcher.
+   <!-- module:billing:start -->
+   `storage.local.entitlements` only by the billing watcher, and `storage.local.access`
+   and `storage.local.paywall` only by `background/paywall.ts`.
+   <!-- module:billing:end -->
 4. Pick the right storage area for any NEW data: `storage.session` for ephemeral/token
    data; `storage.sync` only within its quotas (100KB total / 8KB per item / 512 items /
    120 writes-min); otherwise `storage.local`.

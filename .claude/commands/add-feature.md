@@ -1,5 +1,5 @@
 ---
-description: Scaffold a new feature off YourFeature.tsx, wired into the paywall engine
+description: Scaffold a new feature off YourFeature.tsx, the kit's feature pattern
 argument-hint: feature name, e.g. "summarize-page"
 ---
 
@@ -9,14 +9,22 @@ Follow the kit's feature pattern (reference: `apps/extension/components/YourFeat
 and https://extensionstart.com/docs/getting-started/first-feature/):
 
 1. **Component.** Create `apps/extension/components/<FeatureName>.tsx` modeled on
-   `YourFeature.tsx`. Follow Material 3 (`.claude/skills/material-3/SKILL.md`): primitives
-   from `@extensionstart/ui` (Button/Card/ListItem/TextField/…) — never hand-rolled
-   controls — and the color roles (`bg-background`, `text-muted-foreground`,
-   `text-primary`…), which switch with the theme, so no `dark:` pairs. Raw Tailwind
-   palettes are lint-banned.
-2. **Mount it.** Import it in `apps/extension/components/HubPage.tsx`, the page the
-   popup and the side panel share, inside `<AccountHub>` (the Home tab).
-3. **Paywall wiring** — via the typed protocol only (`sendMessage` from `@/utils/messaging`,
+   `YourFeature.tsx`. Follow Material 3 (AGENTS.md Conventions, and
+   https://extensionstart.com/docs/guides/theming/): primitives from `@extensionstart/ui`
+   (Button/Card/ListItem/TextField/…) — never hand-rolled controls — and the color roles
+   (`bg-background`, `text-muted-foreground`, `text-primary`…), which switch with the
+   theme, so no `dark:` pairs. Raw Tailwind palettes are lint-banned.
+2. **Mount it.** Import it in `apps/extension/components/HubPage.tsx`, the page every hub
+   surface mounts, inside `<AccountHub>` (the Home tab).
+3. **Background work?** If the feature needs background logic, add a typed message to
+   `ExtensionProtocol` in `apps/extension/utils/messaging.ts` and a top-level `onMessage`
+   handler in the matching `apps/extension/entrypoints/background/` module. All listeners
+   register synchronously at top level; await hydration *inside* handlers. ID tokens stay
+   background-only. If it needs a new `chrome.*` API, run /add-permission first.
+4. **New stored state?** Any new/changed `chrome.storage` shape needs a migration — run
+   /add-migration.
+<!-- module:billing:start -->
+5. **Paywall wiring** — via the typed protocol only (`sendMessage` from `@/utils/messaging`,
    never raw `runtime.sendMessage`). The 2-file edit:
    - File 1: list the feature in `apps/extension/paywall.config.ts` with its value:
      `"free"` (core; each use counts toward the upgrade prompt) · `"pro"` (locked on the
@@ -28,15 +36,9 @@ and https://extensionstart.com/docs/getting-started/first-feature/):
      and forget the same call after the work. Put `<LockBadge feature="<id>" />` inside
      a Pro control and `<UsageMeter feature="<id>" />` inside a limited one (give that
      control `relative overflow-hidden`). Do NOT build any paywall UI yourself.
-4. **Policy guard.** Gate Pro *extras* only — the core listed functionality must work
+6. **Policy guard.** Gate Pro *extras* only — the core listed functionality must work
    pre-wall (at least one `"free"` or limited feature; review accounts are fresh installs).
-5. **Background work?** If the feature needs background logic, add a typed message to
-   `ExtensionProtocol` in `apps/extension/utils/messaging.ts` and a top-level `onMessage`
-   handler in the matching `apps/extension/entrypoints/background/` module. All listeners
-   register synchronously at top level; await hydration *inside* handlers. ID tokens stay
-   background-only. If it needs a new `chrome.*` API, run /add-permission first.
-6. **New stored state?** Any new/changed `chrome.storage` shape needs a migration — run
-   /add-migration.
+<!-- module:billing:end -->
 
 Constraints:
 - No `innerHTML`/`dangerouslySetInnerHTML`; page-derived strings render as text.

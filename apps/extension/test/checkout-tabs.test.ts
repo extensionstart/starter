@@ -10,13 +10,16 @@ describe("isReturnPage", () => {
     expect(isReturnPage(`${HOSTING}/cancel.html`, "https://checkout.stripe.com")).toBe(true);
     expect(isReturnPage(`${HOSTING}/portal`, "https://billing.stripe.com")).toBe(true);
     expect(isReturnPage(`${SUPABASE_API}/return/success`, "https://checkout.stripe.com")).toBe(true);
-    expect(isReturnPage(`${SUPABASE_API}/return/portal`, "https://polar.sh")).toBe(true);
+    expect(isReturnPage(`${SUPABASE_API}/return/portal`, "https://billing.stripe.com")).toBe(true);
   });
 
   it("keeps a provider's own page open, even one whose path looks like ours", () => {
-    // Polar's customer portal is /<org>/portal on polar.sh: the tab we opened.
+    // A customer portal at /<org>/portal on the provider's origin: the tab we opened.
+    expect(isReturnPage("https://billing.example.com/acme/portal?token=t", "https://billing.example.com")).toBe(false);
+    // module:payments-polar:start
     expect(isReturnPage("https://polar.sh/acme/portal?customer_session_token=t", "https://polar.sh")).toBe(false);
     expect(isReturnPage("https://sandbox.polar.sh/acme/portal", "https://sandbox.polar.sh")).toBe(false);
+    // module:payments-polar:end
   });
 
   it("ignores everything else", () => {

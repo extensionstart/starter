@@ -14,7 +14,8 @@ import { siteConfig } from "../site";
  *   2. Paddle > Checkout > Checkout settings → default payment link =
  *      https://<your-site>/pay (approve the domain under Website approval;
  *      sandbox accepts test domains without approval).
- * Stripe or Polar as your provider? This page just says it is unused.
+ * Another provider? This page just says it is unused (the setup wizard
+ * keeps it only when you pick Paddle).
  */
 const { clientToken, sandbox } = siteConfig.paddle;
 ---
@@ -31,7 +32,7 @@ const { clientToken, sandbox } = siteConfig.paddle;
       ) : (
         <p class="mx-auto mt-4 max-w-md text-neutral-600 dark:text-neutral-400">
           This page opens Paddle checkouts once <code>paddle.clientToken</code> is set in
-          <code>src/site.ts</code>. Using Stripe or Polar? You can remove it.
+          <code>src/site.ts</code>. Paddle not your provider? You can remove it.
         </p>
       )
     }

@@ -68,9 +68,9 @@ describe("checkTrialDays", () => {
     }
   });
 
-  it("points Polar and Paddle at the product config too", () => {
-    const result = checkTrialDays({ BILLING_TRIAL_DAYS: "7" }, noTrial, "polar");
-    expect(result).toMatchObject({ ok: false, hint: expect.stringMatching(/polar/i) });
+  it("points a provider other than Stripe at the product config too", () => {
+    const result = checkTrialDays({ BILLING_TRIAL_DAYS: "7" }, noTrial, "acme-pay");
+    expect(result).toMatchObject({ ok: false, hint: expect.stringContaining("acme-pay dashboard") });
   });
 
   it("the shipped .env.example starts no trial: a clone gets one only by offering it", () => {
@@ -104,18 +104,17 @@ describe("checkReturnUrls", () => {
   });
 
   it("flags example.com but not a real domain that merely contains it", () => {
-    const [placeholder] = checkReturnUrls({ BILLING_SUCCESS_URL: "https://example.com/thanks" }, "polar", null);
-    const [real] = checkReturnUrls({ BILLING_SUCCESS_URL: "https://myexample.com/thanks" }, "polar", null);
+    const [placeholder] = checkReturnUrls({ BILLING_SUCCESS_URL: "https://example.com/thanks" }, "stripe", null);
+    const [real] = checkReturnUrls({ BILLING_SUCCESS_URL: "https://myexample.com/thanks" }, "stripe", null);
     expect(placeholder?.ok).toBe(false);
     expect(real).toEqual({ ok: true, message: expect.stringContaining("BILLING_SUCCESS_URL") });
   });
 
   it("checks only what the provider reads", () => {
-    expect(checkReturnUrls({}, "polar", "p").map((c) => c.message.split(" ")[0])).toEqual([
-      "BILLING_SUCCESS_URL",
-      "BILLING_PORTAL_RETURN_URL",
-    ]);
-    expect(checkReturnUrls({ BILLING_SUCCESS_URL: "nope" }, "paddle", "p")).toEqual([]);
+    const names = (provider: string) => checkReturnUrls({}, provider, "p").map((c) => c.message.split(" ")[0]);
+    expect(names("stripe")).toEqual(["BILLING_SUCCESS_URL", "BILLING_CANCEL_URL", "BILLING_PORTAL_RETURN_URL"]);
+    expect(names("polar")).toEqual(["BILLING_SUCCESS_URL", "BILLING_PORTAL_RETURN_URL"]); // module:payments-polar
+    expect(checkReturnUrls({ BILLING_SUCCESS_URL: "nope" }, "paddle", "p")).toEqual([]); // module:payments-paddle
   });
 });
 
@@ -154,13 +153,23 @@ describe("checkPlans (GET /billing/prices)", () => {
   const price = (lookupKey: string, credits: number | null = null) => ({ lookupKey, credits, monthlyCredits: null });
 
   it("passes the plans on sale and names the seed for one nothing sells", () => {
-    const [monthly, yearly] = checkPlans(["premium_monthly", "premium_yearly"], [price("premium_monthly")], "polar");
+    const [monthly, yearly] = checkPlans(["premium_monthly", "premium_yearly"], [price("premium_monthly")], "stripe");
     expect(monthly).toMatchObject({ ok: true, message: expect.stringContaining("premium_monthly") });
     expect(yearly).toMatchObject({
       ok: false,
       message: expect.stringContaining("premium_yearly"),
+      hint: expect.stringContaining("pnpm seed:stripe"),
+    });
+    // module:payments-polar:start
+    expect(checkPlans(["premium_yearly"], [], "polar")[0]).toMatchObject({
       hint: expect.stringContaining("pnpm seed:polar"),
     });
+    // module:payments-polar:end
+    // module:payments-paddle:start
+    expect(checkPlans(["premium_yearly"], [], "paddle")[0]).toMatchObject({
+      hint: expect.stringContaining("pnpm seed:paddle"),
+    });
+    // module:payments-paddle:end
   });
 
   it("flags a credits plan that carries no credit amount", () => {

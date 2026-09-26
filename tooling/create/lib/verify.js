@@ -5,7 +5,6 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import process from "node:process";
 import { isVerbose, print, printCaptured, task } from "./output.js";
 import { runCaptured } from "./run.js";
 
@@ -18,9 +17,7 @@ import { runCaptured } from "./run.js";
  */
 async function pnpm(root, args) {
   try {
-    // turbo's "update available" box is noise in a setup run.
-    const env = { ...process.env, TURBO_NO_UPDATE_NOTIFIER: "1" };
-    await runCaptured("pnpm", args, { cwd: root, env, inherit: isVerbose() });
+    await runCaptured("pnpm", args, { cwd: root, inherit: isVerbose() });
     return true;
   } catch (error) {
     return { error };
@@ -122,6 +119,6 @@ export async function runVerify(root, { tests = false, log = print } = {}) {
   );
   /** @type {{ ran: boolean, typecheck: boolean, tests?: boolean }} */
   const summary = { ran: true, typecheck };
-  if (tests) summary.tests = await gate(root, "Unit tests", [{ args: ["turbo", "run", "test"] }], log);
+  if (tests) summary.tests = await gate(root, "Unit tests", [{ args: ["test"] }], log);
   return summary;
 }
