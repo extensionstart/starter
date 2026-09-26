@@ -26,6 +26,7 @@ Single source of truth for AI agents working in this repo. `CLAUDE.md` and `.cur
 
 ## Commands
 
+pnpm is pinned in `packageManager` (pnpm 12): pnpm 11 or newer (and 10.34.5) switches to that version on its own; an earlier one stops with an error. Upgrade the global pnpm; never lower the pin or `engines.pnpm`.
 From root: `pnpm build` / `pnpm typecheck` / `pnpm lint` / `pnpm test` (vitest in every package and the extension app, node --test in the wizard) / `pnpm format` (Prettier; CI runs `pnpm format:check`).
 Extension (root aliases forward to the package): `pnpm dev` · `pnpm e2e` (builds, then the Playwright suite against the real extension) · `pnpm zip`/`zip:firefox`/`zip:edge` · `pnpm audit:remote-code` (scans built output).
 Supabase function: `DENO_NO_PACKAGE_JSON=1 deno test backend/supabase/tests` (the routes on `functions/api/app.ts`'s Postgres wiring and the store against an in-memory client; CI's deno job runs it).
@@ -78,6 +79,7 @@ Backend: `test` · `test:rules` (Firestore emulator, needs Java — CI runs it) 
 - Page-derived strings render as **text** (React escapes). If a feature must render page-derived HTML, sanitize with DOMPurify **bundled in the extension** (never from a CDN) — that's the only sanctioned use.
 - Never trust `sender` beyond Chrome's guarantees: check `sender.id === chrome.runtime.id` on any externally_connectable surface (none ship enabled by default).
 - Supply chain: `pnpm-lock.yaml` is the only source of truth (CI installs `--frozen-lockfile`); Renovate batches updates with no automerge on runtime deps; publish from CI with scoped store credentials, never from laptops (the Cyberhaven lesson: the store account, not the code, was the way in).
+- pnpm reads its settings from `pnpm-workspace.yaml` only (`.npmrc` carries registry and auth). `minimumReleaseAge` refuses any version younger than three days, the same delay as Renovate's: a dependency that needs a newer release waits for it; an exclusion (an exact `name@version` in `minimumReleaseAgeExclude`) is a human's call. `allowBuilds` lists every dependency with an install script, all `false` today, so a new one fails the install (`ERR_PNPM_IGNORED_BUILDS`) until it has an entry: `false` unless the toolchain breaks without it, `true` only with a comment saying why.
 
 ## Conventions
 

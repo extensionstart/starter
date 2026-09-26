@@ -5,3 +5,29 @@ packages:
   - "tooling/*"
   # One level deep on purpose: tooling/npm-placeholders/* holds an npm name
   # stub (tooling/npm-placeholders/README.md), not a workspace package.
+
+# pnpm's settings live in this file: it reads only registry and auth from an
+# .npmrc, and none from package.json.
+
+# A version must be three days old (4320 minutes) before an install takes it,
+# the same delay as minimumReleaseAge in renovate.json: most hijacked
+# releases are pulled within hours. It covers pnpm-lock.yaml too: an install
+# refuses a locked version younger than that.
+minimumReleaseAge: 4320
+
+# Dependency install scripts run only when listed true here. Every dependency
+# that has one is listed, so a new one (an update or a `pnpm add`) stops the
+# install until someone decides: `pnpm approve-builds`, or an entry here.
+# None runs today: the toolchain builds, tests and packs with all of them off.
+allowBuilds:
+  # Firebase App Hosting auto-init from FIREBASE_WEBAPP_CONFIG at install
+  # time; the extension hands initializeApp its own config.
+  "@firebase/util": false
+  # Fetches the binary only when the @esbuild/<platform> package is missing,
+  # then swaps the CLI shim for it; wxt, vite and astro use the JS API, which
+  # loads the binary from that package.
+  esbuild: false
+  # Prints a version-scheme warning for dependents, nothing more.
+  protobufjs: false
+  # spawnSync polyfill for Node versions older than 0.12; a no-op on Node 22.
+  spawn-sync: false
