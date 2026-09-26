@@ -432,6 +432,9 @@ test("a Supabase run records the provider where the clone keeps it and says Supa
       assert.equal(off.status, 0, off.out);
       const next = off.stdout.slice(off.stdout.indexOf("\nNext"));
       assert.match(next, /cd backend && supabase secrets set BILLING_DISABLED=true/);
+      // The test kit never installed: the checks and cloud steps wait, and Next starts with the install.
+      assert.match(off.stdout, /node_modules is missing/);
+      assert.match(next, /1\. pnpm install && pnpm format/);
       assert.doesNotMatch(next, /backend\/functions/, "no Firebase path on a Supabase clone");
     } finally {
       rmSync(free, { recursive: true, force: true });

@@ -79,3 +79,11 @@ test("nextSteps: rules a new project refused are named only when no payments dep
   assert.doesNotMatch(nextSteps(refused).join("\n"), /firestore:rules/, "the payments step deploys them");
   assert.match(nextSteps({ ...refused, billingKept: false }).join("\n"), /firebase deploy --only firestore:rules/);
 });
+
+test("nextSteps: a clone that never installed starts with pnpm install, before pnpm dev", () => {
+  const steps = nextSteps({ ...base, installed: false });
+  assert.match(steps[0], /^pnpm install && pnpm format\b/);
+  assert.match(steps[1], /^pnpm dev\b/);
+  assert.match(nextSteps({ ...base, installed: true })[0], /^pnpm dev\b/);
+  assert.match(nextSteps(base)[0], /^pnpm dev\b/, "unknown counts as installed");
+});

@@ -27,7 +27,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
-import { apiErrorMessage, request, writeEnvFile } from "./cloud.js";
+import { apiErrorMessage, request, retry, wait, writeEnvFile } from "./cloud.js";
 import { hasEnv, readEnv, setEnv, unsetEnv } from "./env-file.js";
 import { blazeUrl, createFirebaseCli, createGoogleApi, mintAccessToken } from "./firebase-setup.js";
 import { isVerbose, print, printCaptured, task } from "./output.js";
@@ -269,6 +269,25 @@ function createRunner(exec = runCaptured) {
 /** @typedef {ReturnType<typeof createRunner>} Runner */
 
 /**
+ * Pauses while Secret Manager switches on (about 2 minutes in all). A
+ * project's first `secrets:set` enables the API itself, and the write
+ * right after can be refused until the change reaches Google's servers.
+ */
+const SECRET_MANAGER_WAITS = [5000, 10000, 15000, 20000, 30000, 40000];
+
+/**
+ * True for a refusal that only means Secret Manager is still switching on
+ * ("has not been used in project … or it is disabled", "wait a few minutes
+ * for the action to propagate"). Anything else fails at once.
+ * @param {unknown} error
+ */
+export function isSecretManagerWarmingUp(error) {
+  const seen = /** @type {{ output?: unknown, stdout?: unknown, stderr?: unknown, message?: unknown }} */ (error ?? {});
+  const said = [seen.output, seen.stdout, seen.stderr, seen.message].filter((s) => typeof s === "string").join("\n");
+  return /has not been used in project|it is disabled|SERVICE_DISABLED|to propagate/i.test(said);
+}
+
+/**
  * @typedef {{
  *   webhookUrl: string,
  *   ready: () => Promise<string | null>,
@@ -288,10 +307,10 @@ function createRunner(exec = runCaptured) {
 /**
  * The Firebase stack, or the reason it cannot run (said so).
  * @param {string} root
- * @param {{ prompter: any, log: (line?: string) => void, cli: ReturnType<typeof createFirebaseCli>, api: ReturnType<typeof createGoogleApi>, runner: Runner, hostingDeployed: boolean }} deps
+ * @param {{ prompter: any, log: (line?: string) => void, cli: ReturnType<typeof createFirebaseCli>, api: ReturnType<typeof createGoogleApi>, runner: Runner, hostingDeployed: boolean, sleep: (ms: number) => Promise<void> }} deps
  * @returns {Stack | { reason: string }}
  */
-function firebaseStack(root, { prompter, log, cli, api, runner, hostingDeployed }) {
+function firebaseStack(root, { prompter, log, cli, api, runner, hostingDeployed, sleep }) {
   const dir = join(root, "backend/functions");
   if (!existsSync(join(dir, "package.json"))) {
     log("This clone has no backend/functions: the Firebase backend was dropped, so there is nothing to deploy.");
@@ -302,6 +321,24 @@ function firebaseStack(root, { prompter, log, cli, api, runner, hostingDeployed 
     log("The backend has no Firebase project yet. Run the Firebase step first: pnpm create extstart --firebase");
     return { reason: "no-project" };
   }
+  /** A secret, retried quietly while Secret Manager switches on for a new project. @param {string} name @param {string} value */
+  const storeSecret = async (name, value) => {
+    /** @returns {Promise<unknown>} null once stored, else what the CLI threw */
+    const attempt = async () => {
+      try {
+        await runner.secretSet(name, value, projectId, dir);
+        return null;
+      } catch (error) {
+        return error;
+      }
+    };
+    const error = await retry(attempt, {
+      done: (result) => result === null || !isSecretManagerWarmingUp(result),
+      waits: SECRET_MANAGER_WAITS,
+      sleep,
+    });
+    if (error !== null) throw error;
+  };
   // A fresh token each time: the wait for Blaze can outlast one.
   const blaze = async () => {
     const token = await mintAccessToken(cli, api);
@@ -341,11 +378,11 @@ function firebaseStack(root, { prompter, log, cli, api, runner, hostingDeployed 
         fillBackendEnv(source, { projectId, provider, sandbox, trialDays }),
       );
       const spec = PROVIDER_SPECS[/** @type {keyof typeof PROVIDER_SPECS} */ (provider)];
-      await runner.secretSet(spec.secret, key, projectId, dir);
+      await storeSecret(spec.secret, key);
       const trial = trialDays === 0 ? "none" : `${trialDays} days`;
       return `${spec.secret} stored in Secret Manager; backend/functions/.env set (card trial: ${trial})`;
     },
-    storeSecret: (name, value) => runner.secretSet(name, value, projectId, dir),
+    storeSecret,
     storeByHand: (name) => `from backend/functions: firebase functions:secrets:set ${name}, then pnpm firebase:deploy`,
     async finish() {
       try {
@@ -544,6 +581,7 @@ async function registerWebhook(root, provider, key, stack, { prompter, log, webh
  *   fetchImpl?: typeof fetch,
  *   exec?: typeof run,
  *   hostingDeployed?: boolean,
+ *   sleep?: (ms: number) => Promise<void>,
  * }} deps hostingDeployed: the Firebase step of this run deployed the
  *   website and the hosted pages, so the API deploy leaves Hosting out
  * @returns {Promise<{ ok: boolean, provider?: string, reason?: string, doctor?: boolean }>}
@@ -564,6 +602,7 @@ export async function runPaymentsSetup(
     fetchImpl = fetch,
     exec = run,
     hostingDeployed = false,
+    sleep = wait,
   },
 ) {
   if (!existsSync(join(root, "packages/core-billing"))) {
@@ -577,7 +616,7 @@ export async function runPaymentsSetup(
   const stack =
     kind === "supabase"
       ? supabaseStack(root, { prompter, log, supabaseApi, supabaseToken, env, exec, fetchImpl })
-      : firebaseStack(root, { prompter, log, cli, api, runner, hostingDeployed });
+      : firebaseStack(root, { prompter, log, cli, api, runner, hostingDeployed, sleep });
   if ("reason" in stack) return { ok: false, reason: stack.reason };
 
   // The wizard passes its answer; a standalone run asks, the recorded one first.
@@ -651,9 +690,14 @@ export async function runPaymentsSetup(
 /** @param {unknown} error */
 const firstLine = (error) => (error instanceof Error ? error.message : String(error)).split("\n")[0];
 
-/** Why a command failed: the last thing it said on stderr, else the error's first line. @param {unknown} error */
+/**
+ * Why a command failed: the last thing it said, else the error's first
+ * line. Both streams count: the Firebase CLI prints its reason on stdout.
+ * @param {unknown} error
+ */
 const failReason = (error) => {
-  const stderr = /** @type {{ stderr?: unknown }} */ (error)?.stderr;
-  const said = typeof stderr === "string" ? stderr.trim().split("\n").filter(Boolean).at(-1) : undefined;
+  const seen = /** @type {{ output?: unknown, stderr?: unknown }} */ (error);
+  const text = typeof seen?.output === "string" && seen.output.trim() ? seen.output : seen?.stderr;
+  const said = typeof text === "string" ? text.trim().split("\n").filter(Boolean).at(-1) : undefined;
   return said ?? firstLine(error);
 };

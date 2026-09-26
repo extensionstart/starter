@@ -350,20 +350,29 @@ async function main() {
       warn("Prettier failed; run `pnpm format` before your first push (CI checks formatting)");
 
     /* ---- 4. verify: the pruned tree still typechecks ---- */
-    const verified = args.skipVerify ? { ran: false } : await runVerify(root, { tests: args.withTests });
+    // The checks, the website build and the backend deploy all run from
+    // node_modules. Without it they fail in ways that do not say why, so
+    // they wait for pnpm install, and Next lists them after it.
+    const installed = existsSync(join(root, "node_modules"));
+    if (!installed)
+      warn(
+        "node_modules is missing, so the checks and the cloud steps wait: run pnpm install, then the steps under Next",
+      );
+    const verified = args.skipVerify || !installed ? { ran: false } : await runVerify(root, { tests: args.withTests });
     say(c.dim("  review: git diff · undo: git checkout ."));
 
     /* ---- 5. the project step and payments (headless runs name them in Next) ---- */
-    const cloud = prompter
-      ? await runCloudSteps(root, { prompter, args, answers })
-      : { firebase: null, supabase: null, payments: null };
+    const cloud =
+      prompter && installed
+        ? await runCloudSteps(root, { prompter, args, answers })
+        : { firebase: null, supabase: null, payments: null };
 
     /* ---- 6. next: only the commands still to run (lib/next-steps.js). The
        console checklist stays where the Firebase step printed it. ---- */
     say(`\n${c.bold(`Done. ${name} is configured.`)}\n`);
     say(c.bold("Next"));
     const steps = nextSteps(
-      { backend, firebaseCli: answers.firebaseCli, billingKept, provider: answers.provider, ...cloud },
+      { installed, backend, firebaseCli: answers.firebaseCli, billingKept, provider: answers.provider, ...cloud },
       c,
     );
     steps.forEach((text, i) => step(i + 1, text));

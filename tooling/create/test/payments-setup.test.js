@@ -7,6 +7,7 @@ import { test } from "node:test";
 import {
   currentProvider,
   fillBackendEnv,
+  isSecretManagerWarmingUp,
   readProjectId,
   resolveProvider,
   resolveStack,
@@ -18,6 +19,20 @@ import {
 } from "../lib/payments-setup.js";
 
 /* ---------------- pure ---------------- */
+
+/** What the Firebase CLI prints, on stdout, when Secret Manager is still switching on. */
+const WARMING_UP =
+  "Error: Request to https://secretmanager.googleapis.com/v1/projects/my-proj/secrets had HTTP Error: 403, " +
+  "Secret Manager API has not been used in project 123 before or it is disabled. If you enabled this API " +
+  "recently, wait a few minutes for the action to propagate to our systems and retry.\n";
+
+test("isSecretManagerWarmingUp: the API-still-switching-on refusal, wherever the CLI printed it; nothing else", () => {
+  assert.equal(isSecretManagerWarmingUp({ output: WARMING_UP, stderr: "" }), true);
+  assert.equal(isSecretManagerWarmingUp({ stderr: "SERVICE_DISABLED" }), true);
+  assert.equal(isSecretManagerWarmingUp({ stderr: "Error: permission denied\n" }), false);
+  assert.equal(isSecretManagerWarmingUp(new Error("firebase exited with 1")), false);
+  assert.equal(isSecretManagerWarmingUp(null), false);
+});
 
 test("resolveProvider: .env, then .env.example, then stripe", () => {
   assert.equal(resolveProvider("PAYMENT_PROVIDER=polar\n", "PAYMENT_PROVIDER=paddle\n"), "polar");
@@ -220,6 +235,7 @@ function harness({
   webhook = "created",
   health = true,
   secretsOk = true,
+  secretRefusals = 0,
 } = {}) {
   const calls = {
     stored: [],
@@ -230,7 +246,9 @@ function harness({
     selects: [],
     webhook: null,
     health: null,
+    sleeps: [],
   };
+  let refused = 0;
   const lines = [];
   const blazeQueue = Array.isArray(blaze) ? [...blaze] : [blaze];
   const deps = {
@@ -244,6 +262,14 @@ function harness({
     runner: {
       secretSet: (name, value, projectId, cwd) => {
         calls.stored.push({ name, value, projectId, cwd });
+        if (refused < secretRefusals) {
+          refused += 1;
+          throw Object.assign(new Error("firebase functions:secrets:set exited with 1"), {
+            output: WARMING_UP,
+            stdout: WARMING_UP,
+            stderr: "",
+          });
+        }
         if (failing.includes("secret"))
           throw Object.assign(new Error("exit 1"), { stderr: "Error: permission denied\n" });
       },
@@ -275,6 +301,9 @@ function harness({
           ? { status: "exists", url }
           : { status: "created", id: "we_1", secret: "whsec_new", url };
       },
+    },
+    sleep: async (ms) => {
+      calls.sleeps.push(ms);
     },
     fetchImpl: async (url) => {
       calls.health = url;
@@ -400,12 +429,31 @@ test("runPaymentsSetup on Firebase: a key Secret Manager refuses stops with its 
     reason: "secret-failed",
   });
   assert.match(refused.out(), /permission denied/);
+  assert.deepEqual(refused.calls.sleeps, [], "a refusal other than switching on fails at once");
   const red = harness({ failing: ["doctor"], answers: { secret: STRIPE_KEY } });
   assert.deepEqual(await runPaymentsSetup(clone(), { ...red.deps, args: { payments: null } }), {
     ok: true,
     provider: "stripe",
     doctor: false,
   });
+});
+
+test("runPaymentsSetup on Firebase: a new project's Secret Manager still switching on: the key is retried quietly until it lands", async () => {
+  const { calls, deps, out } = harness({ secretRefusals: 2, answers: { secret: STRIPE_KEY } });
+  const result = await runPaymentsSetup(clone(), { ...deps, args: { payments: null } });
+  assert.deepEqual(result, { ok: true, provider: "stripe", doctor: true });
+  assert.equal(names(calls.stored).filter((name) => name === "STRIPE_SECRET_KEY").length, 3);
+  assert.equal(calls.sleeps.length, 2, "one pause before each retry");
+  assert.ok(!out().includes("has not been used"), "the retries say nothing");
+});
+
+test("runPaymentsSetup on Firebase: Secret Manager still off after the waits: stops with Google's reason from stdout", async () => {
+  const { calls, deps, out } = harness({ secretRefusals: 99, answers: { secret: STRIPE_KEY } });
+  const result = await runPaymentsSetup(clone(), { ...deps, args: { payments: null } });
+  assert.deepEqual(result, { ok: false, reason: "secret-failed" });
+  const waited = calls.sleeps.reduce((sum, ms) => sum + ms, 0);
+  assert.ok(waited >= 60_000 && waited <= 180_000, `waited ${waited}ms, about two minutes`);
+  assert.match(out(), /Secret Manager API has not been used/, "the CLI's own reason, not its exit line");
 });
 
 test("runPaymentsSetup on Firebase: Polar: sandbox question, dashboard webhook with the URL printed, pasted secret stored", async () => {

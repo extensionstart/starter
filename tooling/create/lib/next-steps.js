@@ -22,6 +22,7 @@ const PLAIN = { dim: String };
 
 /**
  * @param {{
+ *   installed?: boolean,
  *   backend: "firebase" | "supabase",
  *   firebaseCli: { installed: boolean, email: string | null } | null,
  *   firebase: StepResult | null,
@@ -30,12 +31,19 @@ const PLAIN = { dim: String };
  *   provider: string | null,
  *   payments: { ok: boolean, doctor?: boolean } | null,
  * }} state
+ *   installed: false when the clone has no node_modules yet
  *   firebase/supabase/payments: the step's result, null when it did not run
  * @param {{ dim: (text: string) => string }} [c]
  * @returns {string[]}
  */
 export function nextSteps(state, c = PLAIN) {
-  const steps = [`pnpm dev ${c.dim("then chrome://extensions → Load unpacked → apps/extension/.output/chrome-mv3")}`];
+  const steps = [
+    // The prune's edits are laid out for CI once Prettier is installed.
+    ...(state.installed === false
+      ? [`pnpm install && pnpm format ${c.dim("the kit's packages, then CI's layout")}`]
+      : []),
+    `pnpm dev ${c.dim("then chrome://extensions → Load unpacked → apps/extension/.output/chrome-mv3")}`,
+  ];
 
   if (state.backend === "firebase") {
     const rerun = `pnpm create extstart --firebase ${c.dim(`${DOCS}/getting-started/wizard/#the-firebase-project`)}`;
