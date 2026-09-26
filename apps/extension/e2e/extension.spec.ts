@@ -628,6 +628,17 @@ test("walls stay where they were raised: hub walls never reach a page, page wall
   await sidepanel.close();
   await expect(page.getByRole("dialog", { name: SIGN_IN_WALL })).toBeVisible();
   // module:sidepanel:end
+
+  // A page's wall leaves with its tab. Closing the tab wakes nothing, so the
+  // wall is still stored; the next popup never shows it and drops it.
+  await page.close();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(await readStorage(context, "paywall")).toMatchObject({ origin: { kind: "tab" } });
+  const reopened = await context.newPage();
+  await reopened.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect(reopened.getByRole("button", { name: PREMIUM_BUTTON })).toBeVisible();
+  await expect.poll(() => readStorage(context, "paywall")).toBeUndefined();
+  await expect(reopened.getByRole("dialog")).toHaveCount(0);
 });
 
 test('closing the popup is "Maybe later" for the wall it showed: the next open has no wall', async ({
@@ -693,12 +704,14 @@ test("a stopped background stays stopped while the user browses", async ({ conte
   await cdp.send("ServiceWorker.stopAllWorkers");
   await expect.poll(() => states.at(-1)).toBe("stopped");
 
-  // Page loads, a reload and in-page navigation match none of the
-  // extension's listeners, so nothing starts the worker.
+  // Page loads, a reload, in-page navigation and closing a tab match none of
+  // the extension's listeners, so nothing starts the worker.
   await page.goto("https://anywhere.example/articles");
   await page.reload();
   await page.goto("https://anywhere.example/articles#comments");
   await page.goto("https://anywhere.example/about");
+  const other = await context.newPage();
+  await other.close();
   await page.waitForTimeout(1500);
   expect(states.at(-1)).toBe("stopped");
 

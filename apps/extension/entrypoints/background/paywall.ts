@@ -112,17 +112,34 @@ function publishHubOpen(closing?: (context: HubContext) => boolean): Promise<voi
   return hubUpdate;
 }
 
-async function dismissWallIf(raisedHere: (origin: WallOrigin | undefined) => boolean): Promise<void> {
+async function dismissWallIf(
+  raisedHere: (origin: WallOrigin | undefined) => boolean | Promise<boolean>,
+): Promise<void> {
   const wall = await currentWall();
-  if (!wall || !raisedHere(wall.origin)) return;
+  if (!wall || !(await raisedHere(wall.origin))) return;
   await paywall.dismiss(wall);
   await publishWall(null);
+}
+
+/** A page's wall whose tab is closed. Tab ids are not reused within a browser session. */
+async function tabClosed(origin: WallOrigin | undefined): Promise<boolean> {
+  if (origin?.kind !== "tab") return false;
+  return browser.tabs.get(origin.tabId).then(
+    () => false,
+    () => true,
+  );
 }
 
 browser.runtime.onConnect.addListener((port) => {
   if (port.name !== HUB_PORT) return;
   hubPorts.add(port);
   void publishHubOpen();
+  // A page's wall leaves with its tab: no page can show it again, and the
+  // hub, which renders every wall, is the one place it would linger. It
+  // goes when a hub opens rather than on tabs.onRemoved, which would start
+  // the worker for every tab the user closes. The hub hides it meanwhile
+  // (PaywallOverlay), and a browser start replaces the wall anyway.
+  void dismissWallIf(tabClosed);
   // The counts a popup opens on are fresh even when no access ran since a
   // limit reset at midnight or a trial ended.
   void publishAccess();
@@ -140,12 +157,6 @@ browser.sidePanel?.onClosed?.addListener(({ windowId }) => {
 // module:sidepanel:end
 // A worker start finds the popups and side panels already open.
 void publishHubOpen();
-
-// A page's wall leaves with its tab: no page can show it again, and the
-// popup (which renders every wall) would otherwise open on it.
-browser.tabs.onRemoved.addListener((tabId) => {
-  void dismissWallIf((origin) => origin?.kind === "tab" && origin.tabId === tabId);
-});
 
 // The snapshot exists from the first worker start, before any surface asks.
 void paywall.ready.then(publishAccess);

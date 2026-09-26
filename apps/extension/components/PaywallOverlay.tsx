@@ -12,7 +12,8 @@ interface PaywallOverlayProps {
    * "page" for the content-script mount. A page renders only the walls
    * raised on its own tab or by the engine, and none while a popup or side
    * panel is open (they show the same wall), so the UI is never doubled.
-   * The popup and side panel render every wall. A page's wall can always be
+   * The popup and side panel render every wall (a page's wall only while
+   * its tab is open). A page's wall can always be
    * closed: the extension never traps someone's web page.
    */
   surface?: "page";
@@ -37,6 +38,34 @@ function useTabId(enabled: boolean): number | null {
 }
 
 /**
+ * In a popup or side panel: whether the tab a page's wall was raised on is
+ * still open. Undefined (not a page's wall) counts as open; null while the
+ * answer is on its way, so a closed tab's wall never flashes up before the
+ * background drops it (background/paywall.ts, on hub connect).
+ */
+function useTabOpen(tabId: number | undefined): boolean | null {
+  const [answer, setAnswer] = useState<{ tabId: number; open: boolean } | null>(null);
+  useEffect(() => {
+    if (tabId === undefined) return;
+    let cancelled = false;
+    void browser.tabs
+      .get(tabId)
+      .then(
+        () => true,
+        () => false,
+      )
+      .then((open) => {
+        if (!cancelled) setAnswer({ tabId, open });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tabId]);
+  if (tabId === undefined) return true;
+  return answer?.tabId === tabId ? answer.open : null;
+}
+
+/**
  * Renders the active wall (if any) over the current surface. Mounted once
  * per surface (popup, sidepanel, content-script shadow root); the wall
  * itself streams from storage.local and carries where it was raised.
@@ -56,6 +85,7 @@ export default function PaywallOverlay({ surface }: PaywallOverlayProps) {
   // Asked only while a tab's wall is up: every page load would otherwise
   // wake the background just to learn its tab id.
   const tabId = useTabId(surface === "page" && wall?.origin?.kind === "tab");
+  const tabOpen = useTabOpen(surface !== "page" && wall?.origin?.kind === "tab" ? wall.origin.tabId : undefined);
   const paidPlanName = usePaidPlanName();
   const google = useGoogleSignIn();
   const [signInError, setSignInError] = useState<string | null>(null);
@@ -66,6 +96,8 @@ export default function PaywallOverlay({ surface }: PaywallOverlayProps) {
     const origin = wall.origin;
     if (origin?.kind === "hub") return null;
     if (origin?.kind === "tab" && origin.tabId !== tabId) return null;
+  } else if (tabOpen !== true) {
+    return null;
   }
 
   const dismiss = () => {
