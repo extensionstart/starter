@@ -5,8 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./supabase": "./src/supabase/index.ts",
-    "./shared-session": "./src/shared-session.ts"
+    "./supabase": "./src/supabase/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
