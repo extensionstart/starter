@@ -2,7 +2,7 @@
   "$schema": "../../tooling/config/module.schema.json",
   "id": "site",
   "title": "Extension website template",
-  "description": "Your extension's public website (Astro, static): landing page with install CTA, CWS-ready privacy-policy template, terms, changelog, and the welcome page the extension opens on install (urls.welcome). Keep it unless you already have a website.",
-  "files": ["apps/site/**"],
-  "wiring": [".github/workflows/ci.yml"]
+  "description": "Your extension's public website (Astro, static): landing page with install CTA, CWS-ready privacy-policy template, terms, changelog, and the welcome page the extension opens on install (urls.welcome).",
+  "removable": false,
+  "files": ["apps/site/**"]
 }

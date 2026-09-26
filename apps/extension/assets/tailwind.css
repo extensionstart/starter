@@ -6,7 +6,7 @@
 
 /* Workspace packages are outside this app's auto-detected content root. */
 @source "../../../packages/ui/src";
-@source "../../../packages/paywall/src"; /* module:paywall */
+@source "../../../packages/paywall/src"; /* module:billing */
 
 /* Class-based dark mode so the theme setting can override the OS —
    utils/theme.ts toggles `.dark` on the page's <html> (or a content

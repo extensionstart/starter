@@ -1,7 +1,7 @@
 import { Sparkles, Zap } from "lucide-react";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@extensionstart/ui";
-import { LockBadge, UsageMeter } from "@extensionstart/paywall/react"; // module:paywall
-import { sendMessage } from "@/utils/messaging"; // module:paywall
+import { LockBadge, UsageMeter } from "@extensionstart/paywall/react"; // module:billing
+import { sendMessage } from "@/utils/messaging"; // module:billing
 
 /**
  * ─── Your feature goes here ──────────────────────────────────────────────
@@ -42,10 +42,10 @@ export default function YourFeature() {
    * fire-and-forget (`void sendMessage(…)`).
    */
   const runFreeAction = async () => {
-    // module:paywall:start
+    // module:billing:start
     const { allowed } = await sendMessage("access", { feature: "your-free-action" });
     if (!allowed) return; // allowance spent — the wall is up, stop
-    // module:paywall:end
+    // module:billing:end
     // TODO: your feature's real work goes here.
     console.log("free action ran");
   };
@@ -63,10 +63,10 @@ export default function YourFeature() {
    * first and walls at zero (guide: /guides/billing-credits/).
    */
   const runPremiumAction = async () => {
-    // module:paywall:start
+    // module:billing:start
     const { allowed } = await sendMessage("access", { feature: "premium-demo" });
     if (!allowed) return; // paywall (or sign-in) wall is up — stop
-    // module:paywall:end
+    // module:billing:end
     // TODO: your premium feature's real work goes here.
     console.log("premium action ran");
   };
@@ -91,8 +91,8 @@ export default function YourFeature() {
           >
             <Zap className="size-5" aria-hidden="true" />
             Free action
-            <UsageMeter feature="your-free-action" className="ml-auto" /> {/* module:paywall */}
-            <LockBadge feature="your-free-action" className="ml-auto" /> {/* module:paywall */}
+            <UsageMeter feature="your-free-action" className="ml-auto" /> {/* module:billing */}
+            <LockBadge feature="your-free-action" className="ml-auto" /> {/* module:billing */}
           </Button>
           <Button
             variant="outline"
@@ -102,8 +102,8 @@ export default function YourFeature() {
           >
             <Sparkles className="size-5" aria-hidden="true" />
             Try a premium feature
-            <UsageMeter feature="premium-demo" className="ml-auto" /> {/* module:paywall */}
-            <LockBadge feature="premium-demo" className="ml-auto" /> {/* module:paywall */}
+            <UsageMeter feature="premium-demo" className="ml-auto" /> {/* module:billing */}
+            <LockBadge feature="premium-demo" className="ml-auto" /> {/* module:billing */}
           </Button>
         </CardContent>
       </Card>

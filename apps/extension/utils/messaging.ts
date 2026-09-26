@@ -1,7 +1,7 @@
 import { defineMessaging } from "@extensionstart/core-ext";
 import type { AuthUser } from "@extensionstart/core-auth";
-import type { Verdict } from "@extensionstart/paywall"; // module:paywall
-import type { FeatureId } from "@/paywall.config"; // module:paywall
+import type { Verdict } from "@extensionstart/paywall"; // module:billing
+import type { FeatureId } from "@/paywall.config"; // module:billing
 
 // module:backend-firebase:start
 /**
@@ -35,8 +35,6 @@ export interface ExtensionProtocol {
   billingPortal(data: void): void;
   /** UI → background: refresh the cached prices when they are stale (background/prices.ts). */
   billingPrices(data: void): void;
-  // module:billing:end
-  // module:paywall:start
   /**
    * UI/content → background: the one paywall call. Checks the feature
    * against paywall.config.ts, counts the use on the free plan, consumes
@@ -55,7 +53,7 @@ export interface ExtensionProtocol {
   paywallReset(data: void): void;
   /** content → background: the tab this script runs in, to render only the walls raised there. */
   tabId(data: void): { tabId: number | null };
-  // module:paywall:end
+  // module:billing:end
   // module:backend-firebase:start
   /** background → offscreen document: get auth from the hosted iframe. */
   offscreenGetAuth(data: void): OffscreenAuthResult;

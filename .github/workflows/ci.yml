@@ -67,10 +67,8 @@ jobs:
       - run: pnpm turbo run test
         env:
           CI: "true"
-      # module:site:start
       - name: Website build
         run: pnpm --filter @extensionstart/site build
-      # module:site:end
 
   e2e:
     name: Extension e2e (Playwright)

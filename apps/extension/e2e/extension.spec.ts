@@ -97,12 +97,10 @@ const CATALOG = {
     },
   ],
 };
-// module:billing:end
 
-// module:paywall:start
 /** The sign-in wall a signed-out user meets in front of a paywall. */
 const SIGN_IN_WALL = /sign in/i;
-// module:paywall:end
+// module:billing:end
 
 test("popup renders the signed-out account surface", async ({ context, extensionId, paywallRecipe, signInFirst }) => {
   const page = await context.newPage();
@@ -115,7 +113,7 @@ test("popup renders the signed-out account surface", async ({ context, extension
   // script re-pins WXT_FIREBASE_API_KEY to the placeholder so a developer's
   // real .env can't flip this surface (shell env beats .env files in Vite).
   // Home opens first: the product, usable without an account.
-  await expect(page.getByRole("button", { name: PREMIUM_BUTTON })).toBeVisible(); // module:paywall
+  await expect(page.getByRole("button", { name: PREMIUM_BUTTON })).toBeVisible(); // module:billing
   // "when-needed" (the default): the hub opens on Home with its tabs, and the
   // account surface is one click away instead of being the whole surface.
   // "first-screen": that surface is the page, with the product below it.
@@ -127,7 +125,7 @@ test("popup renders the signed-out account surface", async ({ context, extension
   await expect(page.getByRole("link", { name: /setup guide/i })).toBeVisible();
 });
 
-// module:paywall:start
+// module:billing:start
 test("paywall: a Pro feature chains to sign-in, dismiss hides it, the badge marks it locked", async ({
   context,
   extensionId,
@@ -266,9 +264,7 @@ test("a signed-in user's paywall is the plan picker, the same dialog Account's U
   await picker.getByRole("button", { name: MAYBE_LATER }).click();
   await expect(picker).toBeHidden();
 });
-// module:paywall:end
 
-// module:paywall:start
 // module:sidepanel:start
 test("walls render on the sidepanel surface too (same decision everywhere)", async ({
   context,
@@ -290,7 +286,7 @@ test("walls render on the sidepanel surface too (same decision everywhere)", asy
   await expect(sidepanel.getByRole("dialog", { name: SIGN_IN_WALL })).toBeVisible();
 });
 // module:sidepanel:end
-// module:paywall:end
+// module:billing:end
 
 test("entitlement flip: paid state unlocks the open UI live", async ({
   context,
@@ -352,9 +348,7 @@ test("the plans close by themselves once checkout turns the plan paid (a trial c
   await expect(picker).toBeHidden();
   await expect(page.getByText("Trial", { exact: true })).toBeVisible();
 });
-// module:billing:end
 
-// module:paywall:start
 test("SW kill: paywall engine rehydrates and state survives", async ({ context, extensionId, paywallRecipe }) => {
   test.skip(
     paywallRecipe === "trial" || paywallRecipe === "first-run" || paywallRecipe === "credits",
@@ -389,7 +383,7 @@ test("SW kill: paywall engine rehydrates and state survives", async ({ context, 
     .toBeGreaterThan(before?.dismissedAt?.["pro"] ?? Infinity);
   expect((await engineState())?.installedAt).toBe(before?.installedAt);
 });
-// module:paywall:end
+// module:billing:end
 
 test("theme via the Settings tab: dark applies across surfaces and survives SW death", async ({
   context,
@@ -479,7 +473,6 @@ test("first-run: install opens the website's welcome page, and no page without o
   }
 });
 
-// module:broadcasts:start
 test("broadcast banner: renders, dismisses, and stays dismissed", async ({ context, extensionId }) => {
   await seedStorage(context, {
     broadcasts: [
@@ -512,7 +505,6 @@ test("broadcast banner: renders, dismisses, and stays dismissed", async ({ conte
   await expect(again.getByRole("status")).toBeHidden();
   // module:sidepanel:end
 });
-// module:broadcasts:end
 
 const HOSTILE_HTML = `<!doctype html><html><head><style>
   html { font-size: 32px !important; }
@@ -554,7 +546,7 @@ test("shadow UI on a hostile page: the status card keeps its size and can be hid
   // by WXT's shadow CSS split: they can't register inside shadow.
   await expect(page.locator("style[wxt-shadow-root-document-styles]")).toBeAttached();
 
-  // module:paywall:start
+  // module:billing:start
   // The status card's action is an M3 button (label-large, text-sm) and must
   // compute to 14px, not 28px: rem is converted to px at build, so the
   // host's 32px root font-size can't scale our utilities.
@@ -580,10 +572,10 @@ test("shadow UI on a hostile page: the status card keeps its size and can be hid
   await dismissWall(page);
   await page.getByRole("button", { name: hideLabel }).click();
   await expect(action).toBeHidden();
-  // module:paywall:end
+  // module:billing:end
 });
 
-// module:paywall:start
+// module:billing:start
 test("walls stay where they were raised: hub walls never reach a page, page walls hide while the hub is open", async ({
   context,
   extensionId,
@@ -675,7 +667,7 @@ test('closing the popup is "Maybe later" for the wall it showed: the next open h
   await reopened.waitForTimeout(300);
   await expect(reopened.getByRole("dialog")).toHaveCount(0);
 });
-// module:paywall:end
+// module:billing:end
 
 test("a stopped background stays stopped while the user browses", async ({ context, extensionId }) => {
   const stub = "<!doctype html><title>stub</title><main><p>stub page</p></main>";
@@ -683,7 +675,7 @@ test("a stopped background stays stopped while the user browses", async ({ conte
   await page.route("https://anywhere.example/**", (route) => route.fulfill({ contentType: "text/html", body: stub }));
   await page.goto("https://anywhere.example/");
   await expect(page.locator("extensionstart-ui")).toBeAttached();
-  // module:paywall:start
+  // module:billing:start
   // module:sidepanel:start
   // An open side panel lets the worker stop: it does not reconnect where the
   // browser reports side panel closes itself (sidePanel.onClosed, Chrome 142).
@@ -691,7 +683,7 @@ test("a stopped background stays stopped while the user browses", async ({ conte
   await sidepanel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await expect(sidepanel.getByRole("button", { name: PREMIUM_BUTTON })).toBeVisible();
   // module:sidepanel:end
-  // module:paywall:end
+  // module:billing:end
 
   // The worker's state as Chrome reports it (Playwright reports no restart).
   const cdp = await context.newCDPSession(page);

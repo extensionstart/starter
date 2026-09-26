@@ -11,19 +11,19 @@
     "id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "Stable module id: --keep lists, dependsOn, and the module:<id> wiring markers name it."
+      "description": "Stable module id: dependsOn and the module:<id> wiring markers name it."
     },
     "title": { "type": "string" },
     "description": { "type": "string" },
     "removable": {
       "type": "boolean",
       "default": true,
-      "description": "false = core module the CLI must never prune."
+      "description": "false = the wizard never offers to prune it; it goes only with a backend stack it depends on."
     },
     "internal": {
       "type": "boolean",
       "default": false,
-      "description": "true = seller-internal module (e.g. sales tooling): the CLI never offers it and ALWAYS prunes it from buyer clones; --keep refuses it."
+      "description": "true = seller-internal module (e.g. sales tooling): the CLI never offers it and ALWAYS prunes it from buyer clones."
     },
     "files": {
       "type": "array",

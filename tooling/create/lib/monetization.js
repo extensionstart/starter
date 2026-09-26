@@ -27,6 +27,9 @@ const PACK_PLANS = [
   { lookupKey: "credits_pack_large", name: "Credit Pack XL" },
 ];
 
+/** The billing-model answer that drops billing: no payments, no paywall. */
+export const FREE = "free";
+
 export const BILLING_MODELS = {
   subscription: {
     hint: "monthly, yearly, lifetime",

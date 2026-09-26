@@ -3,6 +3,7 @@
   "id": "uninstall-feedback",
   "title": "Uninstall survey",
   "description": "runtime.setUninstallURL opens a one-question survey page (Firebase Hosting) on uninstall; answers land anonymously in Firestore via POST /uninstall.",
+  "removable": false,
   "dependsOn": ["backend-firebase"],
   "files": [
     "apps/extension/entrypoints/background/uninstall.ts",

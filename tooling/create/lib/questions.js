@@ -2,9 +2,10 @@
  * The questionnaire: every question the full wizard asks, in order, and
  * the answers as one object. Flags answer a question without asking; a
  * headless run (no prompter) takes the flag, else the default. Every
- * default is what the clone says now (its name, palette, modules, sign-in,
- * plans, provider, recipe), and an answer equal to that comes back as "no
- * change", so a re-run never undoes the first run. Reads the tree, writes
+ * default is what the clone says now (its name, palette, side panel,
+ * sign-in, plans, provider, recipe; only the kit itself starts popup-only),
+ * and an answer equal to that comes back as "no change", so a re-run never
+ * undoes the first run. Reads the tree, writes
  * nothing; the preflights are seams, so the whole flow runs in tests.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -12,8 +13,8 @@ import { join } from "node:path";
 
 import { APPLY_PATHS } from "./apply.js";
 import { firebasePreflight } from "./firebase-setup.js";
-import { markersIntact, resolveBackend, resolveSelection, SCOPE_MINIMAL_KEEP } from "./modules.js";
-import { BILLING_MODELS, detectBillingModel } from "./monetization.js";
+import { markersIntact, resolveBackend, resolveSelection } from "./modules.js";
+import { BILLING_MODELS, detectBillingModel, FREE } from "./monetization.js";
 import { DOCS } from "./next-steps.js";
 import { createOutput } from "./output.js";
 import { detectPalette, PALETTES } from "./palettes.js";
@@ -26,12 +27,9 @@ import { supabasePreflight, TOKENS_URL } from "./supabase-setup.js";
 export const BACKEND_IDS = ["backend-firebase", "backend-supabase"];
 /** The menu entry that keeps a hand-edited file as it is. */
 const AS_IS = "as-is";
-
-/** First sentence of a module description, short enough for one line. */
-const blurb = (text = "") => {
-  const first = text.split(/(?<=\.)\s/)[0];
-  return first.length > 72 ? `${first.slice(0, 71)}…` : first;
-};
+/** Why a module stays that the answer would drop. */
+const LOCKED = (/** @type {string} */ id) =>
+  `an earlier run stripped the ${id} wiring markers, so the wizard can no longer prune it`;
 
 /**
  * @typedef {{ installed: boolean, version: string | null, email: string | null }} FirebaseCli
@@ -173,98 +171,109 @@ async function askBackend(availableBackends, preflight, findSupabaseToken, { arg
 }
 
 /**
- * One question per module, in dependency order; a module whose dependency
- * was dropped is dropped without asking (its question would be a lie).
- * @param {any[]} offered
- * @param {string[]} unchosen the backend-* modules that do not ship
- * @param {any} prompter
- * @param {import("./output.js").Output} out
+ * Whether the wizard can still drop an optional module: `open` while its
+ * wiring carries its markers, `locked` once a run stripped them (the first
+ * run does, unless --keep-markers: a drop without them would delete the
+ * files and leave their imports), `absent` once a run dropped it.
+ * @param {string} root
+ * @param {any[]} modules
+ * @param {string} id
+ * @returns {"open" | "locked" | "absent"}
  */
-async function walkModules(offered, unchosen, prompter, out) {
-  /** @type {string[]} */
-  const keepIds = [];
-  const ordered = [...offered].sort((a, b) => (a.dependsOn ?? []).length - (b.dependsOn ?? []).length);
-  out.say("");
-  for (const m of ordered) {
-    const missing = (m.dependsOn ?? []).filter(
-      (/** @type {string} */ dep) =>
-        unchosen.includes(dep) || (offered.some((o) => o.id === dep) && !keepIds.includes(dep)),
-    );
-    if (missing.length > 0) out.say(`  ${c.dim(`${m.id}: dropped, needs ${missing.join(", ")}`)}`);
-    else if (await prompter.confirm(`  Keep ${m.id}? ${c.dim(blurb(m.description))}`, true)) keepIds.push(m.id);
-  }
-  return keepIds;
+function moduleState(root, modules, id) {
+  const m = modules.find((x) => x.id === id);
+  if (m === undefined) return "absent";
+  return markersIntact(root, m) ? "open" : "locked";
 }
 
 /**
- * The optional modules to keep. Stack modules follow the backend answer,
- * never the scope lists or the walkthrough: the unchosen stack is always
- * dropped, the chosen one always kept.
- * @param {any[]} modules
- * @param {string[]} availableBackends
- * @param {"firebase" | "supabase"} backend
+ * The side panel: the popup's tabs, also docked in Chrome's side panel. A
+ * fresh clone defaults to popup-only, a configured one to what it has.
+ * @param {"open" | "locked" | "absent"} state the sidepanel module in this clone
+ * @param {boolean} fresh
  * @param {Context} ctx
+ * @returns {Promise<boolean>} whether the side panel ships
  */
-async function askModules(modules, availableBackends, backend, { root, args, prompter, out }) {
+async function askSidePanel(state, fresh, { args, prompter, out }) {
+  if (state === "absent") {
+    if (args.sidePanel === "yes") out.say(c.dim("  --side-panel yes ignored: an earlier run dropped the side panel"));
+    return false;
+  }
+  if (state === "locked") {
+    if (args.sidePanel === "no") out.say(c.dim(`  --side-panel no ignored: ${LOCKED("sidepanel")}`));
+    return true;
+  }
+  if (args.sidePanel !== null) return args.sidePanel === "yes";
+  if (!prompter) return true;
+  const answer = await prompter.select(
+    "\nSide panel",
+    [
+      { name: "no", hint: "popup only" },
+      { name: "yes", hint: "the popup's tabs, also docked in Chrome's side panel" },
+    ],
+    fresh ? "no" : "yes",
+    { note: `a second surface for the same UI · ${DOCS}/guides/surfaces/` },
+  );
+  return answer === "yes";
+}
+
+/**
+ * What customers buy, or `free`. Free drops the billing module (checkout,
+ * plans, entitlements, and the paywall); a model rewrites the plans in
+ * site.config.ts and brings its paywall recipe. A clone without billing is
+ * free already, and one whose billing lost its markers can no longer go
+ * free.
+ * @param {"open" | "locked" | "absent"} state the billing module in this clone
+ * @param {string | null} current the model site.config.ts sells
+ * @param {Context} ctx
+ * @returns {Promise<{ keep: boolean, model: string | null }>} model: the new value, null for no change
+ */
+async function askBilling(state, current, { args, prompter, out }) {
+  if (state === "absent") {
+    if (args.billingModel !== null && args.billingModel !== FREE) {
+      out.say(c.dim(`  --billing-model ${args.billingModel} ignored: an earlier run dropped billing`));
+    }
+    return { keep: false, model: null };
+  }
+  let flag = args.billingModel;
+  if (state === "locked" && flag === FREE) {
+    out.say(c.dim(`  --billing-model free ignored: ${LOCKED("billing")}`));
+    flag = null;
+  }
+  const answer = await ask({
+    flag,
+    current,
+    prompter,
+    title: "\nBilling model",
+    choices: [
+      ...Object.entries(BILLING_MODELS).map(([model, m]) => ({ name: model, hint: m.hint })),
+      ...(state === "open" ? [{ name: FREE, hint: "no payments: checkout, plans, and the paywall come out" }] : []),
+    ],
+    asIs: "keep the plans in site.config.ts (they match no model)",
+    note: `what customers buy · ${DOCS}/guides/billing/`,
+  });
+  return answer === FREE ? { keep: false, model: null } : { keep: true, model: answer };
+}
+
+/**
+ * The modules the answers decide. Billing and the side panel follow their
+ * questions, the stack modules the backend answer (the unchosen stack
+ * never ships), and every other module stays: the website, broadcasts,
+ * and any module of your own.
+ * @param {any[]} modules
+ * @param {{ backend: "firebase" | "supabase", availableBackends: string[], billing: boolean, sidePanel: boolean, locked: string[] }} answers
+ * @param {import("./output.js").Output} out
+ */
+function selectModules(modules, { backend, availableBackends, billing, sidePanel, locked }, out) {
   const backendId = `backend-${backend}`;
   const unchosen = BACKEND_IDS.filter((id) => id !== backendId);
-  // Seller-internal modules (module.json "internal": true) are never offered.
-  const optional = modules.filter((m) => m.removable !== false && m.internal !== true && !BACKEND_IDS.includes(m.id));
-  // The kit ships both stacks; a clone the wizard configured ships one.
-  const fresh = availableBackends.length === BACKEND_IDS.length;
-
-  // A module can still be dropped only while its wiring carries its
-  // markers: the first run strips them (unless --keep-markers), and a drop
-  // without them would delete the files and leave their imports.
-  const locked = optional.filter((m) => !markersIntact(root, m)).map((m) => m.id);
-  const offered = optional.filter((m) => !locked.includes(m.id));
-  if (locked.length > 0) {
-    out.say(
-      c.dim(
-        `  kept: ${locked.join(", ")} (an earlier run stripped their wiring markers, so the wizard can no longer prune them)`,
-      ),
-    );
-  }
-  const scopeKeep = (/** @type {string} */ scope) =>
-    scope === "minimal"
-      ? SCOPE_MINIMAL_KEEP.filter((id) => offered.some((o) => o.id === id))
-      : offered.map((m) => m.id);
-
-  /** @type {string[]} */
-  let keepIds;
-  if (args.keep !== null) {
-    if (args.scope !== null) out.say(c.dim("  --keep overrides --scope"));
-    const value = args.keep.trim().toLowerCase();
-    keepIds =
-      value === "all"
-        ? offered.map((m) => m.id)
-        : value === "none"
-          ? []
-          : value
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean);
-  } else if (args.scope !== null) {
-    keepIds = scopeKeep(args.scope);
-  } else if (!prompter || offered.length === 0) {
-    keepIds = offered.map((m) => m.id); // --yes without --keep or --scope keeps everything
-  } else {
-    // One scope question first; the per-module walkthrough is behind
-    // "choose". A configured clone defaults to keeping what it has.
-    const scope = await prompter.select(
-      "\nModules",
-      [
-        { name: "minimal", hint: "billing + paywall + website template; the rest stays in git history" },
-        { name: "everything", hint: fresh ? "every optional module" : "every optional module this clone still has" },
-        { name: "choose", hint: "decide one by one" },
-      ],
-      fresh ? "minimal" : "everything",
-    );
-    keepIds = scope === "choose" ? await walkModules(offered, unchosen, prompter, out) : scopeKeep(scope);
-  }
-  keepIds.push(...locked.filter((id) => !keepIds.includes(id)));
-  keepIds = keepIds.filter((id) => !BACKEND_IDS.includes(id) || id === backendId);
-  if (availableBackends.includes(backendId) && !keepIds.includes(backendId)) keepIds.push(backendId);
+  const dropped = [...(billing ? [] : ["billing"]), ...(sidePanel ? [] : ["sidepanel"])];
+  // Seller-internal modules (module.json "internal": true) never ship.
+  const keepIds = modules
+    .filter((m) => m.removable !== false && m.internal !== true && !BACKEND_IDS.includes(m.id))
+    .map((m) => m.id)
+    .filter((id) => !dropped.includes(id));
+  if (availableBackends.includes(backendId)) keepIds.push(backendId);
 
   const selection = resolveSelection(modules, keepIds, { exclude: unchosen, pinned: locked });
   for (const note of selection.forcedDrops) out.say(c.dim(`  dropped: ${note}, which this clone does not ship`));
@@ -312,10 +321,13 @@ export async function askQuestions(
   const palette = await askPalette(ctx);
   const availableBackends = BACKEND_IDS.filter((id) => modules.some((m) => m.id === id));
   const found = await askBackend(availableBackends, preflight, preflights.supabase, ctx);
-  const selection = await askModules(modules, availableBackends, found.backend, ctx);
-  const kept = (/** @type {string} */ id) => modules.some((m) => m.id === id) && !selection.drop.includes(id);
-  const ignored = (/** @type {string} */ flag, /** @type {string | null} */ value, /** @type {string} */ module) => {
-    if (value !== null) out.say(c.dim(`  ${flag} ${value} ignored: ${module} is dropped`));
+  const billingState = moduleState(root, modules, "billing");
+  const sidePanelState = moduleState(root, modules, "sidepanel");
+  // The kit ships both stacks; a clone the wizard configured ships one.
+  const fresh = availableBackends.length === BACKEND_IDS.length;
+  const sidePanel = await askSidePanel(sidePanelState, fresh, ctx);
+  const ignored = (/** @type {string} */ flag, /** @type {string | null} */ value) => {
+    if (value !== null) out.say(c.dim(`  ${flag} ${value} ignored: the extension is free`));
     return null;
   };
 
@@ -342,21 +354,12 @@ export async function askQuestions(
     note: `when to ask for an account · ${DOCS}/guides/auth/#when-sign-in-is-asked`,
   });
 
-  // A clone that pruned billing on an earlier run has no billing module.
-  const billingKept = kept("billing");
   // The billing model rewrites the pricing display and brings its recipe
-  // (credit models wall on the server-side balance, not a nudge).
-  const billingModel = billingKept
-    ? await ask({
-        flag: args.billingModel,
-        current: current.billingModel,
-        prompter,
-        title: "\nBilling model",
-        choices: Object.entries(BILLING_MODELS).map(([model, m]) => ({ name: model, hint: m.hint })),
-        asIs: "keep the plans in site.config.ts (they match no model)",
-        note: `what customers buy · ${DOCS}/guides/billing/`,
-      })
-    : ignored("--billing-model", args.billingModel, "billing");
+  // (credit models wall on the server-side balance, not a nudge); free
+  // drops billing and the paywall.
+  const billing = await askBilling(billingState, current.billingModel, ctx);
+  const billingKept = billing.keep;
+  const billingModel = billing.model;
   const modelRecipe = billingModel
     ? BILLING_MODELS[/** @type {keyof typeof BILLING_MODELS} */ (billingModel)].recipe
     : null;
@@ -372,10 +375,10 @@ export async function askQuestions(
             PAYMENT_PROVIDERS.includes(current.provider) ? current.provider : "stripe",
           )
         : current.provider))
-    : ignored("--payments", args.payments, "billing");
+    : ignored("--payments", args.payments);
 
   const recipe =
-    kept("paywall") && paywallSource !== null
+    billingKept && paywallSource !== null
       ? await ask({
           flag: args.recipe,
           current: current.recipe,
@@ -387,7 +390,17 @@ export async function askQuestions(
           note: `what stays free, and when the wall shows · ${DOCS}/guides/paywall/`,
           headless: modelRecipe,
         })
-      : ignored("--recipe", args.recipe, "paywall");
+      : ignored("--recipe", args.recipe);
+
+  const locked = [
+    ...(billingState === "locked" ? ["billing"] : []),
+    ...(sidePanelState === "locked" ? ["sidepanel"] : []),
+  ];
+  const selection = selectModules(
+    modules,
+    { backend: found.backend, availableBackends, billing: billingKept, sidePanel, locked },
+    out,
+  );
 
   return {
     name,

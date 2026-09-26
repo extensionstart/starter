@@ -1,9 +1,9 @@
 import { type ReactNode } from "react";
 import { ToastProvider, Toaster } from "@extensionstart/ui";
-import { PaidPlanNameProvider } from "@extensionstart/paywall/react"; // module:paywall
+import { PaidPlanNameProvider } from "@extensionstart/paywall/react"; // module:billing
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useApplyTheme } from "@/hooks/useTheme";
-import { siteConfig } from "@/site.config"; // module:paywall
+import { siteConfig } from "@/site.config"; // module:billing
 
 /**
  * One wrapper per surface root: crash boundary, toast stack, theme
@@ -14,16 +14,16 @@ export default function AppProviders({ children }: { children: ReactNode }) {
   useApplyTheme();
   return (
     <ErrorBoundary>
-      {/* module:paywall:start */}
+      {/* module:billing:start */}
       <PaidPlanNameProvider name={siteConfig.pricing.paidPlanName}>
-        {/* module:paywall:end */}
+        {/* module:billing:end */}
         <ToastProvider>
           {children}
           <Toaster />
         </ToastProvider>
-        {/* module:paywall:start */}
+        {/* module:billing:start */}
       </PaidPlanNameProvider>
-      {/* module:paywall:end */}
+      {/* module:billing:end */}
     </ErrorBoundary>
   );
 }

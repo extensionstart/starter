@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { Shield } from "lucide-react";
 import { planCopy, type CatalogPrice } from "@extensionstart/core-billing";
 import { usePrices } from "@extensionstart/core-billing/react";
-import { cardTrialDays } from "@extensionstart/paywall"; // module:paywall
+import { cardTrialDays } from "@extensionstart/paywall";
 import { Button, cn, DialogBody, Modal, Skeleton } from "@extensionstart/ui";
 import BrandMark from "@/components/BrandMark";
 import { useBilling } from "@/hooks/useBilling";
-import { paywallConfig } from "@/paywall.config"; // module:paywall
+import { paywallConfig } from "@/paywall.config";
 import { siteConfig, type PricingPlan } from "@/site.config";
 import { sendMessage } from "@/utils/messaging";
 
@@ -57,7 +57,7 @@ function ctaLabel(
   plan: PricingPlan | undefined,
   price: CatalogPrice | undefined,
   trialUsed: boolean,
-  trialDays = 0,
+  trialDays: number,
 ): string {
   if (!plan) return "Continue";
   if (plan.cta) return plan.cta;
@@ -135,12 +135,7 @@ export default function PlanPicker({
                 ? "Processing..."
                 : catalog.status === "loading"
                   ? "Loading prices…"
-                  : ctaLabel(
-                      selected,
-                      selectedPrice,
-                      snapshot.trialUsed,
-                      cardTrialDays(paywallConfig), // module:paywall
-                    )}
+                  : ctaLabel(selected, selectedPrice, snapshot.trialUsed, cardTrialDays(paywallConfig))}
             </Button>
             {guarantee && (
               <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">

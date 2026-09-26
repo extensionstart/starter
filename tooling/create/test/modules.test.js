@@ -25,10 +25,9 @@ test("resolveSelection: core modules always kept, rest dropped by default", () =
   assert.deepEqual(drop.sort(), ["billing", "broadcasts", "paywall", "sales", "uninstall-feedback"]);
 });
 
-test("resolveSelection: internal modules are always pruned and refuse --keep", () => {
+test("resolveSelection: internal modules are always pruned", () => {
   const { drop } = resolveSelection(MODULES, ["billing"]);
   assert.ok(drop.includes("sales"));
-  assert.throws(() => resolveSelection(MODULES, ["sales"]), /seller-internal/);
 });
 
 test("resolveSelection: keeping paywall force-keeps billing (transitive deps)", () => {
@@ -41,10 +40,6 @@ test("resolveSelection: dropping billing therefore drops paywall", () => {
   const { drop } = resolveSelection(MODULES, ["broadcasts", "uninstall-feedback"]);
   assert.ok(drop.includes("billing"));
   assert.ok(drop.includes("paywall"));
-});
-
-test("resolveSelection: unknown id is an error", () => {
-  assert.throws(() => resolveSelection(MODULES, ["nope"]), /\bnope\b/);
 });
 
 test("buildPlan: internal whole-directory module (apps/web-style `dir/**`) plans a recursive dir delete", () => {
@@ -61,7 +56,7 @@ test("buildPlan: internal whole-directory module (apps/web-style `dir/**`) plans
       { id: "web", internal: true, files: ["apps/web/**"] },
     ];
 
-    // Internal modules are always in the drop set, even with no --keep.
+    // Internal modules are always in the drop set.
     const { drop } = resolveSelection(modules, []);
     assert.ok(drop.includes("web"));
 

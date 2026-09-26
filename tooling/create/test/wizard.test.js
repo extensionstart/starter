@@ -76,7 +76,7 @@ const KIT = {
 `,
   "apps/extension/entrypoints/background/index.ts": [
     "import './prices'; // module:billing",
-    "import './paywall'; // module:paywall",
+    "import './paywall'; // module:billing",
     "import './uninstall'; // module:uninstall-feedback",
     "// module:sidepanel:start",
     "browser.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true });",
@@ -99,6 +99,7 @@ const KIT = {
     id: "uninstall-feedback",
     title: "Uninstall survey",
     description: "A survey page on uninstall.",
+    removable: false,
     files: ["apps/extension/entrypoints/background/uninstall.ts", "apps/extension/modules/uninstall-feedback/**"],
     dependsOn: ["backend-firebase"],
     wiring: ["apps/extension/entrypoints/background/index.ts"],
@@ -113,29 +114,24 @@ const KIT = {
   }),
   "packages/core-billing/module.json": manifest({
     id: "billing",
-    title: "Billing",
-    description: "Checkout and entitlements.",
-    files: ["packages/core-billing/**", "apps/extension/entrypoints/background/prices.ts"],
-    wiring: ["apps/extension/entrypoints/background/index.ts"],
-    env: [{ name: "WXT_PREMIUM" }],
-  }),
-  "packages/paywall/module.json": manifest({
-    id: "paywall",
-    title: "Paywall",
-    description: "Walls and allowances.",
+    title: "Billing & paywall",
+    description: "Checkout, entitlements, walls and allowances.",
     files: [
+      "packages/core-billing/**",
       "packages/paywall/**",
       "apps/extension/paywall.config.ts",
+      "apps/extension/entrypoints/background/prices.ts",
       "apps/extension/entrypoints/background/paywall.ts",
     ],
-    dependsOn: ["billing"],
     wiring: ["apps/extension/entrypoints/background/index.ts"],
+    env: [{ name: "WXT_PREMIUM" }],
     permissions: ["alarms"],
   }),
   "apps/site/module.json": manifest({
     id: "site",
     title: "Website",
     description: "Your website.",
+    removable: false,
     files: ["apps/site/**"],
   }),
   "apps/site/src/site.ts": 'export const site = {\n  name: "ExtensionStart",\n  url: "https://example.com",\n};\n',
@@ -213,27 +209,28 @@ test("a plan that cannot apply writes nothing, not even the files before the fai
   const root = makeKit({
     // Listed after background/index.ts, so a strip-as-you-go run has
     // already rewritten index.ts when this block fails.
-    "apps/extension/modules/uninstall-feedback/module.json": manifest({
-      id: "uninstall-feedback",
-      title: "Uninstall survey",
-      description: "A survey page on uninstall.",
-      files: ["apps/extension/entrypoints/background/uninstall.ts", "apps/extension/modules/uninstall-feedback/**"],
+    "apps/extension/modules/sidepanel/module.json": manifest({
+      id: "sidepanel",
+      title: "Side panel",
+      description: "The hub in Chrome's side panel.",
+      files: ["apps/extension/entrypoints/sidepanel/**", "apps/extension/modules/sidepanel/**"],
       wiring: ["apps/extension/entrypoints/background/index.ts", "apps/extension/components/Broken.tsx"],
+      permissions: ["sidePanel"],
     }),
-    "apps/extension/components/Broken.tsx": "// module:uninstall-feedback:start\nexport const x = 1;\n",
+    "apps/extension/components/Broken.tsx": "// module:sidepanel:start\nexport const x = 1;\n",
   });
   try {
     const before = read(root, "apps/extension/entrypoints/background/index.ts");
-    const run = runWizard(root, ["--yes", "--keep", "billing,paywall,sidepanel,site", "--skip-verify"]);
+    const run = runWizard(root, ["--yes", "--side-panel", "no", "--skip-verify"]);
     assert.equal(run.status, 1, run.out);
-    assert.match(run.out, /module:uninstall-feedback:end.*Broken\.tsx/);
+    assert.match(run.out, /module:sidepanel:end.*Broken\.tsx/);
     assert.equal(read(root, "apps/extension/entrypoints/background/index.ts"), before);
-    assert.ok(existsSync(join(root, "apps/extension/entrypoints/background/uninstall.ts")), "no file deleted");
+    assert.ok(existsSync(join(root, "apps/extension/entrypoints/sidepanel/main.tsx")), "no file deleted");
     assert.ok(!existsSync(join(root, "apps/extension/.env")), "no .env scaffolded");
 
-    const dry = runWizard(root, ["--yes", "--keep", "billing,paywall,sidepanel,site", "--dry-run"]);
+    const dry = runWizard(root, ["--yes", "--side-panel", "no", "--dry-run"]);
     assert.equal(dry.status, 1, "a dry run runs the same planning and reports the same failure");
-    assert.match(dry.out, /module:uninstall-feedback:end.*Broken\.tsx/);
+    assert.match(dry.out, /module:sidepanel:end.*Broken\.tsx/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -242,14 +239,15 @@ test("a plan that cannot apply writes nothing, not even the files before the fai
 test("a headless run prunes, strips the markers, and scaffolds .env", () => {
   const root = makeKit();
   try {
-    const run = runWizard(root, ["--yes", "--keep", "billing,paywall,site", "--skip-verify"]);
+    const run = runWizard(root, ["--yes", "--side-panel", "no", "--skip-verify"]);
     assert.equal(run.status, 0, run.out);
     assert.equal(
       read(root, "apps/extension/entrypoints/background/index.ts"),
-      "import './prices';\nimport './paywall';\n",
+      "import './prices';\nimport './paywall';\nimport './uninstall';\n",
     );
-    assert.ok(!existsSync(join(root, "apps/extension/entrypoints/background/uninstall.ts")));
     assert.ok(!existsSync(join(root, "apps/extension/entrypoints/sidepanel")));
+    assert.ok(!existsSync(join(root, "backend/supabase")), "the unchosen stack goes");
+    assert.ok(existsSync(join(root, "apps/site")), "the website always ships");
     assert.match(read(root, "apps/extension/wxt.config.ts"), /permissions: \['storage', 'alarms'\]/);
     assert.ok(existsSync(join(root, "apps/extension/.env")));
     assert.ok(existsSync(join(root, "apps/extension/extension-public-key.txt")));
@@ -261,22 +259,22 @@ test("a headless run prunes, strips the markers, and scaffolds .env", () => {
 test("a re-run keeps the modules an earlier run left without markers, and prunes the rest", () => {
   const root = makeKit();
   try {
-    const first = runWizard(root, ["--yes", "--keep", "all", "--skip-verify"]);
+    const first = runWizard(root, ["--yes", "--skip-verify"]);
     assert.equal(first.status, 0, first.out);
     const index = read(root, "apps/extension/entrypoints/background/index.ts");
     assert.doesNotMatch(index, /module:/, "the first run strips every marker");
 
-    const again = runWizard(root, ["--yes", "--keep", "none", "--skip-verify"]);
+    const again = runWizard(root, ["--yes", "--billing-model", "free", "--side-panel", "no", "--skip-verify"]);
     assert.equal(again.status, 0, again.out);
-    assert.match(again.out, /kept: billing, paywall, sidepanel, uninstall-feedback\b/);
+    assert.match(again.out, /--side-panel no ignored/);
+    assert.match(again.out, /--billing-model free ignored/);
     assert.equal(read(root, "apps/extension/entrypoints/background/index.ts"), index, "the imports stay");
-    for (const file of ["uninstall.ts", "prices.ts", "paywall.ts"])
+    for (const file of ["prices.ts", "paywall.ts"])
       assert.ok(
         existsSync(join(root, "apps/extension/entrypoints/background", file)),
         `${file} is still imported, so it stays`,
       );
     assert.ok(existsSync(join(root, "apps/extension/entrypoints/sidepanel/main.tsx")));
-    assert.ok(!existsSync(join(root, "apps/site")), "a module with no wiring still prunes");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -287,8 +285,6 @@ test("a re-run defaults every answer to the clone's and rewrites nothing on Ente
   try {
     const first = runWizard(root, [
       "--yes",
-      "--keep",
-      "all",
       "--palette",
       "blue",
       "--billing-model",
@@ -320,7 +316,6 @@ test("a re-run defaults every answer to the clone's and rewrites nothing on Ente
     assert.match(again.stdout, /firebase CLI not found/, "hermetic: no real firebase CLI is reachable");
     for (const [question, answer] of [
       ["Color palette", "blue"],
-      ["Modules", "everything"],
       ["Sign-in", "first-screen"],
       ["Billing model", "credits-only"],
       ["Payment provider", "polar"],
@@ -333,6 +328,7 @@ test("a re-run defaults every answer to the clone's and rewrites nothing on Ente
         `${question} defaults to ${answer}`,
       );
     }
+    assert.doesNotMatch(again.stdout, /Side panel/, "the first run stripped its markers, so it stays unasked");
     assert.deepEqual(
       files.map((f) => read(root, f)),
       before,
@@ -357,7 +353,7 @@ test("a hand-edited paywall config and plans are offered as-is, and as-is keeps 
   });
   try {
     const before = ["apps/extension/paywall.config.ts", "apps/extension/site.config.ts"].map((f) => read(root, f));
-    const run = runWizard(root, ["--keep", "all", "--skip-verify"]);
+    const run = runWizard(root, ["--skip-verify"]);
     assert.equal(run.status, 0, run.out);
     assert.match(run.stdout, /\* 1\. as-is\b.*site\.config\.ts/);
     assert.match(run.stdout, /\* 1\. as-is\b.*paywall\.config\.ts/);
@@ -373,9 +369,11 @@ test("a hand-edited paywall config and plans are offered as-is, and as-is keeps 
 test("a clone that pruned billing earlier is not asked about billing or providers", () => {
   const root = makeKit();
   try {
-    const first = runWizard(root, ["--yes", "--keep", "site", "--skip-verify"]);
+    const first = runWizard(root, ["--yes", "--billing-model", "free", "--skip-verify"]);
     assert.equal(first.status, 0, first.out);
     assert.ok(!existsSync(join(root, "packages/core-billing/module.json")));
+    assert.ok(!existsSync(join(root, "apps/extension/paywall.config.ts")), "the paywall goes with billing");
+    assert.doesNotMatch(read(root, "apps/extension/wxt.config.ts"), /alarms/);
     const again = runWizard(root, ["--skip-verify"]);
     assert.equal(again.status, 0, again.out);
     assert.doesNotMatch(again.stdout, /Billing model|Payment provider|Paywall recipe/);
@@ -389,7 +387,7 @@ test("a clone that pruned billing earlier is not asked about billing or provider
 test("a Supabase run drops the Firebase-only modules instead of keeping both stacks", () => {
   const root = makeKit();
   try {
-    const run = runWizard(root, ["--yes", "--backend", "supabase", "--keep", "all", "--skip-verify"]);
+    const run = runWizard(root, ["--yes", "--backend", "supabase", "--skip-verify"]);
     assert.equal(run.status, 0, run.out);
     assert.match(run.stdout, /uninstall-feedback \(needs backend-firebase\)/);
     assert.doesNotMatch(run.stdout, /keeping backend-firebase/);
@@ -404,16 +402,7 @@ test("a Supabase run drops the Firebase-only modules instead of keeping both sta
 test("a Supabase run records the provider where the clone keeps it and says Supabase commands", () => {
   const root = makeKit();
   try {
-    const run = runWizard(root, [
-      "--yes",
-      "--backend",
-      "supabase",
-      "--payments",
-      "polar",
-      "--keep",
-      "billing,paywall,site",
-      "--skip-verify",
-    ]);
+    const run = runWizard(root, ["--yes", "--backend", "supabase", "--payments", "polar", "--skip-verify"]);
     assert.equal(run.status, 0, run.out);
     const template = read(root, "apps/extension/.env.example");
     assert.match(template, /^WXT_BACKEND=supabase$/m);
@@ -428,7 +417,7 @@ test("a Supabase run records the provider where the clone keeps it and says Supa
 
     const free = makeKit();
     try {
-      const off = runWizard(free, ["--yes", "--backend", "supabase", "--keep", "site", "--skip-verify"]);
+      const off = runWizard(free, ["--yes", "--backend", "supabase", "--billing-model", "free", "--skip-verify"]);
       assert.equal(off.status, 0, off.out);
       const next = off.stdout.slice(off.stdout.indexOf("\nNext"));
       assert.match(next, /cd backend && supabase secrets set BILLING_DISABLED=true/);

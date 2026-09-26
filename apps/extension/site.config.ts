@@ -38,7 +38,7 @@ export const siteConfig = {
      */
     welcome: "",
   },
-  // module:paywall:start
+  // module:billing:start
   /**
    * Store-listing disclosures. `paidDisclosure` is the sentence the listing
    * must carry when paywall.config.ts sets `paidOnly: true` (Chrome Web
@@ -49,7 +49,7 @@ export const siteConfig = {
   store: {
     paidDisclosure: "",
   },
-  // module:paywall:end
+  // module:billing:end
   /**
    * The first tab of the popup and side panel: your product. Name it after
    * what it does ("Notes", "Clips"); Account and Settings keep their names.

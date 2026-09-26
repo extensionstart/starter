@@ -38,9 +38,9 @@ const PAYWALL = `export const paywallConfig = {
 const MODULES = [
   { id: "core-ext", removable: false },
   { id: "billing", wiring: ["src/index.ts"] },
-  { id: "paywall", dependsOn: ["billing"], wiring: ["src/index.ts"] },
   { id: "sidepanel", wiring: ["src/index.ts"] },
-  { id: "site" },
+  { id: "site", removable: false },
+  { id: "own-feature" },
   { id: "backend-firebase" },
 ];
 
@@ -57,7 +57,7 @@ function clone({ markers = false, palette = "blue" } = {}) {
     "packages/ui/palettes/blue.css": "@theme {}\n",
     "packages/ui/palettes/mono.css": "@theme {}\n",
     "src/index.ts": markers
-      ? "import './billing'; // module:billing\nimport './paywall'; // module:paywall\nimport './sidepanel'; // module:sidepanel\n"
+      ? "import './billing'; // module:billing\nimport './sidepanel'; // module:sidepanel\n"
       : "import './billing';\n",
   };
   for (const [path, content] of Object.entries(files)) {
@@ -91,15 +91,7 @@ test("askQuestions: a new model brings its recipe, flags answer without asking, 
   const root = clone({ markers: true });
   try {
     const lines = [];
-    const args = parseArgs([
-      "--yes",
-      "--billing-model",
-      "subscription",
-      "--payments",
-      "stripe",
-      "--keep",
-      "billing,paywall",
-    ]);
+    const args = parseArgs(["--yes", "--billing-model", "subscription", "--payments", "stripe", "--side-panel", "no"]);
     const answers = await askQuestions(root, {
       args,
       prompter: null,
@@ -111,10 +103,69 @@ test("askQuestions: a new model brings its recipe, flags answer without asking, 
     assert.equal(answers.recipe, "freemium", "the subscription model's recipe, since the model changed");
     assert.equal(answers.provider, "stripe");
     assert.equal(answers.providerChanged, true);
-    assert.deepEqual(answers.selection.drop.sort(), ["sidepanel", "site"]);
+    assert.deepEqual(answers.selection.drop, ["sidepanel"], "a module of your own stays");
     assert.ok(lines.some((l) => l.includes("backend") && l.includes("firebase")));
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("askQuestions: free drops billing and skips its questions; a clone without markers can no longer go free", async () => {
+  const ask = (root, argv, lines = []) =>
+    askQuestions(root, {
+      args: parseArgs(argv),
+      prompter: null,
+      modules: MODULES,
+      out: createOutput((l = "") => lines.push(l)),
+      preflights,
+    });
+  const open = clone({ markers: true });
+  const locked = clone();
+  try {
+    const lines = [];
+    const free = await ask(open, ["--yes", "--billing-model", "free", "--recipe", "credits"], lines);
+    assert.deepEqual(free.selection.drop, ["billing"]);
+    assert.equal(free.billingKept, false);
+    assert.equal(free.billingModel, null);
+    assert.equal(free.provider, null);
+    assert.equal(free.recipe, null);
+    assert.ok(lines.some((l) => l.includes("--recipe credits")));
+
+    const kept = await ask(locked, ["--yes", "--billing-model", "free", "--side-panel", "no"], lines);
+    assert.deepEqual(kept.selection.drop, [], "billing and the side panel lost their markers");
+    assert.equal(kept.billingKept, true);
+    assert.ok(lines.some((l) => l.includes("--billing-model free")));
+    assert.ok(lines.some((l) => l.includes("--side-panel no")));
+  } finally {
+    rmSync(open, { recursive: true, force: true });
+    rmSync(locked, { recursive: true, force: true });
+  }
+});
+
+test("askQuestions: free is on the billing menu only while billing can still be pruned", async () => {
+  for (const markers of [true, false]) {
+    const root = clone({ markers });
+    try {
+      /** @type {string[]} */
+      let offered = [];
+      const prompter = {
+        ...defaultsPrompter(),
+        select: async (q, choices, fallback) => {
+          if (q.trim() === "Billing model") offered = choices.map((choice) => choice.name);
+          return fallback;
+        },
+      };
+      await askQuestions(root, {
+        args: parseArgs([]),
+        prompter,
+        modules: MODULES,
+        out: createOutput(quiet),
+        preflights,
+      });
+      assert.equal(offered.includes("free"), markers, `markers: ${markers}`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }
 });
 
@@ -132,7 +183,7 @@ test("askQuestions: a kit that ships both stacks is fresh, with or without the s
         out: createOutput(quiet),
         preflights,
       });
-      assert.equal(prompter.defaults.Modules, "minimal", `internal modules: ${internal.length}`);
+      assert.equal(prompter.defaults["Side panel"], "no", `internal modules: ${internal.length}`);
       assert.ok(answers.selection.drop.includes("backend-supabase"), "the unchosen stack goes");
     }
   } finally {

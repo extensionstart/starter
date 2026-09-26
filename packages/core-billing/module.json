@@ -1,8 +1,8 @@
 {
   "$schema": "../../tooling/config/module.schema.json",
   "id": "billing",
-  "title": "Billing & entitlements",
-  "description": "Checkout/portal and prices clients, webhook-written entitlements (Stripe, Polar or Paddle), useEntitlement('paid'). The webNavigation permission lets the background close the checkout tab when the provider returns it: utils/checkout-tabs.ts listens only for navigations to a return page, so no other browsing wakes the worker.",
+  "title": "Billing & paywall",
+  "description": "What customers buy and when they are asked: checkout/portal and prices clients, webhook-written entitlements (Stripe, Polar or Paddle), useEntitlement('paid'), and the three-section paywall (paywall.config.ts: features, trial, prompt) with its Paywall / LockBadge / UsageMeter / TrialBanner UI. The webNavigation permission lets the background close the checkout tab when the provider returns it: utils/checkout-tabs.ts listens only for navigations to a return page, so no other browsing wakes the worker. The alarms permission flushes the queued usage events to /gate/events hourly.",
   "files": [
     "packages/core-billing/**",
     "backend/functions/src/billing/**",
@@ -18,12 +18,21 @@
     "apps/extension/utils/checkout-tabs.ts",
     "apps/extension/test/checkout-tabs.test.ts",
     "apps/extension/test/credits-consume.test.ts",
-    "apps/extension/test/plan-picker.test.ts"
+    "apps/extension/test/plan-picker.test.ts",
+    "packages/paywall/**",
+    "backend/functions/src/gate-events.ts",
+    "apps/extension/paywall.config.ts",
+    "apps/extension/entrypoints/background/paywall.ts",
+    "apps/extension/entrypoints/background/usage-events.ts",
+    "apps/extension/components/PaywallOverlay.tsx",
+    "apps/extension/components/content/StatusCard.tsx",
+    "apps/extension/utils/hub-presence.ts"
   ],
   "dependsOn": ["auth"],
-  "permissions": ["webNavigation"],
+  "permissions": ["webNavigation", "alarms"],
   "npmDependencies": {
-    "@extensionstart/core-billing": "workspace:*"
+    "@extensionstart/core-billing": "workspace:*",
+    "@extensionstart/paywall": "workspace:*"
   },
   "wiring": [
     "apps/extension/entrypoints/background/index.ts",
@@ -32,12 +41,19 @@
     "apps/extension/entrypoints/background/supabase/index.ts",
     "apps/extension/utils/messaging.ts",
     "apps/extension/components/account/AccountHub.tsx",
-    "apps/extension/e2e/extension.spec.ts"
+    "apps/extension/e2e/extension.spec.ts",
+    "apps/extension/components/AppProviders.tsx",
+    "apps/extension/components/YourFeature.tsx",
+    "apps/extension/components/SettingsView.tsx",
+    "apps/extension/components/HubPage.tsx",
+    "apps/extension/entrypoints/content/index.tsx",
+    "apps/extension/assets/tailwind.css",
+    "apps/extension/site.config.ts"
   ],
   "env": [
     {
       "name": "WXT_API_URL",
-      "description": "extension env — deployed Cloud Functions base URL (…/api); checkout/portal/webhook routes live under it"
+      "description": "extension env — deployed backend API base URL (…/api); the checkout/portal/webhook and /gate/events routes live under it"
     },
     {
       "name": "WXT_PREMIUM",

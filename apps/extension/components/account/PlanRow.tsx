@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Gem } from "lucide-react";
 import type { BillingState } from "@extensionstart/core-billing";
-import { usePlan } from "@extensionstart/paywall/react"; // module:paywall
+import { usePlan } from "@extensionstart/paywall/react";
 import { Badge, Button, cn, ListItem } from "@extensionstart/ui";
 import PlanPicker from "@/components/PlanPicker";
 import { useBilling } from "@/hooks/useBilling";
@@ -54,10 +54,8 @@ function planDetail(state: BillingState, periodEnd: number | null): string | nul
 
 /** The billing state the row shows and its date. A running no-card trial is a trial until the day it ends. */
 function useShownState(paid: boolean, state: BillingState, periodEnd: number | null) {
-  // module:paywall:start
   const plan = usePlan();
   if (!paid && plan.source === "trial") return { state: "trial" as const, periodEnd: plan.trialEndsAt };
-  // module:paywall:end
   return { state, periodEnd };
 }
 

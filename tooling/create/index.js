@@ -5,8 +5,8 @@
  * `pnpm install`.
  *
  * Run inside your clone:   pnpm create extstart
- * Headless (CI / audits):  pnpm create extstart --yes --scope minimal
- *     (or: --name "My Ext" --keep billing,paywall,broadcasts --recipe freemium)
+ * Headless (CI / audits):  pnpm create extstart --yes --side-panel no
+ *     (or: --name "My Ext" --billing-model free)
  *
  * Flow: the command line (lib/args.js), the questionnaire
  * (lib/questions.js), the plan, computed in full before anything is

@@ -9,7 +9,7 @@ import "./auth";
 import "./entitlements"; // module:billing
 import "./billing"; // module:billing
 import "./prices"; // module:billing
-import "./paywall"; // module:paywall
+import "./paywall"; // module:billing
 import "./uninstall"; // module:uninstall-feedback
 import { welcomeUrl } from "@/utils/welcome";
 

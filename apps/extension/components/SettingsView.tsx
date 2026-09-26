@@ -1,9 +1,9 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@extensionstart/ui";
-import { CardDescription } from "@extensionstart/ui"; // module:paywall
+import { CardDescription } from "@extensionstart/ui"; // module:billing
 import { useTheme } from "@/hooks/useTheme";
 import { type ThemeSetting } from "@/utils/settings";
-import { sendMessage } from "@/utils/messaging"; // module:paywall
+import { sendMessage } from "@/utils/messaging"; // module:billing
 
 const THEME_OPTIONS: Array<{ value: ThemeSetting; label: string; icon: typeof Sun }> = [
   { value: "auto", label: "System", icon: Monitor },
@@ -43,7 +43,7 @@ export default function SettingsView() {
         </CardContent>
       </Card>
 
-      {/* module:paywall:start */}
+      {/* module:billing:start */}
       {import.meta.env.DEV && (
         <Card>
           <CardHeader>
@@ -63,7 +63,7 @@ export default function SettingsView() {
           </CardContent>
         </Card>
       )}
-      {/* module:paywall:end */}
+      {/* module:billing:end */}
     </div>
   );
 }

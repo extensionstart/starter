@@ -4,10 +4,10 @@ import "~/assets/tailwind.css";
 import "@extensionstart/ui/fonts.css";
 import AccountHub from "@/components/account/AccountHub";
 import AppProviders from "@/components/AppProviders";
-import BroadcastBanner from "@/components/BroadcastBanner"; // module:broadcasts
-import PaywallOverlay from "@/components/PaywallOverlay"; // module:paywall
+import BroadcastBanner from "@/components/BroadcastBanner";
+import PaywallOverlay from "@/components/PaywallOverlay"; // module:billing
 import YourFeature from "@/components/YourFeature";
-import { connectHub } from "@/utils/hub-presence"; // module:paywall
+import { connectHub } from "@/utils/hub-presence"; // module:billing
 
 /**
  * The popup's and the side panel's page, mounted by each one's main.tsx:
@@ -17,17 +17,17 @@ import { connectHub } from "@/utils/hub-presence"; // module:paywall
  */
 export function mountHub(surface: "popup" | "sidepanel"): void {
   // Walls stay off the page while this surface is open (utils/hub-presence.ts).
-  connectHub(surface); // module:paywall
+  connectHub(surface); // module:billing
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <AppProviders>
         <div className={surface === "sidepanel" ? "flex min-h-screen flex-col bg-background" : undefined}>
-          <BroadcastBanner /> {/* module:broadcasts */}
+          <BroadcastBanner />
           <AccountHub>
             <YourFeature />
           </AccountHub>
         </div>
-        <PaywallOverlay /> {/* module:paywall */}
+        <PaywallOverlay /> {/* module:billing */}
       </AppProviders>
     </React.StrictMode>,
   );

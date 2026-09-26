@@ -23,7 +23,7 @@ import { onMessage } from "@/utils/messaging";
 import { supabase, supabaseConfigured } from "@/utils/supabase";
 import type { Backend } from "../backend";
 import { watchEntitlements } from "./entitlements"; // module:billing
-import "./broadcasts"; // module:broadcasts
+import "./broadcasts";
 
 export const backend = {
   configured: supabaseConfigured,

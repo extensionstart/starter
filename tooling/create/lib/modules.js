@@ -40,15 +40,6 @@ export function workspacePackages(root) {
 }
 
 /**
- * `--scope minimal`: the optional modules a monetized popup extension needs.
- * billing + paywall are the revenue path (auth is core and always kept); `site`
- * stays because every CWS listing needs a privacy-policy/landing page. The
- * side panel and broadcasts are dropped; each is one
- * `git checkout` away if the product grows into it.
- */
-export const SCOPE_MINIMAL_KEEP = ["billing", "paywall", "site"];
-
-/**
  * Find every module.json in the repo (skipping build/dep dirs) and parse it.
  * @param {string} root repo root
  */
@@ -81,7 +72,7 @@ export function discoverModules(root) {
  * `exclude` names modules that must not ship (the backend stack not
  * chosen): they are dropped, and so is every module that needs one,
  * directly or through another, instead of pulling it back in; the ones the
- * buyer asked for are recorded in `forcedDrops`. `pinned` modules stay
+ * buyer kept or cannot drop are recorded in `forcedDrops`. `pinned` modules stay
  * whatever they need (the wizard can no longer prune them).
  * @param {any[]} modules
  * @param {string[]} keepOptionalIds optional-module ids the buyer keeps
@@ -90,14 +81,6 @@ export function discoverModules(root) {
  */
 export function resolveSelection(modules, keepOptionalIds, { exclude = [], pinned = [] } = {}) {
   const byId = new Map(modules.map((m) => [m.id, m]));
-  const unknown = keepOptionalIds.filter((id) => !byId.has(id));
-  if (unknown.length > 0) {
-    throw new Error(`Unknown module id(s): ${unknown.join(", ")}. Known: ${[...byId.keys()].join(", ")}`);
-  }
-  const internal = keepOptionalIds.filter((id) => byId.get(id)?.internal === true);
-  if (internal.length > 0) {
-    throw new Error(`Module(s) ${internal.join(", ")} are seller-internal and always pruned: remove them from --keep.`);
-  }
 
   // Everything that needs an excluded module goes with it.
   const excluded = new Set(exclude);
@@ -110,7 +93,7 @@ export function resolveSelection(modules, keepOptionalIds, { exclude = [], pinne
       const needs = (m.dependsOn ?? []).find((dep) => excluded.has(dep));
       if (needs === undefined) continue;
       excluded.add(m.id);
-      if (keepOptionalIds.includes(m.id)) forcedDrops.push(`${m.id} (needs ${needs})`);
+      if (keepOptionalIds.includes(m.id) || m.removable === false) forcedDrops.push(`${m.id} (needs ${needs})`);
       grew = true;
     }
   }

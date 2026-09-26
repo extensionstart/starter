@@ -15,7 +15,7 @@ import { auth, firebaseConfigured } from "@/utils/firebase";
 import type { Backend } from "../backend";
 import { offscreenPopup } from "./offscreen-signin";
 import { watchEntitlements } from "./entitlements"; // module:billing
-import "./broadcasts"; // module:broadcasts
+import "./broadcasts";
 
 const GOOGLE_OAUTH_CLIENT_ID = import.meta.env.WXT_GOOGLE_OAUTH_CLIENT_ID;
 

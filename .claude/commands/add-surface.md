@@ -40,9 +40,8 @@ WXT generates `manifest.json` from the `apps/extension/entrypoints/` directory t
 - New `chrome.*` API ⇒ its permission must land in `wxt.config.ts` AND the owning
   `module.json` BEFORE the code — run /add-permission (a missing permission kills the
   entire background graph; the e2e suite guards this).
-- If the surface is optional/prunable, give it a `module.json` under
-  `apps/extension/modules/<id>/` (`sidepanel/module.json` is the template) and mark
-  wiring lines with `// module:<id>` markers — see
+- Give the surface a `module.json` under `apps/extension/modules/<id>/`
+  (`sidepanel/module.json` is the template) that owns its files and permissions — see
   https://extensionstart.com/docs/guides/modules/.
 - Add an e2e assertion for the new surface in `apps/extension/e2e/extension.spec.ts`
   (at minimum: it loads and the background answers a message).

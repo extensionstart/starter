@@ -1,6 +1,6 @@
 import { Home as HomeIcon, Settings as SettingsIcon, User as UserIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { TrialBanner, UsageMeter } from "@extensionstart/paywall/react"; // module:paywall
+import { TrialBanner, UsageMeter } from "@extensionstart/paywall/react"; // module:billing
 import { cn, Skeleton } from "@extensionstart/ui";
 import AccountMenu from "@/components/account/AccountMenu";
 import ConnectBackend from "@/components/account/ConnectBackend";
@@ -12,7 +12,7 @@ import useAuth from "@/hooks/useAuth";
 import { siteConfig } from "@/site.config";
 import { sendMessage } from "@/utils/messaging";
 
-const PREMIUM_ENABLED = import.meta.env.WXT_PREMIUM === "true"; // module:paywall
+const PREMIUM_ENABLED = import.meta.env.WXT_PREMIUM === "true"; // module:billing
 
 type TabId = "home" | "account" | "settings";
 
@@ -95,10 +95,10 @@ export default function AccountHub({ children }: { children?: ReactNode }) {
   // balance.
   const home = (
     <div className="flex flex-1 flex-col w-full">
-      {/* module:paywall:start */}
+      {/* module:billing:start */}
       {PREMIUM_ENABLED && <TrialBanner className="mx-4 mt-3" onAction={upgrade} />}
       {PREMIUM_ENABLED && <UsageMeter className="mx-4 mt-3" />}
-      {/* module:paywall:end */}
+      {/* module:billing:end */}
       {children}
     </div>
   );

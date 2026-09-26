@@ -4,7 +4,7 @@
  * typo stops the run before any question or file is touched. Pure; unit
  * tested in test/args.test.js.
  */
-import { BILLING_MODELS } from "./monetization.js";
+import { BILLING_MODELS, FREE } from "./monetization.js";
 import { DOCS } from "./next-steps.js";
 import { PALETTE_NAME } from "./palettes.js";
 import { PAYMENT_PROVIDERS } from "./payments-setup.js";
@@ -17,7 +17,7 @@ import { SIGN_IN_POLICIES } from "./site-config.js";
  *   keepMarkers: boolean, firebase: boolean, firebaseCreate: boolean, supabase: boolean, supabaseCreate: boolean,
  *   paymentsSetup: boolean,
  *   name: string | null, description: string | null, palette: string | null,
- *   keep: string | null, scope: string | null, backend: string | null,
+ *   sidePanel: string | null, backend: string | null,
  *   payments: string | null, billingModel: string | null, recipe: string | null, signIn: string | null,
  *   firebaseProject: string | null, supabaseProject: string | null, supabaseOrg: string | null, supabaseRegion: string | null,
  * }} Args
@@ -39,14 +39,6 @@ const OPTIONS = [
     help: "color palette: ember (default), blue, violet, teal, pink, mono, or your own",
   },
   {
-    key: "scope",
-    flag: "--scope",
-    value: "minimal|everything",
-    choices: ["minimal", "everything"],
-    help: "which optional modules to keep (--yes keeps everything)",
-  },
-  { key: "keep", flag: "--keep", value: "a,b,c", help: "the optional modules to keep, or all, or none" },
-  {
     key: "backend",
     flag: "--backend",
     value: "firebase|supabase",
@@ -64,8 +56,15 @@ const OPTIONS = [
     key: "billingModel",
     flag: "--billing-model",
     value: "<model>",
-    choices: Object.keys(BILLING_MODELS),
-    help: `what customers buy: ${Object.keys(BILLING_MODELS).join(", ")}`,
+    choices: [...Object.keys(BILLING_MODELS), FREE],
+    help: `what customers buy: ${Object.keys(BILLING_MODELS).join(", ")}, or ${FREE} (no billing, no paywall)`,
+  },
+  {
+    key: "sidePanel",
+    flag: "--side-panel",
+    value: "yes|no",
+    choices: ["yes", "no"],
+    help: "also dock the popup's UI in Chrome's side panel (--yes keeps what the clone has)",
   },
   {
     key: "signIn",

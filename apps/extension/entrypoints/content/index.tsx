@@ -1,11 +1,11 @@
 import "~/assets/tailwind.css";
 
 import { ToastProvider, Toaster } from "@extensionstart/ui";
-import { PaidPlanNameProvider } from "@extensionstart/paywall/react"; // module:paywall
+import { PaidPlanNameProvider } from "@extensionstart/paywall/react"; // module:billing
 import ErrorBoundary from "@/components/ErrorBoundary";
-import PaywallOverlay from "@/components/PaywallOverlay"; // module:paywall
-import StatusCard from "@/components/content/StatusCard"; // module:paywall
-import { siteConfig } from "@/site.config"; // module:paywall
+import PaywallOverlay from "@/components/PaywallOverlay"; // module:billing
+import StatusCard from "@/components/content/StatusCard"; // module:billing
+import { siteConfig } from "@/site.config"; // module:billing
 import { mountShadowUi } from "@/utils/shadow-ui";
 import { welcomeExcludePattern } from "@/utils/welcome";
 
@@ -46,17 +46,17 @@ export default defineContentScript({
       name: "extensionstart-ui",
       render: (container) => (
         <ErrorBoundary fallback={null}>
-          {/* module:paywall:start */}
+          {/* module:billing:start */}
           <PaidPlanNameProvider name={siteConfig.pricing.paidPlanName}>
-            {/* module:paywall:end */}
+            {/* module:billing:end */}
             <ToastProvider>
-              <StatusCard /> {/* module:paywall */}
-              <PaywallOverlay surface="page" /> {/* module:paywall */}
+              <StatusCard /> {/* module:billing */}
+              <PaywallOverlay surface="page" /> {/* module:billing */}
               <Toaster container={container} />
             </ToastProvider>
-            {/* module:paywall:start */}
+            {/* module:billing:start */}
           </PaidPlanNameProvider>
-          {/* module:paywall:end */}
+          {/* module:billing:end */}
         </ErrorBoundary>
       ),
     });
