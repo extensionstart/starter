@@ -18,6 +18,8 @@ web-ext.config.ts
 .idea/
 .DS_Store
 *.sw?
+# Claude Code's per-machine dev-server preview config
+.claude/launch.json
 
 # Env files hold secrets and per-developer values: only the .env.example
 # templates are tracked (the Supabase CLI keeps function secrets in
