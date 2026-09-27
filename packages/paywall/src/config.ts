@@ -1,5 +1,5 @@
 /**
- * The paywall config: three questions, one object.
+ * The paywall config: three questions in one object.
  *
  *   definePaywall({
  *     features: { highlight: "free", summarize: { free: 5, per: "day" }, "export-pdf": "pro" },
@@ -7,18 +7,19 @@
  *     prompt:   { after: { actions: 10, days: 3 }, cooldown: "1d" }, // or "first-run" | false
  *   })
  *
- * 1. `features`: what is free and what is Pro. Every feature id the product
- *    gates, with its own free allowance. This is the plan map.
- * 2. `trial`: temporary Pro. No card by default (full Pro for N days from
- *    install); `card: true` means the trial starts at checkout instead.
- * 3. `prompt`: the nudge policy. A click on a locked feature always raises
- *    the wall, and so does the use that spends an allowance; the prompt is
- *    the extra ask after the product has shown its value.
+ * 1. `features`: what is free and what is paid. List every feature id you
+ *    gate, each with its own free allowance.
+ * 2. `trial`: the paid plan for a while. Without a card by default (N days
+ *    from install); with `card: true` the trial starts at checkout instead.
+ * 3. `prompt`: when to nudge. A click on a locked feature always raises the
+ *    wall, and so does the use that spends an allowance; the prompt is the
+ *    extra ask once the product has shown its value.
  *
- * Every wall can be closed ("Maybe later" or the X), and closing one starts
- * the prompt cooldown. Store-policy guard, enforced here (not in prose): a
- * product with no free feature must declare `paidOnly: true`, and
- * prep-store-submission then requires the listing disclosure.
+ * Every wall can be closed ("Maybe later" or the X), and closing the prompt
+ * starts its cooldown. resolveConfig enforces a store-policy guard: a
+ * product with no free feature must set `paidOnly: true`, and
+ * prep-store-submission then requires the paid disclosure in the store
+ * listing.
  */
 
 export type Period = "day" | "week" | "month" | "ever";
@@ -29,10 +30,10 @@ interface FeatureOptions {
 }
 
 /**
- * - `"free"`: core, never gated; each use counts toward the prompt.
- * - `"pro"` / `{ pro: true }`: Pro only; a click raises the wall (reason "pro").
- * - `{ free: N, per }`: N free uses per period, unlimited on Pro (reason "limit").
- * - `{ credits: N }`: consumes N server-metered credits on any plan (reason "credits").
+ * - `"free"`: never gated; each use counts toward the prompt.
+ * - `"pro"` / `{ pro: true }`: paid plan only; a click raises the wall (reason "pro").
+ * - `{ free: N, per }`: N free uses per period, unlimited on the paid plan (reason "limit").
+ * - `{ credits: N }`: spends N server-metered credits per use, on any plan (reason "credits").
  */
 export type FeatureRule =
   | "free"
@@ -42,7 +43,7 @@ export type FeatureRule =
   | ({ credits: number } & FeatureOptions);
 
 export interface TrialConfig {
-  /** Days of full Pro. */
+  /** Days of the full paid plan. */
   days: number;
   /** Trial starts at checkout (card collected) instead of at install. @default false */
   card?: boolean;
@@ -51,9 +52,9 @@ export interface TrialConfig {
 }
 
 export interface PromptConfig {
-  /** Show the upgrade prompt once this much value happened, whichever first. */
+  /** Show the upgrade prompt after this many actions or days, whichever comes first. */
   after?: { actions?: number; days?: number };
-  /** Quiet period after "Maybe later": "30m", "12h", "1d", "7d". @default "1d" */
+  /** The quiet period after the prompt is closed: "30m", "12h", "1d", "7d". @default "1d" */
   cooldown?: string;
 }
 
@@ -62,16 +63,17 @@ export interface PaywallConfig<Id extends string = string> {
   /** @default false (no trial) */
   trial?: TrialConfig | false;
   /**
-   * `"first-run"`: the offer is visible from the first session (dismissible).
-   * An object: after N actions or N days. `false`/omitted: no nudge; walls
-   * only from locked clicks, spent allowances, or `open()`.
+   * `"first-run"`: the offer shows from the first session (dismissible).
+   * An object: after N actions or N days. `false` or omitted: no nudge, so
+   * walls come only from locked clicks, spent allowances, the end of a
+   * no-card trial, or `open()`.
    */
   prompt?: PromptConfig | "first-run" | false;
   /** No free plan at all: allowed, but the store listing must say so. */
   paidOnly?: boolean;
 }
 
-/* ---------------- resolved (internal) shape ---------------- */
+// What resolveConfig returns, the shape the evaluator reads.
 
 export type FeatureKind = "free" | "pro" | "limited" | "credits";
 
@@ -111,8 +113,8 @@ const DURATION_UNITS: Record<string, number> = {
   d: 86_400_000,
 };
 
-/** "30m" | "12h" | "1d" | "7d" → milliseconds. */
-export function parseDuration(value: string): number {
+/** "30m", "12h", "1d" or "7d" in milliseconds. */
+function parseDuration(value: string): number {
   const match = /^(\d+)([mhd])$/.exec(value.trim());
   if (!match) throw new Error(`[paywall] bad duration "${value}" (use e.g. "30m", "12h", "1d")`);
   return Number(match[1]) * (DURATION_UNITS[match[2] as string] as number);
@@ -145,13 +147,16 @@ function resolveFeature(id: string, rule: FeatureRule): Feature {
   throw new Error(`[paywall] feature "${id}": unknown rule shape`);
 }
 
-/** Days of a card trial (started at checkout), for the pricing CTA; 0 when the trial is no-card or absent. */
+/** The card trial's days (a trial that starts at checkout), for the plan picker; 0 without one. */
 export function cardTrialDays(config: PaywallConfig): number {
   const trial = config.trial;
   return trial !== undefined && trial !== false && trial.card === true ? trial.days : 0;
 }
 
-/** Validates and normalizes. Throws on anything the engine cannot honor. */
+/**
+ * Validates and normalizes the config. Throws on anything the engine cannot
+ * honor, including a product with no free path that does not set `paidOnly`.
+ */
 export function resolveConfig(config: PaywallConfig): ResolvedConfig {
   const ids = Object.keys(config.features ?? {});
   if (ids.length === 0) throw new Error("[paywall] features: list at least one feature");

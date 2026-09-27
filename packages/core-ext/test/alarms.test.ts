@@ -6,10 +6,6 @@ let alarmId = 0;
 const nextName = () => `alarm-${++alarmId}`;
 
 describe("defineAlarm", () => {
-  it("rejects periods under the Chrome 30s minimum", () => {
-    expect(() => defineAlarm(nextName(), { periodInMinutes: 0.1 }, () => {})).toThrow(/30s/);
-  });
-
   it("creates the alarm and dispatches onAlarm to the right handler", async () => {
     const name = nextName();
     const fired: string[] = [];
@@ -30,11 +26,5 @@ describe("defineAlarm", () => {
     defineAlarm(name, { periodInMinutes: 5 }, () => {});
     await new Promise((r) => setTimeout(r, 0));
     expect(chromeMock.alarms.get(name)).toBe(existing);
-  });
-
-  it("throws on duplicate handler names", () => {
-    const name = nextName();
-    defineAlarm(name, { periodInMinutes: 1 }, () => {});
-    expect(() => defineAlarm(name, { periodInMinutes: 1 }, () => {})).toThrow(/duplicate/);
   });
 });

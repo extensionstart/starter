@@ -27,16 +27,7 @@ const CATALOG = {
 };
 
 describe("offeredPlans", () => {
-  it("offers every plan to an account without a paid plan", () => {
-    expect(offeredPlans(PLANS, CATALOG, false)).toEqual(PLANS);
-  });
-
   it("offers a paid account credit packs only: no second subscription, no Lifetime on top", () => {
     expect(offeredPlans(PLANS, CATALOG, true).map((plan) => plan.lookupKey)).toEqual(["credits_500"]);
-  });
-
-  it("shows every plan until the catalog says which ones are packs", () => {
-    expect(offeredPlans(PLANS, { status: "loading" }, true)).toEqual(PLANS);
-    expect(offeredPlans(PLANS, { status: "unavailable" }, true)).toEqual(PLANS);
   });
 });

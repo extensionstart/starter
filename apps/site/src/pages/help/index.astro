@@ -4,16 +4,15 @@ import Layout from "../../layouts/Layout.astro";
 import { siteConfig } from "../../site";
 
 /*
- * HELP CENTER — the index of src/content/help/*.md. The extension's
- * "Help & support" item and its welcome page link here once its
- * site.config.ts `urls.docs` points at https://<your-site>/help/ (the setup
- * wizard's Firebase step sets it to the Hosting site). Add an article by
- * adding a Markdown file; `order` in its frontmatter sorts this list.
+ * The help center: one card per Markdown file in src/content/help/, sorted
+ * by `order` in its frontmatter. The extension's "Help & support" item
+ * opens it once `urls.docs` in apps/extension/site.config.ts is
+ * https://<your-site>/help/.
  */
 const articles = (await getCollection("help")).sort((a, b) => a.data.order - b.data.order);
 ---
 
-<Layout title="Help" description={`Answers about ${siteConfig.name}: setup, your account, billing, and privacy.`}>
+<Layout title="Help" description={`Answers about ${siteConfig.name}: setup, your account, privacy, and more.`}>
   <section class="relative overflow-hidden">
     <div class="glow-ember" aria-hidden="true"></div>
     <div class="grain" aria-hidden="true"></div>
@@ -24,7 +23,7 @@ const articles = (await getCollection("help")).sort((a, b) => a.data.order - b.d
           How can we help?
         </h1>
         <p class="mt-4 text-lg text-pretty text-neutral-600 dark:text-neutral-400">
-          Short answers about {siteConfig.name}: setting it up, your account, billing, and privacy.
+          Short answers about {siteConfig.name}: setting it up, your account, privacy, and more.
         </p>
       </header>
 

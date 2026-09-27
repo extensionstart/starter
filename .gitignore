@@ -4,7 +4,6 @@ node_modules/
 .wxt/
 dist/
 .astro/
-.firebase/
 coverage/
 *.log
 stats.html
@@ -31,8 +30,10 @@ web-ext.config.ts
 !.env.example
 
 # module:backend-firebase:start
-# The Firebase stack: compiled functions, emulator secrets, each developer's
-# Firebase project, and the folder stage.mjs assembles for each Hosting deploy.
+# The Firebase stack: the deploy cache, compiled functions, emulator secrets,
+# each developer's Firebase project, and the folder stage.mjs assembles for
+# each Hosting deploy.
+.firebase/
 backend/functions/lib/
 backend/functions/.secret.local
 backend/functions/.firebaserc

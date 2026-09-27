@@ -1,29 +1,20 @@
 /**
- * Seed the kit's pricing models on Paddle Billing (`pnpm seed:paddle`).
- * The key comes from the PADDLE_API_KEY env var, or Firebase Secret Manager
- * when unset (`firebase functions:secrets:set PADDLE_API_KEY`).
- * PADDLE_SANDBOX=true targets the sandbox seller account. It and
- * BILLING_TRIAL_DAYS follow the deploy's settings: the environment, else
- * backend/functions/.env on the Firebase stack (../deploy-env.mjs).
+ * Seeds the catalog (../catalog.mjs) on Paddle Billing. The wizard's
+ * payments step runs it; by hand, `node backend/payments/paddle/seed-products.mjs`.
+ * The key comes from PADDLE_API_KEY, else the stack's secret store, and
+ * PADDLE_SANDBOX=true targets the sandbox seller account. Both follow the
+ * deploy's settings (../deploy-env.mjs).
  *
- * The catalog is ../catalog.mjs (shared with the other providers' seeds),
- * adapted to Paddle's model:
- *   - two products (Premium, Credit Pack), prices carry the plans; the
- *     kit's lookup key lives in price custom_data (Paddle has no
- *     lookup_key field).
- *   - trials are PRICE config, so while BILLING_TRIAL_DAYS is above 0
- *     (it must match a `trial: { days, card: true }` in paywall.config.ts)
- *     every recurring plan seeds two variants: the cardless-trial price
- *     (custom_data.trial = "true") and the base price the backend uses for
- *     trial-ineligible users, and for everyone while BILLING_TRIAL_DAYS is
- *     0. At 0 or unset, the seed creates only the base price.
- *   - credit amounts (`credits` / `monthly_credits`) live in price
- *     custom_data — the backend copies them into transaction custom_data,
- *     never trusting client input.
+ * Two products (Premium, Credit Pack) hold the plans as prices, with the
+ * lookup key and credit amounts in each price's custom_data. Paddle sets
+ * trials on the price, so while BILLING_TRIAL_DAYS is above 0 (it must
+ * match a `trial: { days, card: true }` in paywall.config.ts) each
+ * recurring plan gets two prices: a card-free trial variant
+ * (custom_data.trial = "true") and the base price, which checkout sells to
+ * accounts that already had a trial.
  *
- * Idempotent by custom_data lookup_key + trial flag: existing prices are
- * never touched (change amounts freely in the dashboard; the picker shows
- * the amount Paddle returns).
+ * Idempotent by lookup_key and trial flag: an existing price is never
+ * touched, so change amounts in the dashboard as you like.
  */
 import process from "node:process";
 import { CURRENCY, PLANS, PRODUCTS } from "../catalog.mjs";
@@ -59,7 +50,8 @@ async function paddleList(path) {
     const page = await paddle(next);
     rows.push(...page.data);
     const url = page.meta?.pagination?.has_more === true ? page.meta.pagination.next : null;
-    next = url ? `${new URL(url, base).pathname}${new URL(url, base).search}` : null;
+    const nextUrl = url ? new URL(url, base) : null;
+    next = nextUrl ? `${nextUrl.pathname}${nextUrl.search}` : null;
   }
   return rows;
 }
@@ -70,7 +62,7 @@ console.log(
     : "No trial variants (BILLING_TRIAL_DAYS is 0 or unset).",
 );
 
-// Products: match by custom_data.kit_key so renames in the dashboard are safe.
+// Products match by custom_data.kit_key, so renaming one in the dashboard is safe.
 const existingProducts = await paddleList("/products?per_page=200&status=active");
 const productIds = new Map(
   existingProducts
@@ -88,7 +80,7 @@ for (const [key, entry] of Object.entries(PRODUCTS)) {
   console.log(`+ product ${key} → ${product.id}`);
 }
 
-// Prices: idempotent by lookup_key + trial-variant flag.
+// Prices match by lookup_key and the trial flag.
 const existingPrices = await paddleList("/prices?per_page=200&status=active");
 const priceKey = (customData) => `${customData?.lookup_key ?? ""}${customData?.trial === "true" ? "+trial" : ""}`;
 const seen = new Set(
@@ -121,7 +113,7 @@ for (const plan of PLANS) {
             trial_period: {
               interval: "day",
               frequency: TRIAL_DAYS,
-              // Card-free trials, matching the kit's Stripe default.
+              // Card-free, like the Stripe trial.
               requires_payment_method: false,
             },
           }
@@ -134,5 +126,5 @@ for (const plan of PLANS) {
 }
 
 console.log(
-  `✓ Paddle catalog ready (${created} created). Reminder: set your default payment link under Paddle > Checkout settings — transactions have no checkout.url without it.`,
+  `✓ Paddle catalog ready (${created} created). Set your default payment link in Paddle > Checkout > Checkout settings: without it, transactions have no checkout.url.`,
 );

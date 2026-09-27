@@ -12,9 +12,9 @@ const THEME_OPTIONS: Array<{ value: ThemeSetting; label: string; icon: typeof Su
 ];
 
 /**
- * In-UI settings (no native options page) — rendered as the Settings tab of
- * the popup and sidepanel. Everything reads/writes the shared settings
- * store, so surfaces stay in sync.
+ * The hub's Settings tab (components/HubPage.tsx); there is no separate
+ * options page. Everything here reads and writes the shared settings store, so the
+ * surfaces stay in sync.
  */
 export default function SettingsView() {
   const { theme, setTheme } = useTheme();
@@ -49,7 +49,7 @@ export default function SettingsView() {
           <CardHeader>
             <CardTitle>Paywall dev tools</CardTitle>
             <CardDescription>
-              Dev builds only — open the upgrade prompt and reset local paywall state (see
+              Dev builds only: open the upgrade prompt and reset local paywall state (see
               extensionstart.com/docs/guides/paywall).
             </CardDescription>
           </CardHeader>

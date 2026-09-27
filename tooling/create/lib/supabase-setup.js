@@ -3,21 +3,16 @@
  * Management API (https://api.supabase.com) instead of a CLI. It creates
  * or picks a project, waits for it to come up, writes its URL and
  * publishable key into apps/extension/.env, applies the kit's migrations,
- * deploys the Edge Function, switches on the auth settings the extension
- * needs (anonymous sign-ins, manual linking, email autoconfirm, the
- * extension's redirect URL), and prints a deep-linked checklist of only
- * the dashboard steps still open. Google sign-in needs an OAuth client the
- * buyer creates in Google Cloud; its id and secret go to the project
+ * deploys the Edge Function, and switches on the auth settings the
+ * extension needs (anonymous sign-ins, manual linking, email autoconfirm,
+ * the extension's redirect URL). It ends on a checklist of only the
+ * dashboard steps still open. Google sign-in needs an OAuth client the
+ * buyer creates in Google Cloud; its id and secret reach the project
  * through the same API.
  *
- * The access token comes from `supabase login` (the CLI's keychain entry
- * or its ~/.supabase/access-token file), from SUPABASE_ACCESS_TOKEN, or is
- * pasted once from https://supabase.com/dashboard/account/tokens. It stays
- * in memory and is never written or printed.
- *
- * Every text transform and decision here is pure and unit tested in
- * test/supabase-setup.test.js; network calls go through createSupabaseApi
- * and process execution through `exec`, so tests never touch a real project.
+ * The access token comes from `supabase login` (the CLI's keychain entry or
+ * its ~/.supabase/access-token file), from SUPABASE_ACCESS_TOKEN, or is
+ * pasted once. It stays in memory and is never written or printed.
  */
 import { randomBytes } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -45,17 +40,15 @@ const PATHS = {
 };
 /**
  * How the Supabase CLI names the function's files when it uploads them:
- * relative to the directory that holds ./supabase (backend/), forward
- * slashes. The bundler resolves relative imports between uploaded files by
- * these names, so the entrypoint carries the same prefix.
+ * relative to backend/ (the folder that holds ./supabase), with forward
+ * slashes. The bundler resolves relative imports between the uploaded files
+ * by these names, so the entrypoint carries the same prefix.
  */
 export const FUNCTION_REMOTE_PREFIX = "supabase/functions/api";
 
-/* ================= pure ================= */
-
 /**
- * A Supabase personal access token: `sbp_` and 40 hex digits (the CLI's own
- * pattern; oauth_ and v0_ variants exist). Returns an error message or null.
+ * A Supabase personal access token: `sbp_` and 40 hex digits, the CLI's own
+ * pattern (oauth_ and v0_ variants exist). Returns what is wrong, or null.
  * @param {string} token
  */
 export function validateAccessToken(token) {
@@ -124,9 +117,8 @@ export const authCallbackUrl = (ref) => `${projectUrl(ref)}/auth/v1/callback`;
 const dashboardUrl = (ref) => `https://supabase.com/dashboard/project/${ref}`;
 
 /**
- * The .env values a project ref decides: the stack switch, the project
- * URL, and the Edge Function's base URL. The publishable key is added once
- * the API has returned it.
+ * The .env values a project ref decides: the stack switch, the project URL
+ * and the Edge Function's base URL. The publishable key comes from the API.
  * @param {string} ref
  */
 export function deriveEnvValues(ref) {
@@ -138,9 +130,9 @@ export function deriveEnvValues(ref) {
 }
 
 /**
- * The key the extension embeds, from the api-keys response: the
- * publishable key when the project has one, else the legacy anon key.
- * Both are public by design; row security is the authority.
+ * The key the extension embeds, from the api-keys response: the publishable
+ * key when the project has one, else the legacy anon key. Both are public
+ * by design; row level security is what protects the data.
  * @param {Array<{ name?: string, type?: string | null, api_key?: string }>} keys
  * @returns {string | null}
  */
@@ -165,8 +157,8 @@ export function refFromEnv(source) {
 }
 
 /**
- * The redirect allowlist is one comma-separated string in the auth config.
- * Add a URI once, keeping every existing entry.
+ * Add a URI to the auth config's redirect allowlist (one comma-separated
+ * string) once, keeping every existing entry.
  * @param {string | null | undefined} current
  * @param {string} uri
  */
@@ -181,9 +173,9 @@ export function mergeAllowList(current, uri) {
 
 /**
  * A database password for a project the wizard creates: 32 letters and
- * digits. Never printed and saved nowhere: the kit never connects to
- * Postgres directly, and the dashboard resets it when the buyer needs one.
- * (Headless creates run in CI, whose logs keep what a run prints.)
+ * digits. It is never printed (a headless run's CI log would keep it) and
+ * never saved: the kit never connects to Postgres directly, and the
+ * dashboard resets it when the buyer needs one.
  * @param {(size: number) => Buffer} [random]
  */
 export function generateDbPassword(random = randomBytes) {
@@ -234,7 +226,7 @@ const FUNCTION_EXTENSIONS = /\.(tsx?|m?js|jsonc?)$/;
 
 /**
  * Every source file of the Edge Function, with the name the upload gives
- * it. Directories are walked in sorted order so the form is deterministic.
+ * it, in sorted order so the upload is the same every time.
  * @param {string} root repo root
  * @returns {Array<{ path: string, remote: string }>}
  */
@@ -257,9 +249,9 @@ export function listFunctionFiles(root) {
 }
 
 /**
- * `verify_jwt` for the api function from backend/supabase/config.toml. The
- * kit ships false: the API authenticates in-app and the webhook must reach
- * it unsigned by Supabase. Missing means false as well.
+ * `verify_jwt` for the api function, from backend/supabase/config.toml. The
+ * kit ships false, and a missing entry means false too: the API checks
+ * tokens itself, and the payment webhook carries no Supabase token.
  * @param {string} tomlSource
  */
 export function verifyJwtFromConfig(tomlSource) {
@@ -286,8 +278,8 @@ export function buildDeployForm(files, { verifyJwt }, read = (path) => readFileS
 
 /**
  * The dashboard steps no API can do (the Google OAuth client lives in
- * Google Cloud) or that failed on the API path, deep-linked, and only
- * while open. Unknown (null or missing) counts as open.
+ * Google Cloud) or that failed through the API, each linked to its screen,
+ * and only while open. Unknown (null or missing) counts as open.
  * @param {string} ref
  * @param {{ extensionId?: string, state?: { google?: boolean | null, anonKeyInEnv?: boolean | null, redirectAllowed?: boolean | null } }} [opts]
  * @param {import("./output.js").Palette} [c]
@@ -352,8 +344,6 @@ export function buildChecklist(ref, opts = {}, c = PLAIN) {
   );
 }
 
-/* ================= the access token ================= */
-
 const TOKEN_SOURCES = {
   env: "SUPABASE_ACCESS_TOKEN",
   keychain: "supabase login (keychain)",
@@ -361,10 +351,10 @@ const TOKEN_SOURCES = {
 };
 
 /**
- * Where `supabase login` keeps its token: the OS keychain (macOS: service
- * "Supabase CLI", account "access-token") or, without a keychain, the
- * plain file ~/.supabase/access-token. SUPABASE_ACCESS_TOKEN wins over
- * both, as it does for the CLI. Never throws, never prints the value.
+ * The token `supabase login` saved: in the OS keychain (on macOS, service
+ * "Supabase CLI", account "access-token"), or without a keychain in the
+ * file ~/.supabase/access-token. SUPABASE_ACCESS_TOKEN wins over both, as
+ * it does for the CLI. Never throws, and never prints the value.
  * @param {{ env?: NodeJS.ProcessEnv, exec?: typeof run, platform?: string, home?: string }} [deps]
  * @returns {{ token: string, source: keyof typeof TOKEN_SOURCES } | { token: null, source: null }}
  */
@@ -382,7 +372,7 @@ export function readCliToken({ env = process.env, exec = run, platform = process
       ).trim();
       if (validateAccessToken(out) === null) return { token: out, source: "keychain" };
     } catch {
-      // no keychain entry (or no `security`): the file next
+      // No keychain entry (or no `security` command): try the file.
     }
   }
   try {
@@ -396,7 +386,7 @@ export function readCliToken({ env = process.env, exec = run, platform = process
 
 /**
  * What the wizard reads while the buyer answers the first questions: is a
- * token around, and where from. Local only.
+ * token saved on this machine, and where.
  * @param {Parameters<typeof readCliToken>[0]} [deps]
  */
 export function supabasePreflight(deps) {
@@ -407,7 +397,7 @@ export function supabasePreflight(deps) {
 /**
  * The Management API token: `given` (the project step's, in the same run),
  * else supabase login's or SUPABASE_ACCESS_TOKEN, else one paste. A
- * headless run names only where it came from.
+ * headless run says where it came from.
  * @param {{
  *   prompter: { secret: Function } | null,
  *   log: (line?: string) => void,
@@ -446,11 +436,9 @@ export async function accessToken({ prompter, log, rerun, env, exec, given = nul
   return { token: null, reason: "bad-token" };
 }
 
-/* ================= the Management API ================= */
-
 /**
  * The Management API calls the step makes. Every call answers
- * `{ ok, status, data }` and never throws (cloud.js request).
+ * `{ ok, status, data }` and never throws (see request in cloud.js).
  * @param {typeof fetch} [fetchImpl]
  */
 export function createSupabaseApi(fetchImpl = fetch) {
@@ -491,8 +479,6 @@ export function createSupabaseApi(fetchImpl = fetch) {
   };
 }
 
-/* ================= the step's parts ================= */
-
 /** What a project's status means for the step; any other status is still starting. */
 const PROJECT_STATES = /** @type {Record<string, "ready" | "paused" | "failed">} */ ({
   ACTIVE_HEALTHY: "ready",
@@ -505,7 +491,7 @@ const PROJECT_STATES = /** @type {Record<string, "ready" | "paused" | "failed">}
 });
 
 /**
- * Poll a project until it is up. A new project takes a minute or two; a
+ * Poll a project until it is up. A new project takes a minute or two. A
  * paused one (the free plan pauses after a week idle) must be restored in
  * the dashboard.
  * @param {string} token @param {string} ref
@@ -527,8 +513,9 @@ export async function waitForProject(token, ref, { api, sleep = wait, attempts =
 
 /**
  * Apply the kit's migrations the project has not recorded yet, through the
- * same history table `supabase db push` uses, so the CLI and the wizard
- * agree on what is applied.
+ * history table `supabase db push` uses, so the CLI and the wizard agree
+ * on what is applied. An unreadable history counts as empty; a migration
+ * that is already there then fails with the database's reason.
  * @param {string} token @param {string} ref @param {string} root
  * @param {{ api: ReturnType<typeof createSupabaseApi>, log?: (line?: string) => void }} deps
  * @returns {Promise<{ ok: boolean, applied: number, skipped: number }>}
@@ -570,8 +557,9 @@ export async function applySchema(token, ref, root, { api, log = print }) {
 }
 
 /**
- * Deploy the Edge Function from the repo, the way `supabase functions
- * deploy api` does (the API bundles it). A failure prints the CLI command.
+ * Deploy the Edge Function from the repo, as `supabase functions deploy
+ * api` does (the Management API bundles it). A failure prints the CLI
+ * command.
  * @param {string} token @param {string} ref @param {string} root
  * @param {{ api: ReturnType<typeof createSupabaseApi>, log?: (line?: string) => void }} deps
  * @returns {Promise<boolean>}
@@ -592,7 +580,7 @@ export async function deployApi(token, ref, root, { api, log = print }) {
 
 /**
  * The password reset email with the code (`{{ .Token }}`) the extension's
- * sign-in form takes. Supabase's default sends a link, which lands on a web
+ * sign-in form takes. Supabase's default sends a link, which opens a web
  * page where nothing can finish the reset.
  */
 export const RESET_EMAIL = {
@@ -606,13 +594,13 @@ export const RESET_EMAIL = {
 };
 
 /**
- * The auth settings the extension needs, switched on through the API:
- * anonymous sign-ins (when the extension runs anonymous-first), manual
- * linking (so sign-in upgrades the guest in place), email sign-in without
- * a confirmation mail, a password reset email that carries a code (unless
- * the template already has one: a buyer's own wording stays), and the
- * extension's redirect URL on the allowlist. With a Google client id and
- * secret, Google sign-in too.
+ * Switch on the auth settings the extension needs: anonymous sign-ins (when
+ * the extension runs anonymous-first), manual linking (so sign-in upgrades
+ * the guest in place), email sign-in without a confirmation mail, a
+ * password reset email that carries a code (unless the template already
+ * has one, so a buyer's own wording stays), and the extension's redirect
+ * URL on the allowlist. With a Google client id and secret, Google sign-in
+ * too.
  * @param {string} token @param {string} ref
  * @param {{
  *   api: ReturnType<typeof createSupabaseApi>,
@@ -630,7 +618,7 @@ export async function configureAuth(token, ref, { api, anonymous, redirect, goog
     return { ok: false, google: null, redirectAllowed: null };
   }
   const config = current.data ?? {};
-  // Supabase's default template sends only a link; an empty one means the default.
+  // An empty template means Supabase's default, which sends only a link.
   const resetByLink = !String(config.mailer_templates_recovery_content ?? "").includes("{{ .Token }}");
   /** @type {Record<string, unknown>} */
   const patch = {
@@ -679,9 +667,9 @@ export async function configureAuth(token, ref, { api, anonymous, redirect, goog
 }
 
 /**
- * Create a project for the step: in the organization `--supabase-org`
- * names (or the account's only one, or the one picked), in the region
- * `--supabase-region` names (or the one picked), named after the extension.
+ * Create a project in the organization `--supabase-org` names (else the
+ * account's only one, or the one picked) and the region `--supabase-region`
+ * names (else the one picked), named after the extension.
  * @param {string} token
  * @param {Array<{ slug: string, name: string }>} organizations
  * @param {{
@@ -784,7 +772,11 @@ async function pickProject(token, organizations, deps) {
     return "ref" in created ? { ...created, created: true } : created;
   }
   const list = await task("Reading your projects", () => api.listProjects(token), { done: null, log });
-  const projects = list.ok && Array.isArray(list.data) ? list.data : [];
+  if (!list.ok) {
+    log(`  could not list your projects (${apiErrorMessage(list)}). Check the network, then: ${RERUN}`);
+    return { reason: "api-error" };
+  }
+  const projects = Array.isArray(list.data) ? list.data : [];
   if (projects.length === 0) {
     log('No Supabase projects on this account yet: re-run and choose "create".');
     return { reason: "no-projects" };
@@ -801,10 +793,10 @@ async function pickProject(token, organizations, deps) {
 }
 
 /**
- * Run the Supabase setup step. Interactive when a prompter is given;
- * headless with `--supabase-project <ref>` (an existing project) or
- * `--supabase-create` (with `--supabase-org <slug>` when the account has
- * more than one organization, `--supabase-region <region>`).
+ * The Supabase step. Interactive with a prompter; headless with
+ * `--supabase-project <ref>` (an existing project) or `--supabase-create`
+ * (plus `--supabase-org <slug>` when the account has several
+ * organizations, and optionally `--supabase-region <region>`).
  * @param {string} root repo root
  * @param {{
  *   prompter: { ask: Function, confirm: Function, select: Function, secret: Function } | null,
@@ -819,8 +811,8 @@ async function pickProject(token, organizations, deps) {
  *   ok: the project is ready for the payments step. A failure after the
  *   project is known carries its ref (reason "schema-failed" or
  *   "deploy-failed": the auth settings and the checklist still ran).
- *   token: the access token the step used, handed to the payments step of
- *   the same run so it is not asked for twice (in memory only)
+ *   token: the access token the step used, handed in memory to the
+ *   payments step of the same run so it is not asked for twice.
  */
 export async function runSupabaseSetup(
   root,
@@ -874,7 +866,7 @@ export async function runSupabaseSetup(
       log(`  the API did not return the publishable key (${why}); the checklist has where to copy it`);
     }
 
-    // The API needs the schema and the payments step needs the API; the
+    // The API needs the schema, and the payments step needs the API. The
     // auth settings and the checklist run either way, and a failure is
     // reported at the end.
     const schema = await applySchema(token, ref, root, { api, log });

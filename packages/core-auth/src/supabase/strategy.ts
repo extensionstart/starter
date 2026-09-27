@@ -1,27 +1,22 @@
 /**
- * The Supabase twin of createAuthStrategy — the same AuthStrategy surface
- * app code already talks to, so the wizard can swap backends without
- * touching UI or background code.
+ * The AuthStrategy on Supabase.
  *
- * Sign-in mechanics differ from the Firebase strategy on purpose: instead
- * of an extension-owned Google OAuth client, the flow runs through
- * Supabase's own authorize endpoint (PKCE) inside
- * chrome.identity.launchWebAuthFlow, then exchanges the returned code for a
- * session. Buyers configure Google once in the Supabase dashboard and add
- * `chrome.identity.getRedirectURL()` to the project's redirect allowlist —
- * no OAuth client id ships in the extension env at all.
+ * Google sign-in runs through Supabase's own authorize endpoint (PKCE)
+ * inside chrome.identity.launchWebAuthFlow, then exchanges the returned code
+ * for a session. You configure Google once in the Supabase dashboard and add
+ * `chrome.identity.getRedirectURL()` to the project's redirect allowlist, so
+ * no OAuth client id ships in the extension env.
  *
- * Anonymous-first parity: when the current user is anonymous,
- * signIn() links the OAuth identity onto the same user (uid preserved) via
- * linkIdentity; when the identity already belongs to another account, it
- * falls back to signing into that account — never a silent merge. Requires
- * "manual linking" enabled in the Supabase dashboard.
+ * Anonymous-first works as on Firebase: signIn() links the Google identity
+ * onto a guest with linkIdentity (uid preserved). When the identity already
+ * belongs to another account, it signs into that account instead, never a
+ * merge. Linking needs "manual linking" turned on in the Supabase dashboard.
  */
 import type { Session, SupabaseClient, User } from "@supabase/supabase-js";
 import { AuthError, errorCode, type AuthErrorCode, type AuthStrategy, type AuthUser } from "../types";
 import { launchWebAuthFlow } from "../web-auth";
 
-/** Clean user shape from a Supabase user — never the raw internals. */
+/** The kit's AuthUser from a Supabase user. */
 export function toAuthUserFromSupabase(user: User): AuthUser {
   const meta = user.user_metadata as Record<string, unknown>;
   const readString = (key: string): string | null => {
@@ -31,7 +26,7 @@ export function toAuthUserFromSupabase(user: User): AuthUser {
   const providers = (user.app_metadata as { providers?: unknown }).providers;
   return {
     uid: user.id,
-    // Anonymous users carry email: "" — normalize to null (Firebase parity).
+    // Anonymous users carry email: "". Every stack reports that as null.
     email: user.email ? user.email : null,
     displayName: readString("full_name") ?? readString("name"),
     photoURL: readString("avatar_url") ?? readString("picture"),
@@ -41,7 +36,7 @@ export function toAuthUserFromSupabase(user: User): AuthUser {
   };
 }
 
-/** GoTrue's error codes and the kit's typed code each one maps to (the Firebase mapper's taxonomy). */
+/** GoTrue's error codes and the kit's typed code each one maps to. */
 const SUPABASE_CODES: Record<string, AuthErrorCode> = {
   invalid_credentials: "invalid-credential",
   validation_failed: "invalid-credential",
@@ -78,9 +73,9 @@ function parseAuthCode(redirectUrl: string): string {
 }
 
 export function createSupabaseAuthStrategy(client: SupabaseClient): AuthStrategy {
-  // getSession() waits for the client's persisted-session rehydration, so
-  // one cached call is the authStateReady() equivalent: no read can see a
-  // phantom signed-out state after a service-worker wake.
+  // getSession() waits until the client has restored the persisted session,
+  // so one cached call does what authStateReady() does on Firebase: no read
+  // after a service-worker wake sees a signed-out user who is signed in.
   let readyPromise: Promise<void> | null = null;
   const ready = () => {
     readyPromise ??= client.auth.getSession().then(() => undefined);
@@ -99,8 +94,8 @@ export function createSupabaseAuthStrategy(client: SupabaseClient): AuthStrategy
     options: {
       redirectTo: chrome.identity.getRedirectURL(),
       skipBrowserRedirect: true,
-      // Always show Google's account chooser, like the Firebase paths do, so
-      // a user who signed out can pick another account.
+      // Always show Google's account chooser, so a user who signed out can
+      // pick another account.
       queryParams: { prompt: "select_account" },
     },
   });
@@ -134,15 +129,15 @@ export function createSupabaseAuthStrategy(client: SupabaseClient): AuthStrategy
       try {
         await ready();
 
-        // Anonymous-linking parity: an anonymous session upgrades in place — linking
-        // preserves the uid, so entitlements/usage keyed on it survive.
+        // A guest upgrades in place: linking keeps the uid, so entitlements
+        // and usage keyed on it survive.
         const session = await currentSession();
         if (session?.user.is_anonymous === true) {
           try {
             return await oauthLink();
           } catch (error) {
-            // identity_already_exists: the identity has an account of its
-            // own, so sign into that one instead.
+            // identity_already_exists: the Google identity has an account of
+            // its own, so sign into that one instead.
             if (errorCode(error) !== "identity_already_exists") throw mapSupabaseAuthError(error);
           }
         }
@@ -167,8 +162,8 @@ export function createSupabaseAuthStrategy(client: SupabaseClient): AuthStrategy
 
     async signOut() {
       await ready();
-      // Local only, matching the Firebase strategy: logout-everywhere is the
-      // backend's POST /auth/revoke (global sign-out), called by the app.
+      // This browser only, as on every stack. Logout everywhere is the
+      // backend's POST /auth/revoke, which the app calls before this.
       const { error } = await client.auth.signOut({ scope: "local" });
       if (error) throw mapSupabaseAuthError(error);
     },
@@ -182,7 +177,7 @@ export function createSupabaseAuthStrategy(client: SupabaseClient): AuthStrategy
     async getToken(forceRefresh = false) {
       await ready();
       if (forceRefresh) {
-        // Claims-mirror refresh: a new JWT picks up app_metadata.paid.
+        // A new JWT picks up a changed app_metadata.paid.
         const { data, error } = await client.auth.refreshSession();
         if (error) throw mapSupabaseAuthError(error);
         return data.session?.access_token ?? null;

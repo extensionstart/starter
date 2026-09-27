@@ -23,9 +23,9 @@ function describeBillingError(cause: unknown): string {
 
 /**
  * The one billing hook for UI surfaces. Entitlements stream from
- * storage.local (the stack's entitlements watcher is the single writer).
- * Checkout and the portal run in the background; once the provider's
- * webhook lands, the state here flips on its own, no polling.
+ * storage.local (background/entitlements.ts is the single writer). Checkout
+ * and the portal run in the background; once the provider's webhook lands,
+ * the state here flips on its own, with no polling.
  */
 export function useBilling() {
   const { loading, snapshot } = useEntitlements();
@@ -35,10 +35,9 @@ export function useBilling() {
   const [error, setError] = useState<string | null>(null);
 
   /**
-   * `notify` raises a snackbar for callers with no place to show `error`
-   * (the Account tab's Manage billing). The plan picker shows `error` next
-   * to its button, so checkout does not repeat it in a snackbar that would
-   * cover the dialog.
+   * `notify` raises a snackbar for a caller with no place to show `error`
+   * (the Account tab's Manage billing). The plan picker shows `error` by its
+   * button, so checkout skips the snackbar, which would cover the dialog.
    */
   const run = async (action: () => Promise<unknown>, notify: boolean) => {
     setIsProcessing(true);

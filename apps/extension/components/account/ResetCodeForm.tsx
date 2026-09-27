@@ -12,8 +12,7 @@ interface ResetCodeFormProps {
 /**
  * The second step of a password reset on Supabase: the code from the reset
  * email (the kit's Supabase setup sets the template) and the new password.
- * Saving them signs the user in. Firebase clones never render it: their
- * reset email links to a page Firebase hosts.
+ * Saving them signs the user in.
  */
 export default function ResetCodeForm({ email, onExit }: ResetCodeFormProps) {
   const [code, setCode] = useState("");

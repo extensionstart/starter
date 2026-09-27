@@ -1,12 +1,10 @@
 /**
- * The questionnaire: every question the full wizard asks, in order, and
- * the answers as one object. Flags answer a question without asking; a
- * headless run (no prompter) takes the flag, else the default. Every
- * default is what the clone says now (its name, palette, side panel,
- * sign-in, plans, provider, recipe; only the kit itself starts popup-only),
- * and an answer equal to that comes back as "no change", so a re-run never
- * undoes the first run. Reads the tree, writes
- * nothing; the preflights are seams, so the whole flow runs in tests.
+ * Every question the full wizard asks, in order, answered as one object. A
+ * flag answers its question without asking, and a headless run (no
+ * prompter) takes the flag, else the default. Each default is what the
+ * clone says now (only a fresh kit starts popup-only), and an answer equal
+ * to it comes back as "no change", so a rerun never undoes the first run.
+ * Reads the tree and writes nothing.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,7 +25,7 @@ import { supabasePreflight, TOKENS_URL } from "./supabase-setup.js";
 export const BACKEND_IDS = ["backend-firebase", "backend-supabase"];
 /** The menu entry that keeps a hand-edited file as it is. */
 const AS_IS = "as-is";
-/** Why a module stays that the answer would drop. */
+/** Why a module the answer would drop stays. */
 const LOCKED = (/** @type {string} */ id) =>
   `an earlier run stripped the ${id} wiring markers, so the wizard can no longer prune it`;
 
@@ -55,9 +53,9 @@ const LOCKED = (/** @type {string} */ id) =>
  */
 
 /**
- * A question with a menu, answered by its flag first. `current` is what the
- * clone says now; when it matches no choice, an as-is entry keeps it.
- * Returns the new value, or null for no change.
+ * A menu question, answered by its flag first. `current` is what the clone
+ * says now; when it matches no choice, an as-is entry keeps it. Returns the
+ * new value, or null for no change.
  * @param {{
  *   flag: string | null,
  *   current: string | null,
@@ -82,11 +80,10 @@ async function ask({ flag, current, prompter, title, choices, fallback = null, a
 }
 
 /**
- * The palette: the brand colors of the extension and the website. The
- * kit's palettes come first in menu order, then any other file in
- * packages/ui/palettes/ (a buyer's own). An explicit --palette always
- * applies, even the palette the clone has: that recolors the pages with
- * marked colors to match it.
+ * The brand colors of the extension and the website. The kit's palettes
+ * come first, then any other file in packages/ui/palettes/ (a buyer's own).
+ * An explicit --palette always applies, even the one the clone has, so it
+ * also recolors the pages with marked colors to match.
  * @param {Context} ctx
  */
 async function askPalette({ root, args, prompter }) {
@@ -117,8 +114,9 @@ async function askPalette({ root, args, prompter }) {
 }
 
 /**
- * The backend stack (exactly one backend-* module ships), and what the
- * wizard knows about its CLI login or access token, said under the answer.
+ * The backend stack (a configured clone ships exactly one), and what the
+ * wizard knows about its CLI login or access token, printed under the
+ * answer.
  * @param {string[]} availableBackends the backend-* modules this clone has
  * @param {Promise<FirebaseCli> | null} preflight
  * @param {() => { found: boolean, source: string | null }} findSupabaseToken
@@ -153,8 +151,8 @@ async function askBackend(availableBackends, preflight, findSupabaseToken, { arg
       ),
     );
   }
-  // Supabase: a local look for an access token; the project step asks for
-  // one otherwise, so the question comes either way.
+  // Only a local look for a Supabase token: the project step asks for one
+  // when there is none.
   /** @type {{ found: boolean, source: string | null } | null} */
   let supabaseToken = null;
   if (prompter && backend === "supabase") {
@@ -172,9 +170,9 @@ async function askBackend(availableBackends, preflight, findSupabaseToken, { arg
 
 /**
  * Whether the wizard can still drop an optional module: `open` while its
- * wiring carries its markers, `locked` once a run stripped them (the first
- * run does, unless --keep-markers: a drop without them would delete the
- * files and leave their imports), `absent` once a run dropped it.
+ * wiring carries its markers, `locked` once a run stripped them (a drop
+ * then would delete the files and leave their imports), `absent` once a
+ * run dropped it. The first run strips every marker unless --keep-markers.
  * @param {string} root
  * @param {any[]} modules
  * @param {string} id
@@ -187,8 +185,8 @@ function moduleState(root, modules, id) {
 }
 
 /**
- * The side panel: the popup's tabs, also docked in Chrome's side panel. A
- * fresh clone defaults to popup-only, a configured one to what it has.
+ * The popup's tabs, also docked in Chrome's side panel. A fresh clone
+ * defaults to popup-only, a configured one to what it has.
  * @param {"open" | "locked" | "absent"} state the sidepanel module in this clone
  * @param {boolean} fresh
  * @param {Context} ctx
@@ -219,7 +217,7 @@ async function askSidePanel(state, fresh, { args, prompter, out }) {
 
 /**
  * What customers buy, or `free`. Free drops the billing module (checkout,
- * plans, entitlements, and the paywall); a model rewrites the plans in
+ * plans, entitlements and the paywall); a model rewrites the plans in
  * site.config.ts and brings its paywall recipe. A clone without billing is
  * free already, and one whose billing lost its markers can no longer go
  * free.
@@ -256,10 +254,10 @@ async function askBilling(state, current, { args, prompter, out }) {
 }
 
 /**
- * The payment provider, among the ones the clone ships: Stripe always,
- * and each other provider while its module is still here. A provider the
- * clone no longer ships is an error, not a plan. Asked only when there is
- * a choice; defaults to what the clone records.
+ * The payment provider, among the ones the clone ships: Stripe always, and
+ * each other provider while its module is still here. Asking for one the
+ * clone no longer ships is an error. Asked only when there is a choice,
+ * and defaults to what the clone records.
  * @param {string[]} shipped what shippedProviders returns for this clone
  * @param {string} current the provider the clone records
  * @param {Context} ctx
@@ -282,11 +280,10 @@ async function askProvider(shipped, current, { args, prompter }) {
 }
 
 /**
- * The modules the answers decide. Billing, the side panel, and the payment
- * providers follow their questions (the unchosen providers' modules go;
- * Stripe is part of billing), the stack modules the backend answer (the
- * unchosen stack never ships), and every other module stays: the website,
- * broadcasts, and any module of your own.
+ * The modules the answers decide. Billing, the side panel and the payment
+ * providers follow their questions (Stripe is part of billing), the stack
+ * modules follow the backend answer, and every other module stays: the
+ * website, broadcasts, and any module of your own.
  * @param {any[]} modules
  * @param {{ backend: "firebase" | "supabase", availableBackends: string[], billing: boolean, sidePanel: boolean, provider: string | null, locked: string[] }} answers
  * @param {import("./output.js").Output} out
@@ -337,8 +334,8 @@ export async function askQuestions(
 ) {
   /** @type {Context} */
   const ctx = { root, args, prompter, out };
-  // The Firebase readiness check runs while the buyer types the first
-  // answers, so its result is ready by the time the backend is chosen.
+  // The Firebase CLI check runs while the buyer types the first answers,
+  // so its result is ready by the time the backend is chosen.
   const preflight = prompter
     ? preflights.firebase().catch(() => ({ installed: false, version: null, email: null }))
     : null;
@@ -374,8 +371,8 @@ export async function askQuestions(
     recipe: paywallSource === null ? null : detectRecipe(paywallSource),
   };
 
-  // Sign-in: the first screen of a signed-out user. The paywall asks for
-  // an account in front of checkout either way.
+  // The first screen of a signed-out user. The paywall asks for an account
+  // in front of checkout either way.
   const signIn = await ask({
     flag: args.signIn,
     current: current.signIn,
@@ -387,9 +384,9 @@ export async function askQuestions(
     note: `when to ask for an account · ${DOCS}/guides/auth/#when-sign-in-is-asked`,
   });
 
-  // The billing model rewrites the pricing display and brings its recipe
-  // (credit models wall on the server-side balance, not a nudge); free
-  // drops billing and the paywall.
+  // A billing model rewrites the plans and brings its recipe (the credit
+  // models wall on the server-side balance); free drops billing and the
+  // paywall.
   const billing = await askBilling(billingState, current.billingModel, ctx);
   const billingKept = billing.keep;
   const billingModel = billing.model;
@@ -397,9 +394,9 @@ export async function askQuestions(
     ? BILLING_MODELS[/** @type {keyof typeof BILLING_MODELS} */ (billingModel)].recipe
     : null;
 
-  // The provider: Stripe always ships, and each other provider is a module
-  // the answer keeps or drops, so a configured clone offers only Stripe and
-  // the one it kept. PAYMENT_PROVIDER selects among them per deploy.
+  // Stripe always ships, and each other provider is a module the answer
+  // keeps or drops, so a configured clone offers only Stripe and the one it
+  // kept. PAYMENT_PROVIDER picks between them per deploy.
   const shipped = shippedProviders(modules.map((m) => m.id));
   const provider = billingKept
     ? await askProvider(shipped, current.provider, ctx)

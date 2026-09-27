@@ -1,7 +1,6 @@
 /**
- * The entitlement ports in memory, with what the Firestore and Supabase
- * stores guarantee: an event's writes and its dedupe marker commit together,
- * once.
+ * The entitlement ports in memory, with what every stack's store
+ * guarantees: an event's writes and its dedupe marker commit together, once.
  */
 import type { ClaimsWriter, EntitlementDoc, EntitlementStore } from "../src/billing/types.js";
 

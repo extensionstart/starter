@@ -12,18 +12,20 @@ interface AccountMenuProps {
 const helpUrl: string = siteConfig.urls.docs;
 
 /**
- * The Account tab's menu as M3 one-line list items (56px, 24px icons):
- * help, the support email (copies on click), sign out. A divider sets it
- * apart from the account and plan above. Billing actions live in the plan
- * row, not here.
+ * The Account tab's menu as M3 one-line list items (56px, 24px icons): help,
+ * the support email (a click copies it), and sign out, under a divider.
  */
 export default function AccountMenu({ onSignOut }: AccountMenuProps) {
   const [copied, setCopied] = useState(false);
 
   const handleCopyEmail = () => {
-    void navigator.clipboard.writeText(siteConfig.supportEmail);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    navigator.clipboard.writeText(siteConfig.supportEmail).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      },
+      (error: unknown) => console.error("Copying the support email failed:", error),
+    );
   };
 
   return (

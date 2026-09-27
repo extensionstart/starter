@@ -20,7 +20,17 @@
     "README.md",
     ".prettierignore",
     ".gitignore",
-    "backend/README.md"
+    "backend/README.md",
+    "apps/extension/entrypoints/content/index.tsx",
+    "apps/extension/env.d.ts",
+    "apps/extension/utils/urls.ts",
+    "apps/extension/wxt.config.ts",
+    "apps/extension/eslint.config.js",
+    "apps/extension/test/eslint-config.test.ts",
+    "apps/extension/components/account/ConnectBackend.tsx",
+    "apps/extension/.env.example",
+    "apps/site/src/pages/privacy.astro",
+    "packages/core-auth/src/index.ts"
   ],
   "npmDependencies": {
     "@supabase/supabase-js": "^2.48.0",
@@ -29,55 +39,55 @@
   "env": [
     {
       "name": "WXT_BACKEND",
-      "description": "extension env \u2014 backend stack for this build: firebase (default) or supabase; picks the background wiring at build time"
+      "description": "extension env: the backend stack folder this build uses; picks the background wiring at build time"
     },
     {
       "name": "WXT_SUPABASE_URL",
-      "description": "extension env \u2014 the Supabase project URL (https://<project-ref>.supabase.co)"
+      "description": "extension env: the Supabase project URL (https://<project-ref>.supabase.co)"
     },
     {
       "name": "WXT_SUPABASE_ANON_KEY",
-      "description": "extension env \u2014 the public anon key (row security is the authority, like a Firebase web config)"
+      "description": "extension env: the public anon key (row security is the authority)"
     },
     {
       "name": "PAYMENT_PROVIDER",
-      "description": "server env \u2014 payment provider for this deploy: stripe (default) or the provider of a kept payments-* module; only the active provider's secrets are needed"
+      "description": "server env: payment provider for this deploy: stripe (default) or the provider of a kept payments-* module; only the active provider's secrets are needed"
     },
     {
       "name": "STRIPE_SECRET_KEY",
-      "description": "server secret (Edge Function) \u2014 Stripe API key via `supabase secrets set`"
+      "description": "server secret (Edge Function): Stripe API key via `supabase secrets set`"
     },
     {
       "name": "STRIPE_WEBHOOK_SECRET",
-      "description": "server secret (Edge Function) \u2014 webhook signing secret"
+      "description": "server secret (Edge Function): webhook signing secret"
     },
     {
       "name": "BILLING_SUCCESS_URL",
-      "description": "server env \u2014 checkout success return page (https)"
+      "description": "server env: checkout success return page (https)"
     },
     {
       "name": "BILLING_CANCEL_URL",
-      "description": "server env \u2014 checkout cancel return page (https)"
+      "description": "server env: checkout cancel return page (https)"
     },
     {
       "name": "BILLING_PORTAL_RETURN_URL",
-      "description": "server env \u2014 customer portal return URL"
+      "description": "server env: customer portal return URL"
     },
     {
       "name": "BILLING_TRIAL_DAYS",
-      "description": "server env \u2014 trial started at checkout, in days; 0 = none (default). Must equal the days of a `trial: { days, card: true }` in paywall.config.ts"
+      "description": "server env: trial started at checkout, in days; 0 = none (default). Must equal the days of a `trial: { days, card: true }` in paywall.config.ts"
     },
     {
       "name": "BILLING_AUTOMATIC_TAX",
-      "description": "server env \u2014 \"true\" enables Stripe Tax on checkout"
+      "description": "server env: \"true\" enables Stripe Tax on checkout"
     },
     {
       "name": "BILLING_ALLOW_PROMO_CODES",
-      "description": "server env \u2014 \"false\" hides the promo-code field (default on)"
+      "description": "server env: \"false\" hides the promo-code field (default on)"
     },
     {
       "name": "BILLING_DISABLED",
-      "description": "server env \u2014 \"true\" deploys the API without any Stripe secrets (billing module dropped)"
+      "description": "server env: \"true\" deploys the API without any Stripe secrets (billing module dropped)"
     }
   ]
 }

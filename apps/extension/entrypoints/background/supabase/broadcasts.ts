@@ -1,10 +1,9 @@
 // module:backend-supabase
 /**
- * Background mirror of the broadcasts table — same single-writer pattern as
- * auth/billing: one watcher here, every surface reads
- * storage.local.broadcasts. Public rows (RLS: read-all), no auth needed.
- * Any Realtime change triggers a refetch of the visible window — the table
- * is tiny by design, and one idiom beats row-merging logic.
+ * Mirrors the public `broadcasts` table (row security: anyone reads) into
+ * storage.local.broadcasts, where every surface reads it; no auth needed.
+ * Any Realtime change refetches the newest 20 rows: the table is tiny, and a
+ * refetch is simpler than merging row changes.
  */
 import { supabase, supabaseConfigured } from "@/utils/supabase";
 import { BROADCASTS_STORAGE_KEY, normalizeBroadcast, type Broadcast } from "@/utils/broadcasts";
@@ -26,8 +25,8 @@ async function refetch(): Promise<void> {
     .order("created_at", { ascending: false })
     .limit(20);
   if (error) {
-    // Keep the last mirrored list (offline grace). The extension works fine
-    // without broadcasts until the schema is deployed.
+    // The last mirrored list stays. The rest of the extension works without
+    // broadcasts until the schema is deployed.
     console.warn("Broadcasts fetch failed (run `supabase db push` in backend/):", error.message);
     return;
   }
@@ -46,8 +45,7 @@ async function refetch(): Promise<void> {
   void browser.storage.local.set({ [BROADCASTS_STORAGE_KEY]: broadcasts });
 }
 
-// Placeholder-config guard: no project to read from yet — skip the watcher
-// entirely (background/auth.ts logs the one setup notice).
+// No watcher until Supabase is configured (auth.ts logs the setup hint).
 if (supabaseConfigured) {
   supabase
     .channel("broadcasts")
@@ -55,7 +53,7 @@ if (supabaseConfigured) {
       void refetch();
     })
     .subscribe((status) => {
-      // Initial load + catch-up on every reconnect after a SW sleep.
+      // The first load, and a catch-up after every reconnect (a worker start).
       if (status === "SUBSCRIBED") void refetch();
     });
 }

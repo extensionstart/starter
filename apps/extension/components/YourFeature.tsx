@@ -1,75 +1,64 @@
-import { Sparkles, Zap } from "lucide-react";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@extensionstart/ui";
+import { Zap } from "lucide-react";
+import { Sparkles } from "lucide-react"; // module:billing
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, useToast } from "@extensionstart/ui";
 import { LockBadge, UsageMeter } from "@extensionstart/paywall/react"; // module:billing
 import { sendMessage } from "@/utils/messaging"; // module:billing
 
 /**
- * ─── Your feature goes here ──────────────────────────────────────────────
- *
- * This card is the starting point for YOUR product. It stays in the tree
- * after the wizard runs. To make it yours:
- *
- *   1. Rename this file (and its import in components/HubPage.tsx).
- *   2. Replace the two buttons below with your real UI — keep the
- *      primitives from @extensionstart/ui and the token color scales.
- *   3. Keep the `sendMessage("access", …)` calls: they are the entire
- *      paywall integration.
- *
- * The 2-file paywall recipe (full walkthrough:
- * https://extensionstart.com/docs/getting-started/first-feature/):
- *
- *   File 1 — paywall.config.ts: list your feature and what it costs
- *       features: { "your-feature-id": "pro" }          // or { free: 5, per: "day" }
- *   File 2 — your call site (this file): ask before running
- *       const { allowed } = await sendMessage("access", { feature: "your-feature-id" });
- *       if (!allowed) return; // the wall is already up — stop
- *
- * That's all. The paywall UI renders automatically: the background
- * publishes the wall to storage.local and <PaywallOverlay> (already
- * mounted in every surface) shows it — with the right copy for the reason,
- * cooldowns, and sign-in chaining handled for you. Inside each control,
- * <UsageMeter> shows what is left of an allowance (or a credit feature's
- * cost) and <LockBadge> marks a locked one,
- * so users see the deal before they click.
+ * Your product starts here. This card stays after the setup wizard runs. To
+ * make it yours, rename the file (and its import in components/HubPage.tsx)
+ * and replace the buttons with your UI, built from the @extensionstart/ui
+ * primitives and the color roles (bg-background, text-foreground, ...).
  */
+// module:billing:start
+// Making a feature paid takes two files. Walkthrough:
+// https://extensionstart.com/docs/getting-started/first-feature/
+//
+//   1. paywall.config.ts says what the feature costs:
+//        features: { "your-feature-id": "pro" }   // or { free: 5, per: "day" }, { credits: 1 }
+//   2. Your code asks before it does the work:
+//        const { allowed } = await sendMessage("access", { feature: "your-feature-id" });
+//        if (!allowed) return; // the wall is already up
+//
+// The wall then renders itself on every surface. Inside a button,
+// <UsageMeter> shows what is left and <LockBadge> marks a paid feature, so
+// people see the deal before they click. Keep the `access` calls when you
+// replace the buttons: they are the whole paywall integration.
+// module:billing:end
 export default function YourFeature() {
-  /**
-   * The CORE action, with a free allowance: paywall.config.ts lists it as
-   * { free: 10, per: "ever" }, so 10 uses run and the wall follows the 10th;
-   * every click after it raises the wall again (Pro removes the limit). Same
-   * call as every other feature: ask, then work. A feature listed as "free"
-   * runs every time and the call only counts it, so it can be
-   * fire-and-forget (`void sendMessage(…)`).
-   */
+  const toast = useToast();
+  // Runs a click's action. A failure (the background unreachable, or an error
+  // in your own code) shows a snackbar instead of failing silently.
+  const run = (action: () => Promise<void>) => () => {
+    action().catch((error: unknown) => {
+      console.error("The action failed:", error);
+      toast.add({ title: "Something went wrong. Try again.", type: "danger" });
+    });
+  };
+
+  // module:billing:start
+  // Both buttons make the same call. What each one costs lives in
+  // paywall.config.ts under its feature id, so a new recipe never touches
+  // this file. For a feature listed as "free" the call only counts the use,
+  // so you can send it without waiting for the answer.
+  // module:billing:end
   const runFreeAction = async () => {
     // module:billing:start
     const { allowed } = await sendMessage("access", { feature: "your-free-action" });
-    if (!allowed) return; // allowance spent — the wall is up, stop
+    if (!allowed) return; // the free uses are spent and the wall is up
     // module:billing:end
     // TODO: your feature's real work goes here.
     console.log("free action ran");
   };
 
-  /**
-   * A PRO action. Ask the engine BEFORE doing the work: `allowed` means
-   * proceed (the user is Pro, on a trial, or the id is free). Otherwise the
-   * wall is already rendering — just return. "premium-demo" is listed as
-   * "pro" in paywall.config.ts, so this works out of the box.
-   *
-   * A LIMITED feature ({ free: 5, per: "day" }) uses the exact same call:
-   * the verdict carries `remaining` and `resetsAt`, and <UsageMeter
-   * feature="…" /> shows "3 of 5 left today" without extra code.
-   * A CREDIT feature ({ credits: 1 }) too: the engine consumes server-side
-   * first and walls at zero (guide: /guides/billing-credits/).
-   */
+  // module:billing:start
   const runPremiumAction = async () => {
-    // module:billing:start
     const { allowed } = await sendMessage("access", { feature: "premium-demo" });
-    if (!allowed) return; // paywall (or sign-in) wall is up — stop
-    // module:billing:end
+    if (!allowed) return; // the paywall (or the sign-in step) is up
     // TODO: your premium feature's real work goes here.
     console.log("premium action ran");
   };
+  // module:billing:end
 
   return (
     <div className="px-4 py-3">
@@ -87,24 +76,26 @@ export default function YourFeature() {
             variant="outline"
             shape="square"
             className="relative w-full justify-start overflow-hidden"
-            onClick={() => void runFreeAction()}
+            onClick={run(runFreeAction)}
           >
             <Zap className="size-5" aria-hidden="true" />
             Free action
             <UsageMeter feature="your-free-action" className="ml-auto" /> {/* module:billing */}
             <LockBadge feature="your-free-action" className="ml-auto" /> {/* module:billing */}
           </Button>
+          {/* module:billing:start */}
           <Button
             variant="outline"
             shape="square"
             className="relative w-full justify-start overflow-hidden"
-            onClick={() => void runPremiumAction()}
+            onClick={run(runPremiumAction)}
           >
             <Sparkles className="size-5" aria-hidden="true" />
             Try a premium feature
-            <UsageMeter feature="premium-demo" className="ml-auto" /> {/* module:billing */}
-            <LockBadge feature="premium-demo" className="ml-auto" /> {/* module:billing */}
+            <UsageMeter feature="premium-demo" className="ml-auto" />
+            <LockBadge feature="premium-demo" className="ml-auto" />
           </Button>
+          {/* module:billing:end */}
         </CardContent>
       </Card>
     </div>

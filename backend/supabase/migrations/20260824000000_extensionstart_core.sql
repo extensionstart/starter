@@ -1,18 +1,17 @@
--- ExtensionStart on Supabase: the schema, row security, and the RPCs.
+-- The schema, row security, and the RPCs of the Supabase stack.
 --
--- Mirrors the Firestore layout and its rules contract 1:1:
---   customers/{uid}      → customers      (client: read own; writes server-only)
---   billing_events/{id}  → billing_events (server-only; webhook dedupe)
---   …/credit_ledger/{id} → credit_ledger  (server-only; consume idempotency)
---   usage/{uid}          → usage          (server-only; usage counters)
---   broadcasts/{id}      → broadcasts     (client: public read; writes server-only)
+-- Who may touch what (the same on every stack):
+--   customers      a client reads its own row; only the server writes
+--   billing_events server only: webhook dedupe
+--   credit_ledger  server only: consume idempotency
+--   usage          server only: usage counters
+--   broadcasts     anyone reads; only the server writes
 --
--- The entitlement doc stays one jsonb value (same shape as the Firestore
--- doc, hydrated over defaults by the reader), so the pure billing core in
--- functions/api/core is byte-identical across both backends. `rev` powers
--- the compare-and-swap in apply_webhook_event and apply_customer_txn: all
--- server writes go through them, so webhook credit grants can never race
--- /credits/consume.
+-- The entitlement doc is one jsonb value, the same shape on every stack, so
+-- the billing core in functions/api/core is the same code on both backends.
+-- Every server write goes through apply_webhook_event or apply_customer_txn,
+-- a compare-and-swap on `rev`, so a webhook's credit grant and
+-- /credits/consume never overwrite each other.
 
 create table public.customers (
   uid text primary key,
@@ -52,9 +51,9 @@ create table public.broadcasts (
   created_at timestamptz not null default now()
 );
 
--- Row security: enabled everywhere; a table with no policy is invisible to
--- anon/authenticated (the service role bypasses RLS). This is the exact
--- Firestore rules contract: nothing purchasable is client-writable.
+-- Row security on every table: a table with no policy is invisible to anon
+-- and authenticated (the service role bypasses it). Nothing purchasable is
+-- client-writable, on any stack.
 alter table public.customers enable row level security;
 alter table public.billing_events enable row level security;
 alter table public.credit_ledger enable row level security;
@@ -67,18 +66,16 @@ create policy "read own entitlements" on public.customers
   for select to authenticated
   using ((select auth.uid())::text = uid);
 
--- broadcasts: public announcements — readable signed-out too.
+-- broadcasts: public announcements, readable signed out too.
 create policy "broadcasts are public" on public.broadcasts
   for select to anon, authenticated
   using (true);
 
--- Atomic compare-and-swap applier for the customers doc, optionally with a
--- credit-ledger entry in the same transaction. All entitlement computation
--- happens in TypeScript (core/entitlements.ts, core/credits.ts); this
--- function is a dumb conditional writer on purpose — one idiom, no SQL twin
--- of the billing logic.
---   p_expected_rev = 0 → insert-if-absent
---   returns true when the write applied; false = rev conflict (caller retries)
+-- A compare-and-swap write of the customers doc, with an optional
+-- credit-ledger entry in the same transaction. The billing logic stays in
+-- TypeScript (core/entitlements.ts, core/credits.ts); this only writes.
+--   p_expected_rev 0 inserts a row that must not exist yet.
+--   Returns true when the write applied, false on a rev conflict (read again and retry).
 create or replace function public.apply_customer_txn(
   p_uid text,
   p_expected_rev bigint,
@@ -173,8 +170,8 @@ $$;
 
 -- Atomic usage increments for /gate/events. Each key in p_counts is a
 -- group and an event name ("actions.export", "features.export.pdf"),
--- split at the FIRST dot only, the way the Firebase backend nests the same
--- key (usage-merge.ts): counters.features["export.pdf"].
+-- split at the first dot only, the same nesting on every stack:
+-- counters.features["export.pdf"].
 create or replace function public.increment_usage(
   p_uid text,
   p_counts jsonb,
@@ -222,11 +219,11 @@ revoke execute on function public.apply_webhook_event from public, anon, authent
 revoke execute on function public.increment_usage from public, anon, authenticated;
 
 -- Realtime: the extension's background watchers subscribe to these two
--- tables (postgres_changes honors the RLS policies above — a user only ever
--- streams their own customers row; broadcasts are public).
+-- tables. postgres_changes honors the policies above, so a user streams
+-- only their own customers row.
 alter publication supabase_realtime add table public.customers, public.broadcasts;
 
--- The example broadcast, the same one the wizard writes to Firestore: the
+-- The example broadcast, the same one the wizard writes on every stack: the
 -- popup shows it as a banner, so the pipeline is visibly working. Edit or
 -- delete the row when you have seen it.
 insert into public.broadcasts (id, message, level, link)

@@ -1,13 +1,12 @@
 /**
  * Dotenv files as the wizard reads and writes them (apps/extension/.env,
- * backend/functions/.env, and their .env.example templates): one line
- * grammar, one reader, one writer, so a value means the same thing
- * wherever it is read. Pure: source in, source out.
+ * backend/functions/.env, and their .env.example templates), with one line
+ * grammar so a value means the same thing wherever it is read.
  *
- * Grammar: `NAME=value` is an active line; `#NAME=value` (no space after
- * the `#`) is the template's commented-out slot for an optional value;
- * every other line is prose or blank and is kept as it is. A value may be
- * quoted; unquoted, it ends at a `#` (a trailing comment), as in dotenv.
+ * `NAME=value` is an active line. `#NAME=value` (no space after the `#`) is
+ * a template's commented-out slot for an optional value. Every other line
+ * is prose or blank and stays as it is. A value may be quoted; unquoted, it
+ * ends at a `#` (a trailing comment), as in dotenv.
  */
 
 /**
@@ -56,9 +55,9 @@ export function hasEnv(source, name) {
 
 /**
  * Set vars. Each value replaces the active `NAME=` line, else the
- * commented-out `#NAME=` slot, else it is appended after a blank line.
- * A replaced line loses its trailing `# TODO` hint (the value is real
- * now); every other line stays. null/undefined values are skipped.
+ * commented-out `#NAME=` slot, else it is appended after a blank line. A
+ * replaced line loses its trailing `# TODO` hint, since the value is real
+ * now. null and undefined values are skipped.
  * @param {string} source
  * @param {Record<string, string | null | undefined>} values
  */

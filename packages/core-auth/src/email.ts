@@ -1,8 +1,6 @@
 /**
- * Email/password flows. Plain Firebase SDK calls through the
- * `web-extension` entrypoint (service-worker safe), gated on authStateReady
- * with Firebase's opaque errors mapped to typed AuthErrors —
- * including `rate-limited` for auth/too-many-requests.
+ * Email/password flows on Firebase. Each call waits for authStateReady (see
+ * strategy.ts) and turns Firebase's errors into typed AuthErrors.
  */
 import {
   createUserWithEmailAndPassword,
@@ -29,9 +27,9 @@ export async function signUpWithEmail(auth: Auth, email: string, password: strin
   try {
     await auth.authStateReady();
 
-    // An anonymous session upgrades in place (uid preserved). If the
-    // email already has an account this throws `email-in-use` — the UI should
-    // steer the user to sign in instead (we never guess at merging accounts).
+    // A guest upgrades in place and keeps the uid. If the email already has
+    // an account, this throws `email-in-use` and the UI points the user to
+    // sign in instead: accounts are never merged.
     const current = auth.currentUser;
     if (current?.isAnonymous) {
       const result = await linkWithCredential(current, EmailAuthProvider.credential(email, password));

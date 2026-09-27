@@ -1,9 +1,8 @@
 import { defineStore } from "@extensionstart/core-ext";
 
 /**
- * User settings — one storage-backed store shared by every surface (the
- * Settings tab writes; the popup, side panel and on-page UI react through
- * storage.onChanged).
+ * User settings: one storage-backed store every surface shares. The Settings
+ * tab writes it; every other surface follows through storage.onChanged.
  */
 export type ThemeSetting = "auto" | "light" | "dark";
 

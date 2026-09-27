@@ -1,27 +1,19 @@
 /**
- * Seed the kit's pricing models on Polar (`pnpm seed:polar`).
- * The token comes from the POLAR_ACCESS_TOKEN env var, or Firebase Secret
- * Manager when unset (`firebase functions:secrets:set POLAR_ACCESS_TOKEN`).
- * POLAR_SANDBOX=true targets the sandbox org (separate account and token).
- * It and BILLING_TRIAL_DAYS follow the deploy's settings: the environment,
- * else backend/functions/.env on the Firebase stack (../deploy-env.mjs).
+ * Seeds the catalog (../catalog.mjs) on Polar. The wizard's payments step
+ * runs it; by hand, `node backend/payments/polar/seed-products.mjs`. The
+ * token comes from POLAR_ACCESS_TOKEN, else the stack's secret store, and
+ * POLAR_SANDBOX=true targets the sandbox (a separate account and token).
+ * Both follow the deploy's settings (../deploy-env.mjs).
  *
- * The catalog is ../catalog.mjs (shared with the other providers' seeds),
- * adapted to Polar's model:
- *   - one product = one billing cadence, so monthly/yearly/lifetime are
- *     separate PRODUCTS; the kit's lookup key lives in product metadata.
- *   - credit amounts (`credits` / `monthly_credits`) live in product
- *     metadata — the backend copies them into checkout metadata, never
- *     trusting client input.
- *   - trials are product config (`trial_interval`), BILLING_TRIAL_DAYS
- *     days on the recurring plans and none when it is 0 or unset (it must
- *     match a `trial: { days, card: true }` in paywall.config.ts); the
- *     backend suppresses them per checkout (`allow_trial: false`) while
- *     BILLING_TRIAL_DAYS is 0 and for trial-ineligible users.
+ * In Polar each billing cadence is its own product, so every plan becomes a
+ * product with the lookup key and credit amounts in its metadata. The
+ * recurring ones get a BILLING_TRIAL_DAYS trial (none at 0), which must
+ * match a `trial: { days, card: true }` in paywall.config.ts. Checkout
+ * withholds it while BILLING_TRIAL_DAYS is 0, and from accounts that
+ * already had a trial.
  *
- * Idempotent by metadata lookup_key: existing products are never touched
- * (change amounts freely in the dashboard; the backend resolves by
- * lookup_key and the picker shows the amount Polar returns).
+ * Idempotent by the metadata lookup_key: an existing product is never
+ * touched, so change amounts in the dashboard as you like.
  */
 import process from "node:process";
 import { PLANS } from "../catalog.mjs";

@@ -1,7 +1,4 @@
-/**
- * The Edge Function's entry: the service client and the function's secrets
- * from the environment, the routes from app.ts.
- */
+/** The Edge Function's entry: app.ts with the service client and the function's secrets. */
 import { createApp } from "./app.ts";
 import { createServiceClient } from "./store.ts";
 

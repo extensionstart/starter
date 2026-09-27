@@ -1,9 +1,9 @@
 /**
- * Hosting predeploy (firebase.json): assembles what this project's Firebase
- * Hosting serves into .stage/. The website template's build (apps/site, when
- * the clone keeps it) takes the root; this directory's pages sit next to it:
- * the Google sign-in fallback at /auth, the checkout returns at /success,
- * /cancel and /portal, the uninstall survey at /uninstall.
+ * The Hosting predeploy (firebase.json): assembles what Hosting serves into
+ * .stage/. The website template's build (apps/site, when the clone has it)
+ * takes the root, and public/ goes next to it: the sign-in fallback at
+ * /auth, the checkout returns at /success, /cancel and /portal, and the
+ * uninstall survey at /uninstall.
  */
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";

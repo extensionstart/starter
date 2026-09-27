@@ -3,12 +3,12 @@
  *
  * Chrome derives an unpacked extension's ID from its folder path unless the
  * manifest carries a `key` (a public key); then the ID is a hash of that key
- * and identical on every machine. The wizard writes a fresh public key to
+ * and the same on every machine. The wizard writes a new public key to
  * apps/extension/extension-public-key.txt (committed: it is public, and a
  * shared key gives the whole team one ID), so it can print the exact Google
- * OAuth redirect URI up front. The private half is never saved; nothing in
- * the kit signs with it. wxt.config.ts adds the key to unpacked builds and
- * removes it from store zips, where the store assigns its own ID.
+ * OAuth redirect URI up front. The private half is never saved, because
+ * nothing in the kit signs with it. wxt.config.ts adds the key to unpacked
+ * builds and leaves it out of store zips, where the store assigns the ID.
  */
 import { createHash, createPublicKey, generateKeyPairSync } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -56,12 +56,12 @@ export function generatePublicKey() {
 }
 
 /**
- * Read the committed key, or create it when absent. Never replaces an
- * existing key: swapping it changes the ID, which the buyer does on purpose
- * (the store's key, at publish time).
+ * Read the committed key, or create it when there is none. An existing key
+ * is never replaced: swapping it changes the ID, which the buyer does on
+ * purpose (with the store's key, at publish time).
  * @param {string} root repo root
  * @param {{ generate?: () => string, writeFile?: (path: string, content: string) => unknown }} [opts]
- *   writeFile: where a new key goes (the wizard's apply phase stages it in its draft)
+ *   writeFile: where a new key goes (the apply phase stages it in its draft)
  * @returns {{ id: string, created: boolean, reason?: undefined } | { id: null, created?: undefined, reason: "invalid" | "no-extension" }}
  */
 export function ensureExtensionKey(root, { generate = generatePublicKey, writeFile = writeFileSync } = {}) {

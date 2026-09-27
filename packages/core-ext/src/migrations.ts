@@ -1,7 +1,7 @@
 /**
- * Storage schema versioning. chrome.storage carries data across
- * extension updates, so shape changes need explicit migrations — there is no
- * "fresh install" reset for existing users.
+ * Storage schema versioning. chrome.storage.local keeps its data across
+ * extension updates, so an existing user never gets a fresh start: every
+ * change to a stored shape needs a migration.
  *
  *   defineMigrations({
  *     version: 2,
@@ -15,30 +15,43 @@
  *     },
  *   });
  *
- * Runs at every worker start (one cheap read when up to date); pending
- * migrations apply sequentially over the full area snapshot, then only the
- * keys they changed are written (with the version stamp) and the keys they
+ * It runs on every worker start (one cheap read when up to date). Pending
+ * migrations run in order over a snapshot of the whole area; then only the
+ * keys they changed are written, with the version stamp, and the keys they
  * dropped are removed. Other modules start at the same time, so a key no
- * migration touches is never written back from the old snapshot. Await
- * `.ready` before reading a key a migration reshapes. A downgrade
- * (stored > target) is left untouched.
+ * migration touched is never written back from the old snapshot. Await
+ * `.ready` before reading a key a migration reshapes. A downgrade (stored
+ * version above the target) is left alone.
  */
 
 type Snapshot = Record<string, unknown>;
 
 export interface MigrationsOptions {
-  /** Current schema version; bump together with a new migrations entry. */
+  /** The current schema version. Bump it together with a new migrations entry. */
   version: number;
-  /** Migration N transforms a version-(N-1) snapshot into version N. */
+  /** Migration N turns a version N-1 snapshot into version N. */
   migrations: Record<number, (data: Snapshot) => Snapshot>;
 }
 
-/** Pure core: apply every pending migration in order. Exported for tests. */
-export function runMigrations(
-  stored: number,
-  options: MigrationsOptions,
-  snapshot: Snapshot,
-): { snapshot: Snapshot; applied: number[] } {
+export interface MigrationsHandle {
+  /** Resolves with the versions applied (empty when storage was up to date). */
+  readonly ready: Promise<number[]>;
+}
+
+const VERSION_KEY = "schemaVersion";
+
+/** Runs a callback-style storage call as a promise that rejects on runtime.lastError. */
+function storageCall<T>(what: string, call: (done: (result: T) => void) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    call((result) => {
+      const lastError = chrome.runtime.lastError;
+      if (lastError) reject(new Error(lastError.message ?? `storage.local.${what} failed`));
+      else resolve(result);
+    });
+  });
+}
+
+function runMigrations(stored: number, options: MigrationsOptions, snapshot: Snapshot) {
   const applied: number[] = [];
   let current = snapshot;
   for (let v = stored + 1; v <= options.version; v++) {
@@ -52,45 +65,24 @@ export function runMigrations(
   return { snapshot: current, applied };
 }
 
-export interface MigrationsHandle {
-  /** Resolves once storage is at the target version (list of versions applied). */
-  readonly ready: Promise<number[]>;
-}
-
 export function defineMigrations(options: MigrationsOptions): MigrationsHandle {
-  const versionKey = "schemaVersion";
   const area = chrome.storage.local;
 
-  const readAll = () =>
-    new Promise<Snapshot>((resolve, reject) => {
-      area.get(null, (items) => {
-        const lastError = chrome.runtime.lastError;
-        if (lastError) reject(new Error(lastError.message ?? "storage.get failed"));
-        else resolve(items);
-      });
-    });
-
   const ready = (async (): Promise<number[]> => {
-    const all = await readAll();
-    const stored = typeof all[versionKey] === "number" ? (all[versionKey] as number) : 0;
-    if (stored >= options.version) return []; // up to date (or downgrade: hands off)
+    const all = await storageCall<Snapshot>("get", (done) => area.get(null, done));
+    const stored = typeof all[VERSION_KEY] === "number" ? (all[VERSION_KEY] as number) : 0;
+    if (stored >= options.version) return [];
 
     const data = { ...all };
-    delete data[versionKey];
+    delete data[VERSION_KEY];
     const { snapshot, applied } = runMigrations(stored, options, data);
 
     // Migrations copy shallowly, so an untouched key keeps its value's identity.
     const changed = Object.fromEntries(Object.entries(snapshot).filter(([key, value]) => data[key] !== value));
     const removed = Object.keys(data).filter((key) => !(key in snapshot));
-    await new Promise<void>((resolve, reject) => {
-      area.set({ ...changed, [versionKey]: options.version }, () => {
-        const lastError = chrome.runtime.lastError;
-        if (lastError) reject(new Error(lastError.message ?? "storage.set failed"));
-        else resolve();
-      });
-    });
+    await storageCall<void>("set", (done) => area.set({ ...changed, [VERSION_KEY]: options.version }, () => done()));
     if (removed.length > 0) {
-      await new Promise<void>((resolve) => area.remove(removed, () => resolve()));
+      await storageCall<void>("remove", (done) => area.remove(removed, () => done()));
     }
     return applied;
   })();

@@ -1,8 +1,7 @@
 /**
- * Module manifest discovery + keep/drop resolution + prune plan building.
- * Discovery, markersIntact and buildPlan read the tree; resolveSelection,
- * resolveBackend and planEnvAndPermissions are pure (unit tested in
- * test/modules.test.js and test/backend.test.js).
+ * The module manifests (module.json): finding them, resolving what a run
+ * keeps and drops, and building the prune plan. The rules are in
+ * https://extensionstart.com/docs/guides/modules/.
  */
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
@@ -10,6 +9,8 @@ import { hasMarker } from "./prune.js";
 
 /** Build and dependency folders the tree walks skip. */
 const SKIP_DIRS = new Set(["node_modules", "dist", "coverage", "test-results"]);
+/** Build output in a folder whose name the source also uses: tsc compiles the functions to lib/. */
+const SKIP_PATHS = [join("backend", "functions", "lib")];
 
 /**
  * Whether a walk over the clone enters this directory: not build or
@@ -20,7 +21,12 @@ const SKIP_DIRS = new Set(["node_modules", "dist", "coverage", "test-results"]);
  */
 export function walkable(path) {
   const name = basename(path);
-  return !SKIP_DIRS.has(name) && !name.startsWith(".") && !existsSync(join(path, ".git"));
+  return (
+    !SKIP_DIRS.has(name) &&
+    !name.startsWith(".") &&
+    !SKIP_PATHS.some((skip) => path.endsWith(sep + skip)) &&
+    !existsSync(join(path, ".git"))
+  );
 }
 
 /**
@@ -40,7 +46,7 @@ export function workspacePackages(root) {
 }
 
 /**
- * Find every module.json in the repo (skipping build/dep dirs) and parse it.
+ * Every module.json in the repo, parsed, with its path as `manifestPath`.
  * @param {string} root repo root
  */
 export function discoverModules(root) {
@@ -64,16 +70,15 @@ export function discoverModules(root) {
 }
 
 /**
- * Resolve the final keep/drop sets. Core (`removable: false`) modules are
- * always kept; dependencies of kept modules are force-kept (rule 3 of
- * https://extensionstart.com/docs/guides/modules/), recorded in
- * `forcedKeeps` so the CLI can explain itself.
+ * The final keep and drop sets. `removable: false` modules are always kept,
+ * and a kept module's dependencies are kept too (rule 3 of the modules
+ * guide), listed in `forcedKeeps` so the wizard can say why.
  *
  * `exclude` names modules that must not ship (the backend stack not
- * chosen): they are dropped, and so is every module that needs one,
+ * chosen). They are dropped, and so is every module that needs one,
  * directly or through another, instead of pulling it back in; the ones the
- * buyer kept or cannot drop are recorded in `forcedDrops`. `pinned` modules stay
- * whatever they need (the wizard can no longer prune them).
+ * buyer kept or cannot drop are listed in `forcedDrops`. `pinned` modules
+ * stay whatever they need, because the wizard can no longer prune them.
  * @param {any[]} modules
  * @param {string[]} keepOptionalIds optional-module ids the buyer keeps
  * @param {{ exclude?: string[], pinned?: string[] }} [options]
@@ -124,10 +129,9 @@ export function resolveSelection(modules, keepOptionalIds, { exclude = [], pinne
 
 /**
  * Whether the wizard can still drop `module` cleanly: every wiring file it
- * lists (and the tree still has) carries a `module:<id>` marker. The first
- * run strips all markers unless --keep-markers; after that a drop would
- * delete the module's files and leave its imports in place. A module with
- * no wiring can always go.
+ * lists (and the tree still has) carries a `module:<id>` marker. Without
+ * them a drop would delete the module's files and leave its imports. A
+ * module with no wiring can always go.
  * @param {string} root
  * @param {{ id: string, wiring?: string[] }} module
  */
@@ -145,9 +149,9 @@ export function markersIntact(root, module) {
 
 /**
  * The backend stack for this run. A configured clone ships one stack, so a
- * re-run defaults to it (defaulting to firebase would plan to delete the
+ * rerun defaults to it (defaulting to firebase would plan to delete the
  * clone's only backend); a fresh kit ships both and defaults to firebase.
- * A requested stack the clone no longer ships is an error, not a plan.
+ * Asking for a stack the clone no longer ships is an error.
  * @param {string | null} requested --backend value, or the interactive answer
  * @param {string[]} availableIds backend-* module ids present in this tree
  * @returns {"firebase" | "supabase"}
@@ -166,9 +170,8 @@ export function resolveBackend(requested, availableIds) {
 }
 
 /**
- * Env vars / permissions removable with the dropped modules: only those no
- * kept module still lists (the shared-owner rule, rule 5 of
- * https://extensionstart.com/docs/guides/modules/).
+ * The env vars and permissions the dropped modules take with them: only
+ * those no kept module still lists (rule 5 of the modules guide).
  * @param {any[]} modules
  * @param {Set<string>} dropSet
  */
@@ -195,8 +198,8 @@ export function planEnvAndPermissions(modules, dropSet) {
 }
 
 /**
- * Expand a manifest `files` pattern (exact path or `dir/**`) into an
- * existing absolute path (or null). Refuses anything escaping the repo.
+ * A manifest `files` pattern (an exact path or `dir/**`) as an existing
+ * absolute path, or null. Refuses anything outside the repo.
  * @param {string} root
  * @param {string} pattern
  */
@@ -212,15 +215,15 @@ function expandPattern(root, pattern) {
 }
 
 /**
- * Modules whose backend/ files go with them: a backend-* STACK module owns
- * its whole backend directory, and a payments-* PROVIDER module owns its
+ * Modules whose backend/ files go with them: a backend-* stack module owns
+ * its whole backend folder, and a payments-* provider module owns its
  * adapter and seed (the provider switch that imports the adapter carries
  * its wiring markers).
  */
 const OWNS_BACKEND_FILES = /^(backend|payments)-/;
 
 /**
- * Build the full prune plan for the dropped modules. Read-only.
+ * The prune plan for the dropped modules. Reads the tree, writes nothing.
  * @param {string} root
  * @param {any[]} modules
  * @param {string[]} dropIds
@@ -236,9 +239,8 @@ export function buildPlan(root, modules, dropIds) {
 
   for (const m of dropped) {
     for (const pattern of m.files ?? []) {
-      // Feature modules leave their backend routes in place (self-contained
-      // deploy; unused routes are harmless). Stack and provider modules
-      // own theirs, so their patterns do delete.
+      // A feature module leaves its backend routes in place: the function
+      // deploys on its own, and an unused route is harmless.
       if (pattern.startsWith("backend/") && !OWNS_BACKEND_FILES.test(m.id)) {
         backendSkipped.push(pattern);
         continue;
@@ -254,7 +256,7 @@ export function buildPlan(root, modules, dropIds) {
   }
 
   const { envRemovals, permissionRemovals } = planEnvAndPermissions(modules, dropSet);
-  // A feature's backend files do go when their whole stack does.
+  // A feature's backend files do go when their whole stack goes.
   const deleted = (/** @type {string} */ path) =>
     deletions.some((d) => path === d.path || (d.isDir && path.startsWith(d.path + sep)));
   return {

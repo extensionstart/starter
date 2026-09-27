@@ -1,11 +1,11 @@
 /*
  * Shared styles for the store-asset templates.
  *
- * The templates render as plain file:// pages, with no Tailwind build, so
- * the palette's colors are copied in below: a value marked palette names its
+ * The templates render as plain file:// pages with no Tailwind build, so the
+ * palette's colors are copied in below. A value marked `palette:` names its
  * token in packages/ui/palettes/, and the setup wizard's Color palette
  * question rewrites it from the palette you pick. Google Sans is the kit's
- * bundled font — no CDN.
+ * bundled font (no CDN).
  */
 
 @font-face {
@@ -57,7 +57,7 @@ body {
 body {
   font-family: var(--font-sans);
   color: var(--neutral-50);
-  /* Dark canvas with a soft accent glow — same recipe on every asset. */
+  /* A dark canvas with a soft accent glow, the same on every asset. */
   background:
     radial-gradient(90rem 50rem at 85% -20%, color-mix(in oklch, var(--accent-600) 34%, transparent), transparent 60%),
     radial-gradient(70rem 40rem at -10% 110%, color-mix(in oklch, var(--accent-950) 65%, transparent), transparent 65%),
@@ -67,7 +67,7 @@ body {
   flex-direction: column;
 }
 
-/* ---- Copy block (screenshots) -------------------------------------- */
+/* The headline and subline (screenshots) */
 
 .copy {
   padding: 56px 88px 0;
@@ -96,7 +96,7 @@ body {
   color: var(--neutral-400);
 }
 
-/* ---- Browser-chrome mock frame ------------------------------------- */
+/* The browser frame */
 
 .frame {
   width: 1020px;
@@ -152,7 +152,7 @@ body {
   justify-content: center;
 }
 
-/* Toolbar "extension icon" puck at the right edge of the bar. */
+/* The extension's toolbar icon, at the right end of the bar. */
 .frame-ext {
   width: 22px;
   height: 22px;
@@ -160,9 +160,8 @@ body {
   background: linear-gradient(135deg, var(--accent-400), var(--accent-600));
 }
 
-/* ---- Screenshot slot ------------------------------------------------ */
-/* generate.mjs puts store-assets/shots/<name>.png in the slot; until that
- * file exists, the placeholder names it. */
+/* The screenshot slot. generate.mjs puts store-assets/shots/<name>.png in
+ * it; until that file exists, the placeholder names it. */
 
 .shot-slot {
   position: relative;
@@ -194,7 +193,7 @@ body {
   display: none;
 }
 
-/* ---- Promo tile & marquee ------------------------------------------ */
+/* The promo tile and marquee */
 
 .brand-mark {
   width: 56px;

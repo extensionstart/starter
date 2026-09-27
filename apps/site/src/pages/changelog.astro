@@ -3,10 +3,8 @@ import Layout from "../layouts/Layout.astro";
 import { siteConfig } from "../site";
 
 /*
- * CHANGELOG — a plain static list, on purpose. Add a new entry to the TOP
- * of the array for each release; no content collections, no markdown
- * pipeline to maintain. A broadcast announcing a release (Firestore
- * `broadcasts`, see the broadcasts guide) can link here.
+ * The release history, as a plain list. Add each release to the top of the
+ * array. A broadcast or the hero's announcement pill can link here.
  */
 const releases: Array<{ version: string; date: string; notes: string[] }> = [
   {

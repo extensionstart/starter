@@ -1,15 +1,14 @@
 /**
- * Live test-clock lifecycle — real Stripe test mode, simulated time.
+ * A subscription's lifecycle in real Stripe test mode, on a test clock:
  *
  *   STRIPE_SECRET_KEY=sk_test_… pnpm test:lifecycle
  *
- * Creates a test-clock customer, runs a trialing subscription through
- * trial → active → cancel-at-period-end → canceled by advancing the clock,
- * and feeds each REAL subscription object through the adapter's event
- * mapping + entitlement pipeline, asserting the states the extension would
- * see. Skipped without a key (unit CI); requires seeded prices
- * (`pnpm seed:stripe`). Cleans up its clock (which cascades to the
- * customer/subscription).
+ * It runs a trialing subscription through trial, active, cancel at period
+ * end and canceled by advancing the clock, feeds each real subscription
+ * object through the adapter's mapping and the entitlement pipeline, and
+ * asserts the states the extension would see. Skipped without a key; needs
+ * the seeded prices (`pnpm seed:stripe`). Deleting the clock at the end
+ * deletes its customer and subscription too.
  */
 import Stripe from "stripe";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -59,7 +58,7 @@ describe.skipIf(!KEY)("Stripe test-clock lifecycle", () => {
   beforeAll(async () => {
     const prices = await stripe.prices.list({ lookup_keys: ["premium_monthly"], limit: 1 });
     const price = prices.data[0];
-    if (!price) throw new Error("premium_monthly price missing — run `pnpm seed:stripe` first");
+    if (!price) throw new Error("premium_monthly price missing: run `pnpm seed:stripe` first");
     priceId = price.id;
 
     const clock = await stripe.testHelpers.testClocks.create({
@@ -130,12 +129,12 @@ describe.skipIf(!KEY)("Stripe test-clock lifecycle", () => {
 });
 
 /**
- * Credits allowance lifecycle against REAL invoice.paid payloads.
- * The unit suite covers the arithmetic; what only a live run can pin down is
- * the invoice event SHAPE — where subscription metadata (uid +
- * monthly_credits) actually surfaces (`subscription_details` pre-basil,
- * `parent.subscription_details` from the 2025-03 basil API). Requires the
- * seeded `premium_metered_monthly` price (`pnpm seed:stripe`).
+ * The credit allowance against real invoice.paid payloads. The unit suite
+ * covers the arithmetic; only a live run pins down where the subscription's
+ * metadata (uid, monthly_credits) lands on the invoice
+ * (`subscription_details` before the 2025-03 basil API,
+ * `parent.subscription_details` from it on). Needs the seeded
+ * `premium_metered_monthly` price (`pnpm seed:stripe`).
  */
 describe.skipIf(!KEY)("credits allowance lifecycle", () => {
   const stripe = new Stripe(KEY ?? "unused");
@@ -179,7 +178,7 @@ describe.skipIf(!KEY)("credits allowance lifecycle", () => {
   beforeAll(async () => {
     const prices = await stripe.prices.list({ lookup_keys: ["premium_metered_monthly"], limit: 1 });
     const price = prices.data[0];
-    if (!price) throw new Error("premium_metered_monthly price missing — run `pnpm seed:stripe` first");
+    if (!price) throw new Error("premium_metered_monthly price missing: run `pnpm seed:stripe` first");
     priceId = price.id;
     expect(price.metadata["monthly_credits"]).toBe("1000");
 

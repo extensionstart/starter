@@ -1,13 +1,10 @@
 /*
-  The look of the pages this site hosts: the checkout returns (success.html,
-  cancel.html, portal.html) and the uninstall survey, which adds its own
-  form styles. No fonts to load: a page must read at a glance. The Supabase
-  function serves the return pages with this file inlined
-  (backend/supabase/scripts/sync-core.mjs), so edit it here and rerun the sync.
+  The look of the pages this site hosts: the checkout returns and the
+  uninstall survey, which adds its own form styles. No web fonts, so a page
+  reads at a glance.
 
-  Colors come from the palette (packages/ui/palettes/): a value marked
-  palette names its token, and the setup wizard's Color palette question
-  rewrites it from the palette you pick.
+  A value marked "palette" names its token in packages/ui/palettes/, and the
+  setup wizard's Color palette question rewrites it from the palette you pick.
 */
 :root {
   color-scheme: light dark;
@@ -88,7 +85,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
-/* One ember glow at the top, grain over it: the landing page's atmosphere. */
+/* A soft accent glow at the top with grain over it, like the website's. */
 body::before,
 body::after {
   content: "";

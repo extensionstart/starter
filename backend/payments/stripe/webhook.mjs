@@ -1,29 +1,28 @@
 /**
- * The kit's Stripe webhook endpoint, in one place for both stacks: the
- * events the backend handles, and an idempotent create. Used by
- * create-webhook.mjs (the Firebase path, `pnpm stripe:webhook`) and by the
- * wizard's payments step on the Supabase stack, which stores the returned
- * signing secret through the Management API. Plain fetch, no SDK.
+ * The Stripe webhook endpoint for every stack: the events the backend
+ * handles, and an idempotent create. The wizard's payments step and
+ * `pnpm stripe:webhook` use it, and each stores the signing secret its
+ * stack's way. Plain fetch, no SDK.
  */
 
 export const EVENTS = [
   "checkout.session.completed",
-  // One-time purchases paid by a delayed method are granted here, not at
-  // completion. No _failed twin: an unpaid session was never granted.
+  // A one-time purchase paid by a delayed method is granted here, not at
+  // completion. A failed one was never granted, so no _failed event.
   "checkout.session.async_payment_succeeded",
   "customer.subscription.created",
   "customer.subscription.updated",
   "customer.subscription.deleted",
-  "invoice.paid", // monthly credit-allowance reset
+  "invoice.paid", // resets the monthly credit allowance
   "charge.refunded",
 ];
 
 /**
- * Register `url` with exactly the events the backend handles. Skips when
- * the URL is already registered (Stripe only reveals a signing secret at
- * creation, so a rerun cannot fetch it again: delete the endpoint in the
- * dashboard and rerun to rotate). Throws with Stripe's own message on an
- * API error. The secret is returned, never printed.
+ * Registers `url` with exactly the events the backend handles, or skips
+ * when it is already registered. Stripe reveals a signing secret only at
+ * creation, so to rotate it, delete the endpoint in the dashboard and rerun.
+ * Throws with Stripe's own message on an API error. The secret is returned,
+ * never printed.
  * @param {{ secretKey: string, url: string, fetchImpl?: typeof fetch }} opts
  * @returns {Promise<{ status: "exists", url: string } | { status: "created", id: string, secret: string, url: string }>}
  */

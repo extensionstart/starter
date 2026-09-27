@@ -1,21 +1,22 @@
 /**
  * The "Next" list a wizard run ends with: only the commands still to run,
- * each with the docs section that explains it. Nothing here repeats state
- * read earlier in the run (the buyer may have acted since): a setup step
- * that ran and failed names its re-run and why, one that never ran names
- * what it needs first. Pure; unit tested in test/next-steps.test.js.
+ * each with the docs section that explains it. A setup step that ran and
+ * failed names its rerun and why; one that never ran names what it needs
+ * first. Nothing repeats what the run read earlier, since the buyer may
+ * have acted since.
  */
 
 export const DOCS = "https://extensionstart.com/docs";
 
 /**
- * The rules deploy a new project refused. The payments step's API deploy
- * ships them too, so this is named only when billing is off.
+ * For when a new project refused the rules deploy. The payments step's API
+ * deploy ships the rules too, so a full run names this only when billing
+ * is off.
  */
 export const RULES_LATER =
   "Firestore rules: from backend/functions, firebase deploy --only firestore:rules (a new project refuses them for a few minutes)";
 
-/** Identity palette: plain text unless the caller passes colors. */
+/** No colors: plain text unless the caller passes a palette. */
 const PLAIN = { dim: String };
 
 /** @typedef {{ ok: boolean, projectId?: string, ref?: string, reason?: string, rules?: boolean }} StepResult */
@@ -38,7 +39,7 @@ const PLAIN = { dim: String };
  */
 export function nextSteps(state, c = PLAIN) {
   const steps = [
-    // The prune's edits are laid out for CI once Prettier is installed.
+    // Prettier, once installed, lays out the prune's edits the way CI checks them.
     ...(state.installed === false
       ? [`pnpm install && pnpm format ${c.dim("the kit's packages, then CI's layout")}`]
       : []),
@@ -61,7 +62,7 @@ export function nextSteps(state, c = PLAIN) {
           : `Firebase: fix what the step printed above, then ${rerun}`,
       );
     } else if (result.rules === false && !state.billingKept) {
-      // With billing kept, the payments deploy (done, or named below) ships them.
+      // With billing kept, the payments deploy (done, or named below) ships the rules.
       steps.push(RULES_LATER);
     }
   } else {
@@ -81,7 +82,7 @@ export function nextSteps(state, c = PLAIN) {
   }
 
   if (!state.billingKept) {
-    // The API still has billing routes: this switches them off (501).
+    // The API still serves the billing routes; this switches them off (501).
     steps.push(
       state.backend === "supabase"
         ? "Billing is off: cd backend && supabase secrets set BILLING_DISABLED=true"

@@ -9,8 +9,8 @@
 import { beforeEach, vi } from "vitest";
 import { installChromeMock, type ChromeMock } from "./chrome-mock";
 
-// Tests register handlers long after module evaluation, which trips the
-// async-registration dev warning: silence it for unit runs.
+// Tests register handlers after module evaluation, which trips the
+// late-registration warning (registration.ts). It is noise in unit runs.
 vi.spyOn(console, "warn").mockImplementation(() => {});
 
 export const chromeMock: ChromeMock = installChromeMock();

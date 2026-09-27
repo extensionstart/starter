@@ -1,7 +1,7 @@
 /**
- * Shell half: definePaywall — the background-side engine. Persists usage and
- * dismissals through core-ext's defineStore (chrome.storage is the source of
- * truth; survives service-worker restarts) and runs the pure evaluator.
+ * definePaywall, the paywall engine in the background. It keeps usage and
+ * dismissals in chrome.storage.local (through defineStore, so they survive
+ * service-worker restarts) and runs the pure evaluator over them.
  *
  *   const paywall = definePaywall(paywallConfig, {
  *     getIdentity: () => ({ signedIn, paid, credits, creditsAllowance }),
@@ -9,8 +9,8 @@
  *   });
  *   const { verdict, wall } = await paywall.access("export-pdf");
  *
- * Call definePaywall at the top level of the service worker — the backing
- * store registers its storage.onChanged listener synchronously.
+ * Call definePaywall at the top level of the service worker: its store
+ * registers a storage.onChanged listener when it is created.
  */
 import { defineStore } from "@extensionstart/core-ext";
 import { resolveConfig, type PaywallConfig, type ResolvedConfig } from "./config";
@@ -28,26 +28,26 @@ import {
   type Wall,
 } from "./evaluator";
 
-/** chrome.storage.local key backing the engine state (background-written). */
+/** The chrome.storage.local key of the engine's state (usage, dismissals, install time). */
 export const PAYWALL_STATE_KEY = "paywallState";
 
 export interface ConsumeResult {
   ok: boolean;
-  /** Fresh balance when the server answered; null when unreachable. */
+  /** The fresh balance when the server answered; null when it could not be reached. */
   balance: number | null;
 }
 
 export interface PaywallOptions {
-  /** Auth + entitlement snapshot, read at evaluation time. Defaults to signed-out, unpaid. */
+  /** The user's auth and entitlement state, read on every evaluation. Defaults to signed out and unpaid. */
   getIdentity?: () => Identity | Promise<Identity>;
-  /** Server-side credit decrement for `{ credits: N }` features. Required when any feature uses credits. */
+  /** The server-side credit decrement for `{ credits: N }` features. Required when any feature uses credits. */
   consumeCredits?: (feature: string, amount: number) => Promise<ConsumeResult>;
   /**
-   * false = nothing is gated and no wall can fire (WXT_PREMIUM=false builds).
+   * false: nothing is gated and no wall can fire (WXT_PREMIUM=false builds).
    * @default true
    */
   enabled?: boolean;
-  /** Injectable clock for tests. @default Date.now */
+  /** The clock, injectable for tests. @default Date.now */
   now?: () => number;
 }
 
@@ -57,21 +57,28 @@ export interface AccessOutcome {
 }
 
 export interface Paywall {
-  /** Resolves once state is hydrated and installedAt is stamped. */
+  /** Resolves once the state is loaded and the install time is stamped. */
   readonly ready: Promise<void>;
-  /** Check, count, and (for credit features) consume, in one call. */
+  /**
+   * Checks, counts, and (for a credit feature) consumes on the server, in one
+   * call, before the feature runs. `wall` is the wall to show, if any; it can
+   * come with an allowed verdict (the use that spent the allowance).
+   */
   access(feature: string): Promise<AccessOutcome>;
-  /** Re-evaluate the prompt on browser start (day thresholds and trial ends cross while closed). */
+  /** Re-evaluates the prompt on browser start, since day thresholds and trial ends pass while the browser is closed. */
   sessionStart(): Promise<Wall | null>;
-  /** Raise the upgrade prompt explicitly, ignoring thresholds and cooldown. */
+  /** Raises the upgrade prompt now, ignoring thresholds and cooldown. */
   open(): Promise<Wall | null>;
-  /** "Maybe later": starts the prompt cooldown when the wall was a nudge. */
+  /**
+   * Records "Maybe later" or the X. Closing the prompt or the trial-ended wall
+   * starts the prompt cooldown; a locked feature's wall still shows on its next click.
+   */
   dismiss(wall: Wall): Promise<void>;
-  /** Does the wall still apply after an auth/entitlement change? Null = clear it. */
+  /** The wall as it applies after an auth or entitlement change, or null when it no longer applies. */
   revalidate(wall: Wall): Promise<Wall | null>;
   /** The UI snapshot: plan, trial, per-feature access, credits. */
   snapshot(): Promise<Access>;
-  /** Dev tools: wipe counters and dismissals (server-side usage untouched). */
+  /** For development: wipes local counters and dismissals. Server-side usage is untouched. */
   reset(): Promise<void>;
 }
 
@@ -86,7 +93,7 @@ export function definePaywall(config: PaywallConfig, options: PaywallOptions = {
   const store = defineStore<PaywallState>({
     key: PAYWALL_STATE_KEY,
     area: "local",
-    // installedAt is stamped in `ready`; 0 only until then.
+    // 0 only until `ready` stamps the install time.
     defaults: { installedAt: 0, ...EMPTY_STATE },
   });
 
@@ -153,7 +160,7 @@ export function definePaywall(config: PaywallConfig, options: PaywallOptions = {
       const state = store.get();
       const reason = wall.chainedFrom ?? wall.reason;
       if (reason === "signin") {
-        // Sign-in required by the feature itself.
+        // The feature itself needs an account (`signin: true`).
         return identity.signedIn ? null : wall;
       }
       if (reason === "prompt" || reason === "trialEnded") {

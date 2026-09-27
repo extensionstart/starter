@@ -1,13 +1,11 @@
 /**
- * Checkout/portal tab tracking for background/billing.ts.
- *
- * Close the checkout tab when the provider returns it to the success,
- * cancel or portal page. The page cannot close itself — window.close() only
- * works for script-opened windows, and the provider's redirect chain
- * disqualifies the tab — but WE created it, so the tabs API may remove it.
- * Tabs live in storage.session (falls back to local where session storage
- * is unavailable, e.g. Firefox MV2) so the handoff survives service-worker
- * restarts mid-checkout.
+ * Closes the checkout or portal tab that background/billing.ts opened once
+ * the provider sends it back to our success, cancel or portal page. The page
+ * cannot close itself (window.close() only works in a window a script
+ * opened, and the provider's redirects rule that out), but the extension
+ * created the tab, so it may remove it. The tracked tabs live in
+ * storage.session (storage.local where there is none, as in Firefox MV2), so
+ * a checkout survives a worker restart.
  */
 const CHECKOUT_TABS_KEY = "billing:checkoutTabs";
 const RETURN_PAGES = ["success", "cancel", "portal"];
@@ -15,9 +13,9 @@ const RETURN_PATH_RE = /\/(success|cancel|portal)(\.html)?$/;
 const RETURN_PAGE_LINGER_MS = 1500; // long enough to read the confirmation
 
 /**
- * The same paths as RETURN_PATH_RE, as navigation filters: the browser wakes
- * the worker only for a page that ends in one of them, never for the rest
- * of the user's browsing.
+ * The same paths as RETURN_PATH_RE, as navigation filters: the browser starts
+ * the worker only for a page that ends in one of them, never for the rest of
+ * the user's browsing.
  */
 const RETURN_PAGE_FILTERS = RETURN_PAGES.flatMap((page) => [
   { pathSuffix: `/${page}` },
@@ -88,9 +86,9 @@ export async function openTrackedCheckoutTab(url: string): Promise<void> {
 }
 
 /**
- * Register the navigation listener. Call at the TOP LEVEL of a background
- * module so it re-registers on every SW wake — a checkout that outlives the
- * worker still gets its tab closed.
+ * Registers the navigation listener. Call it at the top level of a background
+ * module, so it is registered on every worker start and a checkout that
+ * outlives the worker still gets its tab closed.
  */
 export function registerCheckoutTabAutoClose(): void {
   browser.webNavigation.onCommitted.addListener(
@@ -101,6 +99,7 @@ export function registerCheckoutTabAutoClose(): void {
         const tracked = tabs.find((tab) => tab.id === tabId);
         if (!tracked || !isReturnPage(url, tracked.origin)) return;
         await writeCheckoutTabs(tabs.filter((tab) => tab.id !== tabId));
+        // A short delay within this wake; the user may have closed the tab already.
         setTimeout(() => void browser.tabs.remove(tabId).catch(() => {}), RETURN_PAGE_LINGER_MS);
       })();
     },

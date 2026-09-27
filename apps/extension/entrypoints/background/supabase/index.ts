@@ -1,16 +1,15 @@
 // module:backend-supabase
 /**
- * The Supabase stack (see ../backend.ts): the auth strategy and email flows
- * the shared modules use, plus the Supabase-only mirrors, imported in
- * dependency order so every listener registers synchronously at the top
+ * The Supabase stack (the contract is ../backend.ts): the auth strategy and
+ * email flows the shared modules use, plus the broadcasts mirror. Imported by
+ * the background's index.ts, so every listener here registers at the top
  * level.
  *
  * Google sign-in runs Supabase's authorize endpoint through
- * chrome.identity.launchWebAuthFlow (PKCE): no OAuth client id in the
- * extension env. Configure the Google provider once in the Supabase
- * dashboard and add chrome.identity.getRedirectURL() to the redirect
- * allowlist. There is no offscreen fallback on this stack, and the flow
- * works on Firefox too.
+ * chrome.identity.launchWebAuthFlow (PKCE), so the extension needs no OAuth
+ * client ID. Turn on the Google provider in the Supabase dashboard and add
+ * chrome.identity.getRedirectURL() to its redirect allowlist. There is no
+ * offscreen fallback on this stack, and the flow works on Firefox too.
  */
 import {
   confirmPasswordReset,

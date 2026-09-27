@@ -1,11 +1,9 @@
 /**
- * Server-side usage counters — pure parsing/aggregation, no I/O.
- *
- * The extension's paywall engine evaluates locally for UX, but local
- * counters can be wiped (reinstall) or forged (devtools). Events are
- * mirrored into usage/{uid} as a per-account record that survives both.
- * The kit does not read it back: card trials and credits are enforced on
- * the customer record; a server-side cap you add reads usage/{uid}.
+ * Parses and totals the paywall events POST /gate/events receives. The
+ * extension counts uses locally for the UX, and a reinstall or devtools can
+ * reset those counters, so each account's events also land in a server
+ * usage record. The kit only records it (card trials and credits are
+ * enforced on the customer record); a server-side cap you add reads it.
  */
 
 export type GateEventType = "action" | "feature" | "session";
@@ -13,7 +11,7 @@ export type GateEventType = "action" | "feature" | "session";
 export interface GateEventInput {
   type: GateEventType;
   name: string;
-  /** Client-reported epoch ms — informational only, never trusted for auth. */
+  /** Epoch ms as the client reports it: informational, never trusted. */
   at: number;
 }
 
@@ -21,7 +19,7 @@ const EVENT_TYPES: ReadonlySet<string> = new Set(["action", "feature", "session"
 const MAX_EVENTS_PER_REQUEST = 200;
 const MAX_NAME_LENGTH = 64;
 
-/** Parse an untrusted request body; malformed items are dropped, not fatal. */
+/** The events in an untrusted request body. Malformed items are dropped, not fatal. */
 export function parseGateEvents(body: unknown): GateEventInput[] {
   if (typeof body !== "object" || body === null) return [];
   const events = (body as { events?: unknown }).events;
@@ -41,7 +39,7 @@ export function parseGateEvents(body: unknown): GateEventInput[] {
   return parsed;
 }
 
-/** One batch's increments: dotted counter paths ("actions.export"), as the Supabase RPC takes them. */
+/** One batch's increments, keyed by dotted counter path ("actions.export") as the stores take them. */
 export interface UsageIncrements {
   counts: Record<string, number>;
   sessions: number;

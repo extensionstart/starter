@@ -2,6 +2,36 @@
 
 A browser extension built on the ExtensionStart starter kit: WXT + React 19 + Tailwind 4, Manifest V3, with its own backend.
 
+## Get started
+
+```sh
+pnpm install
+pnpm create extstart   # the setup wizard: name, palette, backend, side panel, sign-in, billing, payments
+pnpm dev               # opens Chrome with the extension loaded, reloading as you edit
+```
+
+The wizard removes what you didn't choose, writes `apps/extension/.env`, and can set up your backend project and payment provider. The [quickstart](https://extensionstart.com/docs/getting-started/quickstart/) walks through it.
+
+## Make it yours
+
+- Your product's UI and logic: `apps/extension/components/YourFeature.tsx` (the Home tab).
+- Name, description, support email and links: `apps/extension/site.config.ts`.
+<!-- module:billing:start -->
+- What is free, limited or paid, and trials: `apps/extension/paywall.config.ts`. Plan names and the refund line: `pricing` in `site.config.ts`.
+<!-- module:billing:end -->
+- API URL, sign-in settings and feature switches: `apps/extension/.env` (`.env.example` explains every variable).
+- Permissions and the manifest: `apps/extension/wxt.config.ts` (the manifest is generated from it).
+- Your website, help center and privacy policy: `apps/site/src/site.ts` and `apps/site/src/content/help/`.
+
+## How it fits together
+
+- **The UI never calls your backend.** The extension's pages and on-page UI read `chrome.storage` and send typed messages (`apps/extension/utils/messaging.ts`) to the background service worker.
+- **The background owns sessions and network calls.** `apps/extension/entrypoints/background/` has one module per concern (auth, billing, paywall, and so on). It holds the sign-in session, is the only place that sees an ID token, and writes the state the UI reads.
+- **One backend stack per build.** `WXT_BACKEND` picks `entrypoints/background/firebase/` or `entrypoints/background/supabase/`, and each implements the same small contract in `entrypoints/background/backend.ts`. Everything else is shared.
+<!-- module:billing:start -->
+- **The server decides who has paid.** The API checks the user's token on every request. Payment webhooks are the only thing that grants a plan, prices are looked up on the server, and credits are spent there. The extension keeps a copy for the UI, never the final say.
+<!-- module:billing:end -->
+
 ## Layout
 
 - `apps/extension`: the extension (WXT). The manifest is generated from `wxt.config.ts`.
@@ -13,25 +43,12 @@ A browser extension built on the ExtensionStart starter kit: WXT + React 19 + Ta
 <!-- module:backend-supabase:start -->
 - `backend/supabase`: the API as a Supabase Edge Function (Hono), with the database schema and the checkout return pages.
 <!-- module:backend-supabase:end -->
-<!-- module:billing:start -->
 - `backend/payments`: the payment provider's product seeds and webhook setup, which the wizard's payments step runs.
-<!-- module:billing:end -->
 - `tooling/`: shared lint and TypeScript config (`tooling/config`) and the `create-extstart` setup wizard (`tooling/create`).
 
-## Commands
+## Checks and releases
 
-```sh
-pnpm install
-pnpm create extstart   # the setup wizard: name, palette, backend, side panel, sign-in, billing, payments
-pnpm dev
-```
-
-Your product starts in `apps/extension/components/YourFeature.tsx`; names, links and store copy live in `apps/extension/site.config.ts`.
-<!-- module:billing:start -->
-What is free, limited or paid lives in `apps/extension/paywall.config.ts`.
-<!-- module:billing:end -->
-
-Before you commit: `pnpm format`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm e2e` (the extension against a real Chromium). The wizard writes `apps/extension/.env`; the variables are in the [env reference](https://extensionstart.com/docs/reference/env/).
+Before you commit: `pnpm format`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm e2e` (the extension in a real Chromium). CI runs the same on every push.
 
 To release: bump `version` in `apps/extension/wxt.config.ts`, then push a `v1.2.3` tag. `release.yml` runs CI, builds the store zips and waits for your approval before it uploads. The one-time store and GitHub setup is in `.claude/commands/prep-store-submission.md`.
 

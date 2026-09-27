@@ -1,17 +1,17 @@
 import { Toast } from "@base-ui-components/react/toast";
 import type * as React from "react";
 
-/** Wrap the app once; toasts are created via `useToast().add({...})`. */
+/** Wrap the app once, then add toasts with `useToast().add({...})`. */
 const ToastProvider = Toast.Provider;
 
-/** Returns the toast manager: `const toast = useToast(); toast.add({ title })`. */
+/** The toast manager: `const toast = useToast(); toast.add({ title })`. */
 const useToast = Toast.useToastManager;
 
 /**
  * Each toast renders as an M3 snackbar: the inverse surface, extra-small
  * corner (4px), 48px minimum, one or two lines of body-medium text and a
- * close icon button. Snackbars carry no color of their own; `type` is kept
- * for callers, not painted.
+ * close icon button. Snackbars have no color of their own, so a toast's
+ * `type` is accepted but not painted.
  */
 function ToastList() {
   const { toasts } = Toast.useToastManager();
@@ -46,7 +46,7 @@ function ToastList() {
 }
 
 interface ToasterProps {
-  /** Portal target — pass the shadow-root UI container when used in a content script. */
+  /** The portal target. In a content script, pass the shadow-root UI container. */
   container?: React.ComponentProps<typeof Toast.Portal>["container"];
 }
 

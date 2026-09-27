@@ -3,17 +3,16 @@ import Layout from "../layouts/Layout.astro";
 import { siteConfig } from "../site";
 
 /*
- * WELCOME — the first-run tour, on your website, one screen with no
- * scroll. The extension opens it on install once its
- * apps/extension/site.config.ts has
- *   urls.welcome: "https://<your-site>/welcome/"
- * (the setup wizard sets it), and the visit arrives with
- * ?v=<version>&b=<browser> (v=dev from `pnpm dev`), so the analytics you
- * add to src/layouts/Layout.astro count installs by version and browser.
- * Kept out of search results and the sitemap: it is for new users only.
+ * The first-run page: one screen, no scroll. The extension opens it on
+ * install once `urls.welcome` in apps/extension/site.config.ts is
+ * https://<your-site>/welcome/ (the setup wizard fills it in when it
+ * deploys your site). The visit carries ?v=<version>&b=<browser> (v=dev
+ * from `pnpm dev`), so analytics you add to src/layouts/Layout.astro count
+ * installs by version and browser. It stays out of search results and the
+ * sitemap. Edit the three steps below to match your extension.
  */
 
-/** The popup's first tab: tabs.home in the extension's site.config.ts. */
+/** Keep in step with `tabs.home` in apps/extension/site.config.ts. */
 const HOME_TAB = "Home";
 
 const steps = [
@@ -23,11 +22,11 @@ const steps = [
   },
   {
     title: "Open it and look around",
-    body: "The popup opens on your feature; account and settings are one tab away. Sign-in is optional until you need syncing or premium features.",
+    body: "The popup opens on your feature; account and settings are one tab away. Sign-in is optional until a feature needs an account.",
   },
   {
     title: "Make it yours",
-    body: "Theme and preferences live in the Settings tab of the popup and side panel.",
+    body: "Theme and preferences live in the Settings tab.",
   },
 ];
 

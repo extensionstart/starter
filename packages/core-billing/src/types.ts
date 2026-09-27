@@ -1,20 +1,20 @@
 /**
- * Client-side entitlement model — the extension's view of the
- * server-written customers/{uid} doc (see backend/functions/src/billing).
+ * The extension's view of the entitlements the billing webhook writes on the
+ * server (Firestore customers/{uid}, or the Supabase customers table).
  *
- * Offline grace, defined: the background mirrors the latest snapshot into
- * chrome.storage.local; while offline (or before Firestore reconnects after a
- * SW wake) hooks keep serving that last-known snapshot indefinitely — access
- * degrades gracefully instead of hard-locking. Anything that must not run on
- * a stale entitlement (credit burn, metered calls) is enforced server-side
- * against claims/Firestore, never client-side (server-authority principle).
+ * The background mirrors the latest snapshot into chrome.storage.local.
+ * While offline, or before the entitlement watcher reconnects after a
+ * worker wake, the hooks keep serving that last snapshot, so access degrades
+ * gracefully instead of locking. Anything that must not run on a stale
+ * entitlement (spending credits, metered calls) is enforced on the server,
+ * never in the extension.
  */
 
-// The `mirror:core-billing:*` blocks below are hand-copied into
-// backend/functions/src/billing/types.ts (Firebase packs that package
-// standalone — it cannot import workspace TS). This file is the source of
-// truth; backend/functions/test/type-parity.test.ts fails when the code
-// inside paired blocks drifts (comments/whitespace ignored).
+// The `mirror:core-billing:*` blocks are hand-copied into
+// backend/functions/src/billing/types.ts, because that package deploys
+// standalone and cannot import workspace TS. This file is the source of
+// truth: backend/functions/test/type-parity.test.ts fails when the code in a
+// block pair drifts (comments and whitespace may differ).
 
 // mirror:core-billing:start entitlement-status
 export type EntitlementStatus = "trialing" | "active" | "past_due" | "canceled" | "lifetime" | "refunded";
@@ -22,7 +22,7 @@ export type EntitlementStatus = "trialing" | "active" | "past_due" | "canceled" 
 
 export interface EntitlementSnapshot {
   // mirror:core-billing:start entitlement-fields
-  /** THE canonical entitlement key — mirrored into ID-token claims. */
+  /** The canonical entitlement key, also mirrored into the ID token's claims. */
   paid: boolean;
   /** Price lookup_key of the active plan, null when free. */
   plan: string | null;
@@ -31,17 +31,17 @@ export interface EntitlementSnapshot {
   currentPeriodEnd: number | null;
   cancelAtPeriodEnd: boolean;
   /**
-   * Total spendable credit balance (monthly allowance + rollover packs),
-   * decremented server-side via POST /credits/consume. null = credits not in use.
+   * The spendable credit balance (monthly allowance plus rollover packs),
+   * decremented on the server by POST /credits/consume. null = credits not in use.
    */
   creditsRemaining: number | null;
   /**
-   * Included monthly credits of the active metered plan (the CreditMeter
+   * The monthly credits included in the active metered plan (the meter's
    * denominator), reset each cycle by the invoice.paid webhook. null = no
-   * metered plan (pack-only balances render without a cap).
+   * metered plan (a pack-only balance renders without a cap).
    */
   creditsAllowance: number | null;
-  /** Server-enforced trial-once flag — drive "free trial" CTAs from this. */
+  /** The server's trial-once flag. Offer a card trial only while it is false. */
   trialUsed: boolean;
   updatedAt: number;
   // mirror:core-billing:end entitlement-fields
@@ -66,7 +66,7 @@ export const ENTITLEMENTS_STORAGE_KEY = "entitlements";
 
 const STATUSES: ReadonlySet<string> = new Set(["trialing", "active", "past_due", "canceled", "lifetime", "refunded"]);
 
-/** Defensive merge of an untrusted doc shape over the free defaults. */
+/** Reads an untrusted stored or server value as a snapshot; anything malformed falls back to the free plan's values. */
 export function normalizeSnapshot(raw: unknown): EntitlementSnapshot {
   if (typeof raw !== "object" || raw === null) return FREE_ENTITLEMENTS;
   const source = raw as Record<string, unknown>;
@@ -80,7 +80,6 @@ export function normalizeSnapshot(raw: unknown): EntitlementSnapshot {
     currentPeriodEnd: typeof source["currentPeriodEnd"] === "number" ? source["currentPeriodEnd"] : null,
     cancelAtPeriodEnd: source["cancelAtPeriodEnd"] === true,
     creditsRemaining: typeof source["creditsRemaining"] === "number" ? source["creditsRemaining"] : null,
-    // Absent on snapshots written before credits shipped — null keeps them valid.
     creditsAllowance: typeof source["creditsAllowance"] === "number" ? source["creditsAllowance"] : null,
     trialUsed: source["trialUsed"] === true,
     updatedAt: typeof source["updatedAt"] === "number" ? source["updatedAt"] : 0,
@@ -106,10 +105,8 @@ export function deriveBillingState(snapshot: EntitlementSnapshot): BillingState 
 }
 
 /**
- * One purchasable price of the provider catalog, as the background caches
- * it in storage.local.prices from GET /billing/prices. The server's copy
- * lives in backend/functions/src/billing/types.ts (mirrored block); the
- * amount is in the currency's smallest unit, the way providers store it.
+ * One purchasable price of the provider catalog, as GET /billing/prices
+ * returns it and the background caches it in storage.local.prices.
  */
 export interface CatalogPrice {
   // mirror:core-billing:start catalog-price

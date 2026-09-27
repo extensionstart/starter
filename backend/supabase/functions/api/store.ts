@@ -1,22 +1,15 @@
 /**
- * Supabase implementations of the entitlement ports (EntitlementStore +
- * ClaimsWriter) — the Postgres twin of backend/functions' firestore-store.
+ * The entitlement ports on Postgres and Supabase Auth.
  *
- * Concurrency model: every server write to customers is a compare-and-swap
- * on the row's `rev`: apply_webhook_event for a webhook event (its writes
- * and its billing_events marker in one transaction), apply_customer_txn
- * for everything else. Both retry on conflict, so webhook credit grants
- * (relative ops) can never race a concurrent /credits/consume, the same
- * guarantee the Firestore backend gets from runTransaction.
- *
- * Claims: `paid` is mirrored into auth app_metadata, which Supabase embeds
- * in the JWT on the next token refresh — the same "clients see paid without
- * a doc read" contract as Firebase custom claims.
+ * Every server write to customers is a compare-and-swap on the row's `rev`:
+ * apply_webhook_event for a webhook event (its writes and its billing_events
+ * marker in one transaction), apply_customer_txn for everything else. The
+ * callers retry on a conflict, so a webhook's credit grant and a concurrent
+ * /credits/consume never overwrite each other.
  */
 // The function's one hand-pinned npm package: supabase-js at the version
-// pnpm-lock.yaml resolves for the workspace. A bare major would pull
-// whatever is newest into every deploy and every CI check. app.ts and the
-// tests take the client type from here.
+// pnpm-lock.yaml resolves for the workspace, so a deploy never pulls a newer
+// one. app.ts and the tests take the client type from here.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.112.4";
 import { hydrateDoc, type ClaimsWriter, type EntitlementDoc, type EntitlementStore } from "./core/types.ts";
 
@@ -26,14 +19,15 @@ export function createServiceClient(): SupabaseClient {
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) {
-    throw new Error("[api] SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are not set");
+    // Supabase sets both on every deployed function; a local run needs them in the environment.
+    throw new Error("[api] SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set");
   }
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
 interface CustomerRow {
   doc: EntitlementDoc | null;
-  /** 0 = row does not exist yet (apply_customer_txn insert branch). */
+  /** 0 when the row does not exist yet: the write inserts it. */
   rev: number;
 }
 
@@ -43,7 +37,7 @@ export async function readCustomer(supabase: SupabaseClient, uid: string): Promi
   return data === null ? { doc: null, rev: 0 } : { doc: hydrateDoc(data.doc), rev: data.rev };
 }
 
-/** One conditional write via the RPC; false = rev conflict, caller retries. */
+/** One conditional write. false on a rev conflict: read again and retry. */
 export async function applyCustomerTxn(
   supabase: SupabaseClient,
   uid: string,
@@ -62,7 +56,8 @@ export async function applyCustomerTxn(
   return data === true;
 }
 
-const MAX_CAS_RETRIES = 5;
+/** How often a compare-and-swap reads again after a conflict before it gives up. */
+export const MAX_CAS_RETRIES = 5;
 
 export function createSupabaseEntitlementStore(supabase: SupabaseClient): EntitlementStore {
   return {
@@ -84,7 +79,7 @@ export function createSupabaseEntitlementStore(supabase: SupabaseClient): Entitl
         if (error) throw new Error(`[api] apply_webhook_event failed: ${error.message}`);
         if (data === "duplicate") return null;
         if (data === "applied") return planned.map(({ uid, doc }) => ({ uid, doc }));
-        // "conflict": a concurrent write moved a rev since the read; read again.
+        // "conflict": a concurrent write moved a rev since the read.
       }
       throw new Error(`[api] webhook event ${eventId} kept conflicting`);
     },
@@ -93,6 +88,8 @@ export function createSupabaseEntitlementStore(supabase: SupabaseClient): Entitl
 
 export function createSupabaseClaimsWriter(supabase: SupabaseClient): ClaimsWriter {
   return {
+    // Into app_metadata, merged over what is there. Supabase puts it in the
+    // JWT on the next token refresh.
     async setPaid(uid, paid) {
       const { data, error } = await supabase.auth.admin.getUserById(uid);
       if (error) throw new Error(`[api] getUserById failed: ${error.message}`);

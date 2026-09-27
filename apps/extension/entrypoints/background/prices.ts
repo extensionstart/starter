@@ -1,14 +1,11 @@
 /**
- * The plan picker's prices: the single writer of storage.local.prices.
- *
- * Amounts live in the provider, never in the bundle: GET /billing/prices
- * (public, no token) returns every purchasable price by lookup key, and
- * this module caches it. The cache warms on install and browser start;
- * after that the picker's `billingPrices` refetches it only when it is
- * older than an hour, and the UI renders the cached amounts until the fresh
- * ones land (stale-while-revalidate). No alarm: prices matter at the moment
- * someone decides. Both stacks serve the route, so this lives outside
- * `#backend`.
+ * The plan picker's prices, and the single writer of storage.local.prices.
+ * Amounts live in the payment provider, never in the bundle: the public
+ * GET /billing/prices returns every purchasable price by lookup key, and this
+ * module caches the answer. The cache warms on install and browser start; the
+ * picker's `billingPrices` message refetches it when it is over an hour old,
+ * and the picker shows the cached amounts meanwhile. No alarm: prices only
+ * matter while someone is choosing a plan.
  */
 import {
   fetchPrices,
@@ -18,8 +15,8 @@ import {
   type PricesCache,
 } from "@extensionstart/core-billing";
 import { onMessage } from "@/utils/messaging";
+import { API_URL } from "@/utils/urls";
 
-const API_URL = import.meta.env.WXT_API_URL;
 const PREMIUM_ENABLED = import.meta.env.WXT_PREMIUM === "true";
 
 let inFlight: Promise<void> | null = null;
@@ -40,12 +37,16 @@ function refreshPrices(): Promise<void> {
   return inFlight;
 }
 
-// Registered at top level: the first picker open after an install or a
-// browser start finds the amounts already cached.
+// At the top level: the first picker open after an install or a browser
+// start finds the amounts already cached.
 browser.runtime.onInstalled.addListener(() => void refreshPrices());
 browser.runtime.onStartup.addListener(() => void refreshPrices());
 
 onMessage("billingPrices", async () => {
+  if (!API_URL) {
+    console.warn("[billing] WXT_API_URL is not set, so the plan picker has no prices. Deploy the backend and set it.");
+    return;
+  }
   const stored = await browser.storage.local.get(PRICES_STORAGE_KEY);
   if (isPricesCacheStale(normalizePricesCache(stored[PRICES_STORAGE_KEY]))) await refreshPrices();
 });

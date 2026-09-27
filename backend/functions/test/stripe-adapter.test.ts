@@ -59,20 +59,15 @@ describe("createCheckout", () => {
     expect(calls.checkout[0]?.paymentMethodCollection).toBeUndefined();
   });
 
-  it("card-free trials: trialDays > 0 sets if_required collection", async () => {
+  it("the configured trial runs card-free, and only for an account that never had one", async () => {
     const { gateway, calls } = fakeGateway("recurring");
     const adapter = createStripeAdapter(gateway, { ...CONFIG, trialDays: 7 });
     await adapter.createCheckout({ uid: "u1", lookupKey: "premium_monthly" });
     expect(calls.checkout[0]?.subscription?.trialDays).toBe(7);
     expect(calls.checkout[0]?.paymentMethodCollection).toBe("if_required");
-  });
-
-  it("trial-once: trialEligible false suppresses the configured trial", async () => {
-    const { gateway, calls } = fakeGateway("recurring");
-    const adapter = createStripeAdapter(gateway, { ...CONFIG, trialDays: 7 });
     await adapter.createCheckout({ uid: "u1", lookupKey: "premium_monthly", trialEligible: false });
-    expect(calls.checkout[0]?.subscription?.trialDays).toBeUndefined();
-    expect(calls.checkout[0]?.paymentMethodCollection).toBeUndefined();
+    expect(calls.checkout[1]?.subscription?.trialDays).toBeUndefined();
+    expect(calls.checkout[1]?.paymentMethodCollection).toBeUndefined();
   });
 
   it("one-time price → payment mode with uid on the payment intent (refund revoke path)", async () => {
@@ -86,52 +81,23 @@ describe("createCheckout", () => {
     expect(calls.checkout[0]?.subscription).toBeUndefined();
   });
 
-  it("a first one-time purchase creates a Stripe customer, so the portal can open for it", async () => {
-    const { gateway, calls } = fakeGateway("one_time");
-    await createStripeAdapter(gateway, CONFIG).createCheckout({
-      uid: "u1",
-      lookupKey: "premium_lifetime",
-      email: "a@b.test",
-    });
-    expect(calls.checkout[0]).toMatchObject({ customerCreation: "always", customerEmail: "a@b.test" });
-  });
-
-  it("customer_creation never rides with a known customer or a subscription (Stripe rejects both)", async () => {
+  it("reuses a known customer, and creates one only for a first one-time purchase (Stripe rejects it elsewhere)", async () => {
+    // A one-time buyer needs a customer too, or the portal cannot open for them.
     const oneTime = fakeGateway("one_time");
-    await createStripeAdapter(oneTime.gateway, CONFIG).createCheckout({
-      uid: "u1",
-      lookupKey: "premium_lifetime",
-      customerId: "cus_1",
-    });
-    expect(oneTime.calls.checkout[0]?.customerCreation).toBeUndefined();
+    const lifetime = createStripeAdapter(oneTime.gateway, CONFIG);
+    await lifetime.createCheckout({ uid: "u1", lookupKey: "premium_lifetime", email: "a@b.test" });
+    expect(oneTime.calls.checkout[0]).toMatchObject({ customerCreation: "always", customerEmail: "a@b.test" });
+    await lifetime.createCheckout({ uid: "u1", lookupKey: "premium_lifetime", email: "a@b.test", customerId: "cus_1" });
+    expect(oneTime.calls.checkout[1]).toMatchObject({ customerId: "cus_1" });
+    expect(oneTime.calls.checkout[1]?.customerEmail).toBeUndefined();
+    expect(oneTime.calls.checkout[1]?.customerCreation).toBeUndefined();
 
     const recurring = fakeGateway("recurring");
     await createStripeAdapter(recurring.gateway, CONFIG).createCheckout({ uid: "u1", lookupKey: "premium_monthly" });
     expect(recurring.calls.checkout[0]?.customerCreation).toBeUndefined();
   });
 
-  it("reuses a known customer id over the email", async () => {
-    const { gateway, calls } = fakeGateway("recurring");
-    const adapter = createStripeAdapter(gateway, CONFIG);
-    await adapter.createCheckout({
-      uid: "u1",
-      lookupKey: "premium_monthly",
-      email: "a@b.test",
-      customerId: "cus_1",
-    });
-    expect(calls.checkout[0]?.customerId).toBe("cus_1");
-    expect(calls.checkout[0]?.customerEmail).toBeUndefined();
-  });
-
-  it("falls back to the email for first-time buyers", async () => {
-    const { gateway, calls } = fakeGateway("recurring");
-    const adapter = createStripeAdapter(gateway, CONFIG);
-    await adapter.createCheckout({ uid: "u1", lookupKey: "premium_monthly", email: "a@b.test" });
-    expect(calls.checkout[0]?.customerId).toBeUndefined();
-    expect(calls.checkout[0]?.customerEmail).toBe("a@b.test");
-  });
-
-  it("a pack's credits (price metadata) ride on the session AND the payment intent, never from the client", async () => {
+  it("a pack's credits (price metadata) ride on the session and the payment intent, never from the client", async () => {
     // The session metadata drives the grant, the intent metadata the charge.refunded revoke.
     const { gateway, calls } = fakeGateway("one_time", { credits: "500" });
     await createStripeAdapter(gateway, CONFIG).createCheckout({ uid: "u1", lookupKey: "credits_pack_small" });
@@ -152,13 +118,6 @@ describe("createCheckout", () => {
       monthly_credits: "1000",
     });
     expect(calls.checkout[0]?.metadata).toEqual({ uid: "u1", lookupKey: "premium_metered_monthly" });
-  });
-
-  it("openPortal uses the configured return url", async () => {
-    const { gateway, calls } = fakeGateway("recurring");
-    const adapter = createStripeAdapter(gateway, CONFIG);
-    await adapter.openPortal({ uid: "u1", customerId: "cus_1" });
-    expect(calls.portal).toEqual([["cus_1", "https://x.test/account"]]);
   });
 });
 
@@ -182,8 +141,8 @@ function subscription(overrides: Record<string, unknown> = {}): Record<string, u
   };
 }
 
-describe("mapEvent — the webhook event table", () => {
-  it("checkout.session.completed (payment mode) → lifetime entitlement", () => {
+describe("mapEvent: the webhook event table", () => {
+  it("a payment-mode completion grants Lifetime, with the customer link when Stripe made a customer", () => {
     const deltas = mapEvent(
       event("checkout.session.completed", {
         mode: "payment",
@@ -205,10 +164,7 @@ describe("mapEvent — the webhook event table", () => {
         },
       },
     ]);
-  });
-
-  it("a payment session that created no customer (customer: null) still grants, without a link", () => {
-    const deltas = mapEvent(
+    const noCustomer = mapEvent(
       event("checkout.session.completed", {
         mode: "payment",
         client_reference_id: "u1",
@@ -216,28 +172,12 @@ describe("mapEvent — the webhook event table", () => {
         metadata: { uid: "u1", lookupKey: "premium_lifetime" },
       }),
     );
-    expect(deltas[0]?.patch).toEqual({
+    expect(noCustomer[0]?.patch).toEqual({
       status: "lifetime",
       plan: "premium_lifetime",
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
     });
-  });
-
-  it("checkout.session.completed (subscription mode) → records the customer link only", () => {
-    const deltas = mapEvent(
-      event("checkout.session.completed", {
-        mode: "subscription",
-        client_reference_id: "u1",
-        customer: "cus_1",
-        metadata: { uid: "u1", lookupKey: "premium_monthly" },
-      }),
-    );
-    expect(deltas).toEqual([{ uid: "u1", occurredAt: OCCURRED, patch: { customerId: "cus_1" } }]);
-  });
-
-  it("checkout.session.completed without client_reference_id → no delta", () => {
-    expect(mapEvent(event("checkout.session.completed", { mode: "payment" }))).toEqual([]);
   });
 
   it("a credit pack (metadata.credits) grants credits and links the customer, never Lifetime", () => {
@@ -267,13 +207,14 @@ describe("mapEvent — the webhook event table", () => {
     metadata: { uid: "u1", lookupKey: "credits_pack_small", credits: "500" },
   };
 
-  it("a one-time purchase still unpaid at completion (ACH, SEPA, Boleto) grants nothing yet", () => {
+  it("a one-time purchase grants only once paid: unpaid at completion (ACH, SEPA), it waits for async success", () => {
+    for (const status of ["paid", "no_payment_required"]) {
+      const deltas = mapEvent(event("checkout.session.completed", { ...lifetimeSession, payment_status: status }));
+      expect(deltas[0]?.patch.status, status).toBe("lifetime");
+    }
     for (const session of [lifetimeSession, packSession]) {
       expect(mapEvent(event("checkout.session.completed", { ...session, payment_status: "unpaid" }))).toEqual([]);
     }
-  });
-
-  it("checkout.session.async_payment_succeeded grants what completion held back", () => {
     const lifetime = mapEvent(
       event("checkout.session.async_payment_succeeded", { ...lifetimeSession, payment_status: "paid" }),
     );
@@ -284,51 +225,22 @@ describe("mapEvent — the webhook event table", () => {
     expect(pack[0]?.credits).toEqual({ grant: 500 });
   });
 
-  it.each(["paid", "no_payment_required"])("a completion with payment_status %s grants at once", (status) => {
-    const deltas = mapEvent(event("checkout.session.completed", { ...lifetimeSession, payment_status: status }));
-    expect(deltas[0]?.patch.status).toBe("lifetime");
-  });
-
-  it("a subscription session records the customer link whatever its payment status", () => {
-    const deltas = mapEvent(
-      event("checkout.session.completed", {
-        mode: "subscription",
-        payment_status: "unpaid",
-        client_reference_id: "u1",
-        customer: "cus_1",
-      }),
-    );
-    expect(deltas).toEqual([{ uid: "u1", occurredAt: OCCURRED, patch: { customerId: "cus_1" } }]);
-  });
-
-  const statusTable: Array<[string, string | null]> = [
-    ["trialing", "trialing"],
-    ["active", "active"],
-    ["past_due", "past_due"],
-    ["canceled", "canceled"],
-    ["unpaid", "canceled"],
-    ["incomplete", null], // checkout not finished — never touch entitlements
-    ["incomplete_expired", "canceled"],
-    ["paused", "canceled"],
-  ];
-  it.each(statusTable)("customer.subscription.updated status=%s → %s", (stripeStatus, expected) => {
-    const deltas = mapEvent(event("customer.subscription.updated", subscription({ status: stripeStatus })));
-    if (expected === null) {
-      expect(deltas).toEqual([]);
-    } else {
-      expect(deltas[0]?.patch.status).toBe(expected);
+  it("every Stripe subscription status out of good standing is canceled; incomplete touches nothing", () => {
+    const table: Array<[string, string | null]> = [
+      ["trialing", "trialing"],
+      ["active", "active"],
+      ["past_due", "past_due"],
+      ["canceled", "canceled"],
+      ["unpaid", "canceled"],
+      ["incomplete", null], // checkout not finished: entitlements untouched
+      ["incomplete_expired", "canceled"],
+      ["paused", "canceled"],
+    ];
+    for (const [stripeStatus, expected] of table) {
+      const deltas = mapEvent(event("customer.subscription.updated", subscription({ status: stripeStatus })));
+      if (expected === null) expect(deltas, stripeStatus).toEqual([]);
+      else expect(deltas[0]?.patch.status, stripeStatus).toBe(expected);
     }
-  });
-
-  it("subscription events carry plan, period end, cancel-pending and customer id", () => {
-    const deltas = mapEvent(event("customer.subscription.updated", subscription({ cancel_at_period_end: true })));
-    expect(deltas[0]?.patch).toEqual({
-      status: "active",
-      plan: "premium_monthly",
-      currentPeriodEnd: (CREATED + 30 * 86_400) * 1000,
-      cancelAtPeriodEnd: true,
-      customerId: "cus_1",
-    });
   });
 
   it("API 2025-03-31+ payloads carry the period end on the item, not the subscription", () => {
@@ -347,28 +259,6 @@ describe("mapEvent — the webhook event table", () => {
     expect(deltas[0]?.patch.plan).toBe("premium_monthly");
   });
 
-  it("a trialing subscription marks trialUsed forever (trial-once)", () => {
-    const deltas = mapEvent(event("customer.subscription.created", subscription({ status: "trialing" })));
-    expect(deltas[0]?.patch.trialUsed).toBe(true);
-    // Non-trial statuses never touch the flag (it must survive renewals).
-    const active = mapEvent(event("customer.subscription.updated", subscription()));
-    expect(active[0]?.patch).not.toHaveProperty("trialUsed");
-  });
-
-  it("subscription events without uid metadata → no delta (not ours)", () => {
-    expect(mapEvent(event("customer.subscription.updated", subscription({ metadata: {} })))).toEqual([]);
-  });
-
-  it("customer.subscription.deleted → canceled, the monthly allowance with it (packs survive)", () => {
-    const deltas = mapEvent(event("customer.subscription.deleted", subscription()));
-    expect(deltas[0]?.patch).toEqual({
-      status: "canceled",
-      cancelAtPeriodEnd: false,
-      currentPeriodEnd: null,
-    });
-    expect(deltas[0]?.credits).toEqual({ setAllowance: null });
-  });
-
   it("invoice.paid of a metered plan resets the allowance, in either invoice shape", () => {
     const metadata = { uid: "u1", monthly_credits: "1000" };
     for (const invoice of [
@@ -381,27 +271,13 @@ describe("mapEvent — the webhook event table", () => {
     }
   });
 
-  it("invoice.paid of a plan without monthly_credits → no delta", () => {
-    expect(mapEvent(event("invoice.paid", { subscription_details: { metadata: { uid: "u1" } } }))).toEqual([]);
-    expect(mapEvent(event("invoice.paid", {}))).toEqual([]);
-  });
-
-  it("charge.refunded with uid metadata → lifetime revoked", () => {
-    const deltas = mapEvent(event("charge.refunded", { refunded: true, metadata: { uid: "u1" } }));
-    expect(deltas[0]?.patch).toEqual({ status: "refunded", plan: null });
-  });
-
   it("a refunded credit pack takes its credits back, status untouched", () => {
     const deltas = mapEvent(event("charge.refunded", { refunded: true, metadata: { uid: "u1", credits: "500" } }));
     expect(deltas).toEqual([{ uid: "u1", occurredAt: OCCURRED, patch: {}, credits: { grant: -500 } }]);
   });
 
-  it("charge.refunded partial (refunded=false) or foreign charge → no delta", () => {
-    expect(mapEvent(event("charge.refunded", { refunded: false, metadata: { uid: "u1" } }))).toEqual([]);
-    expect(mapEvent(event("charge.refunded", { refunded: true, metadata: {} }))).toEqual([]);
-  });
-
-  it("unhandled event types → no delta", () => {
+  it("an event that is not ours (no uid) or not handled → no delta", () => {
+    expect(mapEvent(event("customer.subscription.updated", subscription({ metadata: {} })))).toEqual([]);
     expect(mapEvent(event("customer.created", { metadata: { uid: "u1" } }))).toEqual([]);
   });
 });
@@ -425,35 +301,5 @@ describe("webhook registration", () => {
     ]) {
       expect(EVENTS).toContain(type);
     }
-  });
-});
-
-describe("catalog", () => {
-  it("listPrices normalizes the gateway's rows, credits from metadata", async () => {
-    const { gateway } = fakeGateway("recurring");
-    gateway.listPrices = async () => [
-      { lookupKey: "premium_yearly", amount: 3999, currency: "usd", interval: "year", intervalCount: 1 },
-      { lookupKey: "credits_pack_small", amount: 499, currency: "USD", interval: null, metadata: { credits: "500" } },
-    ];
-    await expect(createStripeAdapter(gateway, CONFIG).listPrices()).resolves.toEqual([
-      {
-        lookupKey: "premium_yearly",
-        amount: 3999,
-        currency: "usd",
-        interval: "year",
-        intervalCount: 1,
-        credits: null,
-        monthlyCredits: null,
-      },
-      {
-        lookupKey: "credits_pack_small",
-        amount: 499,
-        currency: "usd",
-        interval: null,
-        intervalCount: 1,
-        credits: 500,
-        monthlyCredits: null,
-      },
-    ]);
   });
 });

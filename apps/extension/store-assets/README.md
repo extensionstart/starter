@@ -25,7 +25,7 @@ Each 1280×800 screenshot is a headline, a subline and a browser frame with
 a slot for a real UI capture. Until you provide one, the slot shows the
 file name it waits for (fine for drafts, not for a real listing).
 
-1. Capture the real UI: the popup, the side panel, or the status card on a
+1. Capture the real UI: the popup, or your on-page UI on a
    page (`page.screenshot()` in a Playwright script works too).
 2. Save it as `store-assets/shots/<name>.png`: `hero.png`, `auth.png`,
    `paywall.png`, `onpage.png`, `settings.png`. The marquee tile uses

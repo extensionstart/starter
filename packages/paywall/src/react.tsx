@@ -1,19 +1,18 @@
 /**
- * Paywall UI — four pieces that all read the same background-written
- * snapshot, so they never disagree with the engine:
+ * The paywall UI. Four pieces read the same background-written snapshot, so
+ * they never disagree with the engine:
  *
  * - <Paywall />     the sign-in wall a signed-out user meets, in copy.ts's words
- * - <LockBadge />   a lock and "Pro" inside a control while its feature is locked
+ * - <LockBadge />   a lock and the plan name inside a control while its feature is locked
  * - <UsageMeter />  "3/5 today" and a progress line inside a control, or the credit balance
  * - <TrialBanner /> the countdown before a no-card trial ends
  *
  * The wall, LockBadge and TrialBanner say the paid plan's name ("Pro" by
  * default); <PaidPlanNameProvider> at a surface's root sets it once.
  *
- * Shadow-safe by construction: the wall is a `Modal`, a fixed-position
- * overlay in the local tree, no portals. The same markup renders in the
- * popup, the side panel and content-script shadow roots, and a popup grows
- * to fit it.
+ * The wall is a `Modal`, a fixed overlay in the local tree with no portal,
+ * so the same markup works in the popup, the side panel and a content
+ * script's shadow root, and a popup grows to fit it.
  */
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, DialogBody, Modal, cn } from "@extensionstart/ui";
@@ -22,15 +21,13 @@ import { daysUntil, type Access, type FeatureAccess, type Plan, type Wall } from
 import { paywallCopy } from "./copy";
 import { accessSource, paywallSource } from "./storage";
 
-/* ---------------- the paid plan's name ---------------- */
-
 const PaidPlanNameContext = createContext("Pro");
 
 /**
- * Names the paid plan in every default string of this module: the walls
- * ("Upgrade to Pro"), LockBadge, and TrialBanner. Wrap each surface
- * root once (the extension passes siteConfig.pricing.paidPlanName); without
- * a provider it is "Pro".
+ * Names the paid plan in every string of this module: the walls ("Upgrade
+ * to Pro"), LockBadge and TrialBanner. Wrap each surface's root once (the
+ * extension passes siteConfig.pricing.paidPlanName); without a provider the
+ * name is "Pro".
  */
 export function PaidPlanNameProvider({ name, children }: { name: string; children: ReactNode }) {
   return <PaidPlanNameContext.Provider value={name}>{children}</PaidPlanNameContext.Provider>;
@@ -41,14 +38,12 @@ export function usePaidPlanName(): string {
   return useContext(PaidPlanNameContext);
 }
 
-/* ---------------- hooks ---------------- */
-
-/** The full Access snapshot (null until the background has written one). */
+/** The full Access snapshot, or null until the background has written one. */
 function useAccess(): Access | null {
   return useSyncExternalStore(accessSource.subscribe, accessSource.getSnapshot);
 }
 
-/** The active wall for this browser profile, streamed from storage.local. */
+/** The active wall for this browser profile. The caller decides whether its `origin` belongs on this surface. */
 export function usePaywall(): Wall | null {
   return useSyncExternalStore(paywallSource.subscribe, paywallSource.getSnapshot);
 }
@@ -61,6 +56,7 @@ export interface PlanView extends Plan {
 
 const FREE_PLAN: Plan = { plan: "free", source: "free", trialEndsAt: null, trialNoticeAt: null, trialEnded: false };
 
+/** The user's plan and trial. Reads as the free plan, with `loading`, until the background has written a snapshot. */
 export function usePlan(): PlanView {
   const access = useAccess();
   const plan = access ?? FREE_PLAN;
@@ -86,14 +82,15 @@ const OPEN: FeatureAccess = {
   reason: null,
 };
 
-/** Render-time view of one feature: `const { locked, remaining, limit } = useFeature("summarize")`. */
+/**
+ * One feature's access for rendering: `const { locked, remaining, limit } = useFeature("summarize")`.
+ * An id the config does not list reads as open, like the engine treats it.
+ */
 export function useFeature(feature: string): FeatureView {
   const access = useAccess();
   const entry = access?.features[feature] ?? OPEN;
   return { ...entry, locked: !entry.allowed, loading: access === null };
 }
-
-/* ---------------- Paywall (the sign-in wall) ---------------- */
 
 interface PaywallProps {
   /** A wall with reason "signin": every paywall a signed-out user meets. */
@@ -136,17 +133,15 @@ export function Paywall({ wall, onSignIn, onDismiss, busy = false, error = null,
   );
 }
 
-/* ---------------- LockBadge ---------------- */
-
 interface LockBadgeProps {
   feature: string;
   className?: string;
 }
 
 /**
- * A lock and the paid plan's name ("Pro") inside a control, shown only
- * while a Pro feature is locked for this user. A spent allowance or a short
- * credit balance is not a Pro lock: UsageMeter says those.
+ * A lock and the paid plan's name inside a control, shown only while a
+ * "pro" feature is locked for this user. A spent allowance or a short
+ * credit balance is not that kind of lock: UsageMeter shows those.
  */
 export function LockBadge({ feature, className }: LockBadgeProps) {
   const { kind, locked, loading } = useFeature(feature);
@@ -172,15 +167,13 @@ export function LockBadge({ feature, className }: LockBadgeProps) {
   );
 }
 
-/* ---------------- UsageMeter ---------------- */
-
 interface UsageMeterProps {
   /**
-   * A limited or credits feature, for the right edge of the control that
-   * runs it: a count ("3/5 today") plus a progress line along the control's
-   * bottom edge, so give that control `relative overflow-hidden`; a credits
-   * feature shows its cost per use ("1 credit"). Omit it for the credit
-   * balance.
+   * A limited or credits feature, shown at the right edge of the control
+   * that runs it. A limited feature gets a count ("3/5 today") and a
+   * progress line along the control's bottom edge, so give that control
+   * `relative overflow-hidden`. A credits feature shows its cost per use
+   * ("1 credit"). Omit it to show the credit balance.
    */
   feature?: string;
   className?: string;
@@ -231,8 +224,8 @@ function Bar({
  * inside its control. Without a feature, the credit balance: "120 / 1,000"
  * against a monthly allowance, or "500 left" for packs alone, which have no
  * cap to measure against. Renders nothing when there is no limit to show
- * (Pro, a free feature, credits not in use). Never gate the meter itself:
- * users must always see what they are spending.
+ * (the paid plan, a free feature, credits not in use). Never gate the meter
+ * itself: users must always see what they are spending.
  */
 export function UsageMeter({ feature, className }: UsageMeterProps) {
   const access = useAccess();
@@ -318,19 +311,17 @@ export function UsageMeter({ feature, className }: UsageMeterProps) {
   );
 }
 
-/* ---------------- TrialBanner ---------------- */
-
 interface TrialBannerProps {
-  /** Checkout / plans. */
+  /** Opens the plans (the "Keep <plan name>" button). */
   onAction: () => void;
   className?: string;
 }
 
 /**
- * Countdown from `trial.notice` days before a no-card trial ends. Dismissible
- * for the life of this surface; comes back on the next open. The trial end
- * itself is handled by the engine (features fall back to their free value,
- * nothing user-created is locked).
+ * The countdown shown from `trial.notice` days before a no-card trial ends.
+ * Its X hides it until the surface opens again. The engine handles the end
+ * itself: features fall back to their free rule, and nothing user-created
+ * is locked.
  */
 export function TrialBanner({ onAction, className }: TrialBannerProps) {
   const plan = usePlan();

@@ -11,7 +11,8 @@ import { siteConfig } from "../site";
  * file only to change the page's structure. Sections with no content
  * (no plans, no reviews) are left out.
  */
-const { hero, proof, stage, steps, features, pricing, reviews, faq, cta, urls } = siteConfig;
+const { hero, proof, stage, steps, features, reviews, faq, cta, urls } = siteConfig;
+const { pricing } = siteConfig; // module:billing
 const hasRating = proof.rating !== "" && proof.ratingCount !== "";
 const browserList = new Intl.ListFormat("en", { style: "long", type: "conjunction" }).formatToParts(
   siteConfig.browsers,
@@ -224,7 +225,7 @@ const sketchLine = "block h-1.5 rounded-full bg-neutral-200 dark:bg-neutral-700"
               ]}
             >
               <div class:list={["px-2 pt-2 md:pt-0", index % 2 === 0 ? "md:pr-2 md:pl-5" : "md:order-2 md:pr-5 md:pl-2"]}>
-                <span class:list={["plan-chip", item.paid && "plan-chip-paid"]}>{item.plan}</span>
+                {item.plan && <span class:list={["plan-chip", item.paid && "plan-chip-paid"]}>{item.plan}</span>}
                 <h3 class="mt-4 text-[1.75rem] leading-[1.08] tracking-[-0.03em] text-balance text-neutral-950 sm:text-[2.125rem] dark:text-neutral-200">
                   {item.title}
                 </h3>
@@ -251,6 +252,7 @@ const sketchLine = "block h-1.5 rounded-full bg-neutral-200 dark:bg-neutral-700"
     )
   }
 
+  {/* module:billing:start */}
   {
     pricing.plans.length > 0 && (
       <section id="pricing" class="mx-auto w-full max-w-6xl scroll-mt-20 px-4 pt-24 sm:px-6 sm:pt-34">
@@ -312,6 +314,7 @@ const sketchLine = "block h-1.5 rounded-full bg-neutral-200 dark:bg-neutral-700"
       </section>
     )
   }
+  {/* module:billing:end */}
 
   {
     reviews.length > 0 && (

@@ -1,33 +1,31 @@
 # Supabase backend
 
-The Supabase twin of `backend/functions`: the same Hono API on an Edge
-Function, Postgres instead of Firestore, auth `app_metadata` instead of
-custom claims. The extension talks to either backend through the same
-routes; entitlements stay server-written only (webhook path), exactly like
-the Firestore rules contract.
+The kit's Hono API as a Supabase Edge Function: Postgres for storage, auth
+`app_metadata` for claims. The extension talks to it through the same
+routes on every stack; entitlements stay server-written only (the webhook
+path), and row security keeps every purchasable field out of client reach.
 
 ## Layout
 
-- `functions/api/` — the Edge Function. `app.ts` wires the routes to
-  Supabase and adds the checkout return pages (a factory: the client and
-  secrets come in from `index.ts`, which starts the function); `store.ts`
-  implements the EntitlementStore/ClaimsWriter ports on Postgres + auth
-  admin, and pins the one npm package the function names by hand
+- `functions/api/`: the Edge Function. `app.ts` wires the routes to
+  Supabase and adds the checkout return pages (a factory: `index.ts`, which
+  starts the function, passes it the client and the secrets); `store.ts`
+  implements the EntitlementStore and ClaimsWriter ports on Postgres and
+  auth admin, and pins the one npm package the function names by hand
   (supabase-js).
-- `functions/api/core/` — the routes both backends serve (`routes.ts`, a
+- `functions/api/core/`: the routes both backends serve (`routes.ts`, a
   Hono app over small ports: token check, entitlement store, credit spend,
-  usage, sign-out), and the billing and gate modules, the payment
-  providers included; `functions/api/return-pages.ts` holds the checkout
-  return pages.
-- `tests/` — the routes on this stack's wiring and the store against an
+  usage, sign-out), and the billing and gate modules with the payment
+  providers; `functions/api/return-pages.ts` holds the checkout return pages.
+- `tests/`: the routes on this stack's wiring, the store against an
   in-memory client that follows the migrations' compare-and-swap rules, and
-  the gateway's signature check: `DENO_NO_PACKAGE_JSON=1 deno test
-  backend/supabase/tests` from the repo root (CI runs it). Outside
+  the gateway's signature check. Run `DENO_NO_PACKAGE_JSON=1 deno test
+  backend/supabase/tests` from the repo root (CI runs it). They sit outside
   `functions/api/`, so a deploy never uploads them.
-- `migrations/` — schema, row security, and the RPCs
-  (`apply_webhook_event`, a webhook event's writes committed with its
-  dedupe marker; `apply_customer_txn`, the compare-and-swap writer;
-  `increment_usage`).
+- `migrations/`: the schema, row security, and the RPCs
+  (`apply_webhook_event` commits a webhook event's writes with its dedupe
+  marker, `apply_customer_txn` is the compare-and-swap writer, and
+  `increment_usage` adds to the usage counters).
 <!-- module:backend-firebase:start -->
 
 While the Firebase backend ships too, `functions/api/core/` and
@@ -69,15 +67,15 @@ the function serves itself (`…/functions/v1/api/return/success`,
 `/return/cancel`, `/return/portal`); set BILLING_SUCCESS_URL,
 BILLING_CANCEL_URL, or BILLING_PORTAL_RETURN_URL to send users to your own
 site instead. The API base URL is
-`https://<project-ref>.supabase.co/functions/v1/api` — set it as
+`https://<project-ref>.supabase.co/functions/v1/api`: set it as
 `WXT_API_URL` in the extension env. Point the Stripe webhook at
 `…/functions/v1/api/billing/webhook` with the events in
 `backend/payments/stripe/webhook.mjs`; the provider seed scripts live in
 `backend/payments` for both stacks (`STRIPE_SECRET_KEY=… node
 backend/payments/stripe/seed-products.mjs` from the repo root).
 
-Dropped the billing module? `supabase secrets set BILLING_DISABLED=true`
-and deploy without any provider secrets.
+A free extension (no billing module): `supabase secrets set
+BILLING_DISABLED=true`, and no provider secrets are needed.
 
 ## Extension-side auth
 
@@ -94,10 +92,10 @@ anonymous sign-ins and manual linking, and add the extension's
 ## Extension build
 
 `WXT_BACKEND=supabase pnpm build` in apps/extension produces the Supabase
-build: the `#backend` alias (wxt.config.ts) swaps the background wiring at
-build time, so the Firebase SDK never enters this stack's bundle. The
-supabase modules mirror the firebase trio behind the same message protocol
-and storage keys — surfaces cannot tell the stacks apart. Entitlements and
+build: the `#backend` alias (wxt.config.ts) picks the background wiring at
+build time, so no other stack's SDK enters this bundle. The Supabase
+modules speak the same message protocol and storage keys as every stack's,
+so no surface can tell the stacks apart. Entitlements and
 broadcasts stream over Realtime (the migration adds both tables to the
 `supabase_realtime` publication), with a catch-up fetch on every
 resubscribe so state written while the service worker slept lands on wake.

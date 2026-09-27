@@ -1,11 +1,9 @@
 /**
- * The contract every BillingAdapter must pass. Each provider's adapter
- * runs this suite through a binding that encodes canonical lifecycle
- * events into its webhook format.
- *
- * The suite drives the full server pipeline — handleWebhook (signature
- * verify + mapping) → processWebhookResult (dedupe, stale-guard, claims) —
- * and asserts the resulting entitlement states, not adapter internals.
+ * The contract every BillingAdapter must pass. Each provider runs it
+ * through a binding that encodes the canonical events below in its own
+ * webhook format. Every event goes through handleWebhook (verification and
+ * mapping) and processWebhookResult (dedupe, stale guard, claims), and the
+ * suite asserts the resulting entitlements, not the adapter's internals.
  */
 import { describe, expect, it } from "vitest";
 import { processWebhookResult } from "../src/billing/entitlements.js";
@@ -137,21 +135,7 @@ export function runBillingAdapterContract(name: string, makeBinding: () => Adapt
       expect(h.docs.get("u3")).toMatchObject({ creditsAllowance: 1000, creditsRemaining: 1000 });
     });
 
-    it("past_due retains access (grace)", async () => {
-      const h = createHarness(makeBinding());
-      await h.deliver({
-        kind: "subscriptionStatus",
-        uid: "u1",
-        customerId: "c1",
-        status: "past_due",
-        plan: "premium_monthly",
-        eventId: "e1",
-        at: T,
-      });
-      expect(h.docs.get("u1")).toMatchObject({ paid: true, status: "past_due" });
-    });
-
-    it("the monthly allowance lasts only while the subscription is in good standing", async () => {
+    it("past_due keeps access and the allowance (grace); out of good standing loses both", async () => {
       const h = createHarness(makeBinding());
       const status = (status: "past_due" | "paused", eventId: string, at: number): CanonicalEvent => ({
         kind: "subscriptionStatus",
@@ -171,7 +155,12 @@ export function runBillingAdapterContract(name: string, makeBinding: () => Adapt
         at: T,
       });
       await h.deliver(status("past_due", "e2", T + MIN));
-      expect(h.docs.get("u3")).toMatchObject({ creditsAllowance: 1000, creditsRemaining: 1000 });
+      expect(h.docs.get("u3")).toMatchObject({
+        paid: true,
+        status: "past_due",
+        creditsAllowance: 1000,
+        creditsRemaining: 1000,
+      });
       await h.deliver(status("paused", "e3", T + 2 * MIN));
       expect(h.docs.get("u3")).toMatchObject({ paid: false, creditsAllowance: null, creditsRemaining: 0 });
     });
@@ -301,21 +290,17 @@ export function runBillingAdapterContract(name: string, makeBinding: () => Adapt
       );
     });
 
-    it("rejects a bad signature", async () => {
+    it("rejects a bad signature, and a missing one as the caller's fault", async () => {
       // A binding whose verifier is the kit's own code verifies real HMACs
       // here; the Stripe binding fakes verification (its gateway wraps the
       // SDK), and stripe-gateway.test.ts checks the real one against
       // SDK-signed events.
       const binding = makeBinding();
       await expect(binding.adapter.handleWebhook("{}", () => "definitely-invalid")).rejects.toThrow();
-    });
-
-    it("rejects a missing signature header as the caller's fault", async () => {
       // The route maps WebhookVerificationError to a 400 logged as a
       // warning; anything else is a 500 logged as an error. An unsigned POST
       // (the doctor's probe, a stray request) must be the former for every
       // adapter.
-      const binding = makeBinding();
       await expect(binding.adapter.handleWebhook("{}", () => undefined)).rejects.toBeInstanceOf(
         WebhookVerificationError,
       );

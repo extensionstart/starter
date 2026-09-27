@@ -12,6 +12,7 @@ It's behind the puzzle icon in the toolbar. Click the puzzle icon, then the pin 
 
 Try again and finish the sign-in in the window that opens. If it keeps closing, sign in with your email address instead, or write to support.
 
+<!-- module:billing:start -->
 ## I paid, but the extension still shows the free plan
 
 Plan changes reach the extension within a few seconds. Close the extension and open it again, and check that you're signed in with the account you paid with. Still on the free plan after a minute? Write to support from the email address you paid with.
@@ -21,6 +22,7 @@ Plan changes reach the extension within a few seconds. Close the extension and o
 The free plan includes a set number of uses.
 <span class="fill-in">[FILL IN: how many, and when they reset, e.g. "10 per day, reset at midnight"]</span>
 Upgrade for more uses.
+<!-- module:billing:end -->
 
 ## Something else
 

@@ -1,92 +1,83 @@
 /**
- * Single place to rebrand the extension. Every user-facing name,
- * email, and URL in the app reads from here — no copy placeholders in
- * components. The manifest (wxt.config.ts) consumes it too.
+ * Your product's names, links and copy, in one place. Every user-facing name,
+ * email and URL in the extension reads from here, and so does the manifest
+ * (wxt.config.ts), so rebranding never means hunting through components.
  */
 export const siteConfig = {
-  /** Product name — manifest name, HTML titles, UI copy. */
+  /** The product name: the manifest, page titles and UI copy. */
   name: "ExtensionStart",
-  /** Store-listing / manifest description. */
+  /** The manifest and store listing description. */
   description: "Browser extension built with ExtensionStart",
-  /**
-   * Your support address: the account menu (copies on click). Set it to
-   * yours; the kit's own value is ours.
-   */
+  /** Your support address, shown in the account menu (a click copies it). Replace the kit's own. */
   supportEmail: "support@extensionstart.com",
   urls: {
     /**
-     * Your help center or docs: the account menu's "Help & support". The
-     * setup wizard sets it to your site's help center
-     * (https://<your-site>/help/, apps/site); empty hides the item.
+     * Your help center, linked from the account menu's "Help & support". The
+     * wizard points it at your website's help center (https://<your-site>/help/).
+     * Empty hides the item.
      */
     docs: "https://extensionstart.com/docs",
     /**
-     * Your privacy policy, linked under the sign-in form. The setup wizard
-     * sets it to https://<your-site>/privacy/; empty drops the line.
+     * Your privacy policy, linked under the sign-in form. The wizard points it
+     * at https://<your-site>/privacy/. Empty hides the link.
      */
     privacy: "https://extensionstart.com/privacy",
     // module:uninstall-feedback:start
-    /** Your store listing — the uninstall page's reinstall button. Leave empty until first publish. */
+    /** Your store listing, for the uninstall page's reinstall button. Fill it in after your first publish. */
     storeListing: "",
     // module:uninstall-feedback:end
     /**
-     * Your website's welcome page, opened in a new tab on install, so your
-     * site's analytics count installs. It gets ?v=<version>&b=<browser>,
-     * nothing identifying (v=dev from `pnpm dev`). The site template ships
-     * one (apps/site); the setup wizard sets this to
-     * https://<your-site>/welcome/. Empty opens no page.
+     * Your website's welcome page, opened in a new tab on install so your site's
+     * analytics count installs. It gets ?v=<version>&b=<browser> and nothing that
+     * identifies the user (v=dev under `pnpm dev`). The website template ships
+     * this page, and the wizard points it at https://<your-site>/welcome/.
+     * Empty opens nothing.
      */
     welcome: "",
   },
   // module:billing:start
   /**
-   * Store-listing disclosures. `paidDisclosure` is the sentence the listing
-   * must carry when paywall.config.ts sets `paidOnly: true` (Chrome Web
-   * Store "Accepting Payment" policy: paid basic functionality must be
-   * stated in the description). prep-store-submission prints it. Leave
-   * empty for products with a free plan.
+   * Store listing text. When paywall.config.ts sets `paidOnly: true`, the
+   * Chrome Web Store requires your description to say that basic features are
+   * paid: put that sentence in `paidDisclosure` (prep-store-submission prints
+   * it). Leave it empty if you have a free plan.
    */
   store: {
     paidDisclosure: "",
   },
   // module:billing:end
   /**
-   * The first tab of the popup and side panel: your product. Name it after
-   * what it does ("Notes", "Clips"); Account and Settings keep their names.
+   * The first tab the extension opens on is your product. Name it after
+   * what it does ("Notes", "Clips"). The Account and Settings tabs keep their names.
    */
   tabs: {
     home: "Home",
   },
+  // module:billing:start
+  // A free feature never asks for an account. Checkout always asks first, and
+  // so does a feature with `signin: true` in paywall.config.ts.
+  // module:billing:end
   /**
-   * When the popup and side panel ask for an account. Sign-in is never
-   * required for a free feature: a wall in front of checkout always asks
-   * first, and a feature with `signin: true` in paywall.config.ts asks on
-   * click. This only decides the first screen of a signed-out user:
-   *   "when-needed"   the hub opens on Home; the Account tab is the sign-in form (default)
-   *   "first-screen"  the sign-in form is the whole surface until there is an account
+   * What a signed-out user sees first when they open the extension:
+   *   "when-needed"   your Home tab; the Account tab holds the sign-in form (default)
+   *   "first-screen"  the sign-in form, until they have an account
    */
   auth: {
     signIn: "when-needed" as SignInPolicy,
   },
+  // module:billing:start
   /**
-   * The plans the picker offers, in order. `lookupKey` names a price in your
-   * provider (the seeds create the catalog in backend/payments/catalog.mjs),
-   * `name` is yours. Amounts, currency, and billing period are never written
-   * here: the background caches GET /billing/prices and the picker renders
-   * what the provider will charge, so a price change needs no release.
-   * Trials are configured in paywall.config.ts (`trial`).
+   * The plans the upgrade dialog offers, in order. `lookupKey` names a price at
+   * your payment provider (backend/payments/catalog.mjs lists the ones the seed
+   * scripts create); `name` is what the dialog calls it. Amounts, currency and
+   * billing period never live here: the extension fetches them from your
+   * backend, so changing a price needs no release. Trials are set in
+   * paywall.config.ts.
    */
   pricing: {
-    /**
-     * What the paid plan is called wherever the UI names it: the walls
-     * ("Upgrade to Pro"), the lock badge, the trial banner, the plan row and
-     * chips. The plans below are the ways to buy it.
-     */
+    /** What the paid plan is called everywhere in the UI ("Upgrade to Pro", the lock badge, the plan row). */
     paidPlanName: "Pro",
-    /**
-     * The line under the checkout button: your refund policy, in your words.
-     * Leave empty to show no line.
-     */
+    /** The line under the checkout button: your refund policy, in your words. Empty hides it. */
     guarantee: "Not satisfied? Get a full refund within 30 days",
     plans: [
       { lookupKey: "premium_monthly", name: "Monthly" },
@@ -94,21 +85,24 @@ export const siteConfig = {
       { lookupKey: "premium_lifetime", name: "Lifetime" },
     ],
   },
+  // module:billing:end
 } as const;
 
-/** First screen for a signed-out user; see `siteConfig.auth`. */
+/** What a signed-out user sees first; see `siteConfig.auth`. */
 export type SignInPolicy = "when-needed" | "first-screen";
 
+// module:billing:start
 /**
- * The shape every pricing entry follows (the wizard's --billing-model
- * rewrite emits these too). The copy under the name and the button label
- * are derived from the provider's price ("Billed monthly", "Buy 500
- * credits"); `note` and `cta` override them. The amount cannot be overridden.
+ * One entry in `pricing.plans` (the wizard's billing model question writes
+ * these too). The text under the name and the button label come from the
+ * provider's price ("Billed monthly", "Buy 500 credits"); `note` and `cta`
+ * replace them. The amount always comes from the provider.
  */
 export interface PricingPlan {
-  /** Must match a price lookup key in your provider (backend/payments/catalog.mjs lists the seeded ones). */
+  /** A price lookup key at your payment provider. */
   lookupKey: string;
   name: string;
   note?: string;
   cta?: string;
 }
+// module:billing:end

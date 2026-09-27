@@ -1,25 +1,22 @@
 /**
- * The wizard's interactive layer: colors plus four prompts (ask, confirm,
- * select, secret). Zero dependencies; the wizard and its setup steps ask
- * questions only through this module, and `--yes` bypasses it entirely.
+ * Colors and the four prompts (ask, confirm, select, secret). The wizard
+ * and its setup steps ask only through this module, and `--yes` skips it.
  *
- * Two modes, picked once per prompter:
- * - terminal (a person at a TTY): arrow-key menus, colored labels, one
- *   readline interface per question so readline never fights the menu for
- *   keypresses.
- * - piped (tests, heredocs, CI): numbered menus and plain line input. Lines
- *   arriving ahead of the prompts are buffered and consumed in order, and
- *   EOF answers every later question with its default instead of hanging.
+ * A prompter picks its mode once:
+ * - terminal (a person at a TTY): arrow-key menus and colored labels, with
+ *   one readline interface per question so readline never fights the menu
+ *   for keypresses.
+ * - piped (tests, heredocs, CI): numbered menus and plain lines. Lines that
+ *   arrive ahead of the prompts are queued in order, and EOF answers every
+ *   later question with its default instead of hanging.
  */
 import { createInterface, emitKeypressEvents } from "node:readline";
 import { Writable } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
 
-/* ---------------- colors ---------------- */
-
 /**
- * NO_COLOR (any value) wins, then FORCE_COLOR, then TERM=dumb, then "is the
- * output a terminal".
+ * NO_COLOR (any value) wins, then FORCE_COLOR, then TERM=dumb, then whether
+ * the output is a terminal.
  * @param {NodeJS.ProcessEnv} env
  * @param {{ isTTY?: boolean }} stream
  */
@@ -45,8 +42,6 @@ export function createPalette(enabled) {
 }
 
 export const color = createPalette(supportsColor());
-
-/* ---------------- prompter ---------------- */
 
 /** @typedef {{ name: string, hint?: string }} Choice */
 /**
@@ -120,9 +115,8 @@ function terminalPrompter(input, output, c) {
       return picked === "Yes";
     },
     /**
-     * A value that must not be echoed (an API key): the question goes to
-     * the terminal, the keystrokes go to a muted stream. Empty when the
-     * buyer just presses Enter.
+     * A value that must not be echoed, such as an API key: the question goes
+     * to the terminal, the keystrokes to a muted stream. Empty on a bare Enter.
      * @param {string} q
      * @param {string} [hint] dim text after the question (what the value looks like)
      * @returns {Promise<string>}
@@ -143,8 +137,8 @@ function terminalPrompter(input, output, c) {
     },
     /**
      * Arrow-key menu. ↑/↓ (or k/j) move, a digit or an options.keys letter
-     * jumps (never picks: a stray Enter must not answer the next question),
-     * Enter picks. The menu collapses to "Title  answer" once picked.
+     * jumps without picking (a stray Enter must not answer the next
+     * question), and Enter picks. The menu then collapses to "Title  answer".
      * @param {string} q
      * @param {Choice[]} choices
      * @param {string} fallback
@@ -159,8 +153,8 @@ function terminalPrompter(input, output, c) {
           choices.findIndex((choice) => choice.name === fallback),
         );
         const width = Math.max(...choices.map((choice) => choice.name.length));
-        // A note that does not fit is dropped whole: a docs link cut in
-        // half is worse than no link.
+        // A note that does not fit is dropped whole: half a docs link is
+        // worse than none.
         const withNote = `${c.bold(title)}${options.note ? c.dim(`  ${options.note}`) : ""}`;
         const header = stripVTControlCharacters(withNote).length <= columns() ? withNote : c.bold(title);
         const menu = () =>
@@ -225,7 +219,7 @@ function pipedPrompter(input, output, c) {
     for (const next of waiting.splice(0)) next(null);
   });
 
-  /** @returns {Promise<string | null>} null = EOF (use the default) */
+  /** @returns {Promise<string | null>} null at EOF, where the default applies */
   function nextLine(promptText) {
     output.write(promptText);
     if (queued.length > 0) return Promise.resolve(queued.shift() ?? "");
@@ -248,7 +242,7 @@ function pipedPrompter(input, output, c) {
       if (answer === "") return fallback;
       return answer === "y" || answer === "yes";
     },
-    /** Piped input is not echoed by us anyway: one line, trimmed. */
+    /** Piped input is never echoed here: one line, trimmed. */
     async secret(q, hint) {
       const { lead, title } = splitLead(q);
       const line = await nextLine(`${lead}${c.bold(title)}${hint ? c.dim(` ${hint}`) : ""}: `);

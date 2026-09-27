@@ -1,12 +1,12 @@
 /**
  * The wizard's line shapes: plain lines, `key  value` plan rows, ✓ / ✗ / !
- * results, and numbered steps. One factory, so the questions and the run
- * print the same way and a test can collect the lines.
+ * results, and numbered steps, from one factory so every part prints the
+ * same way.
  *
- * A step that takes a while is a `task`: one line with a spinner and the
- * elapsed time while it runs (in a terminal), then ✓ with its result. The
- * commands it starts keep their output (lib/run.js runCaptured), which is
- * printed only when they fail; --verbose streams it instead.
+ * A step that takes a while is a `task`: in a terminal, one line with a
+ * spinner and the elapsed time while it runs, then ✓ with its result. The
+ * commands it starts keep their output (runCaptured in lib/run.js) and
+ * print it only when they fail; --verbose streams it instead.
  */
 import { stripVTControlCharacters } from "node:util";
 
@@ -24,9 +24,9 @@ export const isVerbose = () => verbose;
 let spinner = null;
 
 /**
- * console.log that steps around a running spinner: the spinner line is
- * cleared, the line printed, and the spinner drawn again below it. Every
- * step logs through this by default.
+ * console.log that steps around a running spinner: it clears the spinner
+ * line, prints, and draws the spinner again below. Every step logs through
+ * this by default.
  * @param {string} [line]
  */
 export function print(line = "") {
@@ -61,7 +61,7 @@ export function createOutput(log = print, c = color) {
 /** @typedef {{ bold: (s: string) => string, dim: (s: string) => string, accent: (s: string) => string }} Palette */
 
 /**
- * Identity palette: renderChecklist writes plain text unless given colors.
+ * No colors: renderChecklist writes plain text unless given a palette.
  * @type {Palette}
  */
 export const PLAIN = { bold: String, dim: String, accent: String };
@@ -73,11 +73,11 @@ export const PLAIN = { bold: String, dim: String, accent: String };
 
 /**
  * The steps a buyer does by hand in a dashboard: a count, then each step
- * numbered, a dim hint beside its title, the link that opens its screen,
- * and "·" bullets for what to click and why.
+ * numbered, with a dim hint beside its title, the link that opens its
+ * screen, and "·" bullets for what to click and why.
  * @param {ChecklistItem[]} items
  * @param {{ one: string, many: string, none: [string, string] }} text the heading after the
- *   count ("One console step…" / "Two console steps…"), and the one line when nothing is open (bold part, rest)
+ *   count ("One console step…", "Two console steps…"), and the line for when nothing is open (bold part, rest)
  * @param {Palette} [c]
  * @returns {string[]}
  */
@@ -106,11 +106,10 @@ const FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "
 
 /**
  * Run `work` as one line of output. In a terminal a spinner shows `text`
- * and the seconds so far; when it resolves, `done` is printed after a ✓
- * (a function gets the value and the elapsed time; null prints nothing).
- * When it throws, `failed` is printed after a ✗ (null prints nothing) and
- * the error is rethrown for the caller to explain.
- *
+ * and the seconds so far. When it resolves, `done` prints after a ✓ (a
+ * function gets the value and the elapsed time; null prints nothing). When
+ * it throws, `failed` prints after a ✗ (null prints nothing) and the error
+ * is rethrown for the caller to explain.
  * @template T
  * @param {string} text what is happening, e.g. "Deploying the API"
  * @param {() => Promise<T>} work
@@ -137,14 +136,14 @@ export async function task(
   let timer = null;
   if (live) {
     let frame = 0;
-    // columns is 0 or missing on some terminals: then assume 80.
+    // Some terminals report no width: assume 80.
     const width = () => Math.max(20, (stream.columns || 80) - 1);
     spinner = {
       clear: () => void stream.write("\r\x1b[K"),
       draw: () => {
         const seconds = Date.now() - started >= 1000 ? c.dim(` ${elapsed()}`) : "";
         const line = `  ${c.accent(FRAMES[frame % FRAMES.length])} ${text}…${seconds}`;
-        // One terminal row, or \r cannot take the line back.
+        // One terminal row, or \r cannot redraw the line.
         const fits = stripVTControlCharacters(line).length <= width();
         stream.write(`\r${fits ? line : stripVTControlCharacters(line).slice(0, width())}\x1b[K`);
       },
@@ -177,8 +176,8 @@ export async function task(
 }
 
 /**
- * What a failed command printed, indented under its ✗ line. Nothing when
- * it printed nothing, or when --verbose already streamed it.
+ * What a failed command printed, indented under its ✗ line. Prints nothing
+ * when it printed nothing, or when --verbose already streamed it.
  * @param {unknown} error an error from runCaptured
  * @param {(line?: string) => void} [log]
  */

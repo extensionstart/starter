@@ -3,23 +3,18 @@ import Layout from "../layouts/Layout.astro";
 import { siteConfig } from "../site";
 
 /*
- * PRIVACY POLICY TEMPLATE — this page is what you set as the "privacy
- * policy URL" in your Chrome Web Store listing, so it must be true for
- * YOUR extension before you publish.
+ * Privacy policy template. This page is the privacy policy URL of your
+ * Chrome Web Store listing, so it must be true for your extension before
+ * you publish. It describes what the extension collects as the kit ships
+ * it (https://extensionstart.com/docs/publishing/privacy-disclosures/), and
+ * the setup wizard already removed what your answers ruled out.
  *
- * The sections below describe what the UNMODIFIED ExtensionStart kit
- * collects (the same mapping as the kit's docs page
- * "Publishing → Privacy disclosures"): sign-in profile, billing state,
- * usage counters — and nothing page-derived.
- *
- * BEFORE PUBLISHING:
+ * Before you publish:
  *  1. Replace every highlighted [FILL IN: …] placeholder.
- *  2. Delete the bullets for modules you dropped (no billing module →
- *     delete the billing bullet; no error-reporting → delete crash reports).
- *  3. If you ADDED any collection (analytics, page-content features), add
- *     it here AND to your CWS privacy-questionnaire answers — disclosures
- *     that undersell what you collect are a takedown class.
- *  4. Update the date below whenever the policy changes.
+ *  2. If you added any collection (analytics, page content), describe it
+ *     here and in your store privacy answers. A disclosure that undersells
+ *     what you collect gets an extension taken down.
+ *  3. Update the date below whenever the policy changes.
  */
 const updated = "[FILL IN: date]";
 ---
@@ -35,9 +30,9 @@ const updated = "[FILL IN: date]";
     <div class="prose-site mt-8">
       <p>
         This policy describes what the {siteConfig.name} browser extension collects, why, and what
-        happens to it. It is written to match what the extension actually does — no more, no less.{" "}
+        happens to it. It is written to match what the extension actually does, no more and no less.{" "}
         <span class="fill-in">
-          [FILL IN: who operates the extension — your name or company name and country]
+          [FILL IN: who operates the extension: your name or company name, and country]
         </span>
         operates the extension and is the data controller for the data described below.
       </p>
@@ -46,51 +41,59 @@ const updated = "[FILL IN: date]";
       <ul>
         <li>
           <strong>Account profile.</strong> If you sign in, we receive your email address, name, and
-          avatar from your Google account (or the email address you register with) through Firebase
-          Authentication, together with a random account identifier. If you use the extension
-          without signing in, an anonymous account with no personal information is created instead.
+          avatar from your Google account (or the email address you register with) through our
+          authentication provider, together with a random account identifier. If you use the
+          extension without signing in, no account is created.
+          {/* With WXT_ANONYMOUS_AUTH=true, say instead: an anonymous account with no personal information is created. */}
+        </li>
+        <!-- module:billing:start -->
+        <li>
+          <strong>Billing status.</strong> If you purchase a plan, payment is processed entirely by
+          our payment provider on its own hosted pages. We never see your card details. We store your
+          plan and subscription status, and the provider's customer reference, so the extension knows
+          what you have access to. The provider's own privacy policy applies to its processing:{" "}
+          <span class="fill-in">[FILL IN: link your payment provider's privacy policy]</span>
         </li>
         <li>
-          <!-- Delete this bullet if you dropped the billing module. -->
-          <strong>Billing status.</strong> If you purchase a plan, payment is processed
-          entirely by Stripe on Stripe-hosted pages — we never see your card details. We store your
-          plan and subscription status, and Stripe's customer reference, so the extension knows what
-          you have access to. Stripe's own{" "}
-          <a href="https://stripe.com/privacy" rel="noopener">privacy policy</a> applies to their
-          processing.
-        </li>
-        <li>
-          <!-- Delete this bullet if you dropped the gates module. -->
           <strong>Feature-usage counts.</strong> The extension counts how many times you use its
           features (numbers only, tied to your account) to power free-tier limits. No page URLs and
           no page content are ever included.
         </li>
+        <!-- module:billing:end -->
       </ul>
 
       <h2>What the extension does not collect</h2>
       <ul>
-        <li>No browsing history — the extension never records which pages you visit.</li>
-        <li>No page content — nothing you read or type on websites is transmitted.</li>
+        <li>No browsing history: the extension never records which pages you visit.</li>
+        <li>No page content: nothing you read or type on websites is transmitted.</li>
         <li>No keystrokes, no location, no analytics or advertising trackers.</li>
       </ul>
       <p>
         <span class="fill-in">
-          [FILL IN: if you have added ANY collection beyond the above — analytics, page-content
-          features, extra APIs — describe it here, or delete this placeholder.]
+          [FILL IN: if you added any collection beyond the above (analytics, page-content
+          features, extra APIs), describe it here, or delete this placeholder.]
         </span>
       </p>
 
       <h2>Where data is stored</h2>
       <p>
+        <!-- module:backend-firebase:start -->
         Data is stored in our Google Firebase project (Firebase Authentication and Cloud Firestore){" "}
+        <!-- module:backend-firebase:end -->
+        <!-- module:backend-supabase:start -->
+        Data is stored in our Supabase project (Supabase Auth and its Postgres database){" "}
+        <!-- module:backend-supabase:end -->
         <span class="fill-in">[FILL IN: region if you pinned one, e.g. "in the EU (europe-west1)"]</span>
-        and, for purchases, with Stripe. We do not sell your data, and we do not share it with
-        anyone except these service providers, which process it on our behalf.
+        <!-- module:billing:start -->
+        and, for purchases, with our payment provider.
+        <!-- module:billing:end -->
+        We do not sell your data, and we do not share it with anyone except these service providers,
+        which process it on our behalf.
       </p>
 
       <h2>How long we keep it</h2>
       <p>
-        Account and billing data are kept while your account exists. If you delete your account or
+        Account data is kept while your account exists. If you delete your account or
         ask us to, we delete the data we hold about you, except records we must keep for legal
         reasons (such as tax records of purchases).{" "}
         <span class="fill-in">[FILL IN: adjust if your retention differs.]</span>

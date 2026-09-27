@@ -6,9 +6,10 @@ import { useApplyTheme } from "@/hooks/useTheme";
 import { siteConfig } from "@/site.config"; // module:billing
 
 /**
- * One wrapper per surface root: crash boundary, toast stack, theme
- * application, and the paid plan's name for the paywall UI. Keep it
- * outermost in every entrypoint main.
+ * Everything around a hub page (components/HubPage.tsx): the crash
+ * boundary, the toast stack, the theme on <html>, and the app-wide
+ * providers. Keep it outermost. The content script sets up its own in
+ * entrypoints/content/index.tsx.
  */
 export default function AppProviders({ children }: { children: ReactNode }) {
   useApplyTheme();

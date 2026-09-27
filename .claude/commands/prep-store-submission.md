@@ -1,5 +1,5 @@
 ---
-description: Pre-flight and publish a Chrome/Firefox/Edge release — checks, zips, disclosures, and the one-time store + CI setup
+description: Pre-flight and publish a Chrome/Firefox/Edge release (checks, zips, disclosures, and the one-time store + CI setup)
 ---
 
 Prepare this extension for store submission. The release pipeline and the one-time
@@ -10,43 +10,52 @@ and report a pass/fail checklist at the end.
 1. **Green tree first.** From the repo root:
    `pnpm format && pnpm typecheck && pnpm lint && pnpm test` and `pnpm e2e`.
    Fix failures before packaging.
-2. **Remote-code audit** (CWS bans remotely hosted code in MV3):
-   `pnpm audit:remote-code` — scans the built output. Must pass clean. Remote *data*
-   (broadcasts) is fine; remote *code* or obfuscation is not.
-3. **Build the zips** (per browser, from the root):
+2. **Build the zips** (per browser, from the root):
    `pnpm zip` (Chrome) · `pnpm zip:firefox` · `pnpm zip:edge`.
-   Output lands in `apps/extension/.output/`. Version comes from `wxt.config.ts`
-   (`manifest.version`) — bump it; stores reject a re-used version. The zips never
+   Output lands in `apps/extension/.output/`. The version comes from `wxt.config.ts`
+   (`manifest.version`): bump it, because stores reject a reused version. The zips never
    carry the manifest `key` (a new store item rejects it); unpacked builds keep it.
-4. **Store assets:** `pnpm store-assets` regenerates promo/screenshot assets from
-   `apps/extension/store-assets/` (see its README). Check screenshots show the CURRENT
-   UI — stale screenshots are a review flag.
+3. **Remote-code audit** (the Chrome Web Store bans remotely hosted code in MV3):
+   `pnpm audit:remote-code` scans every build in `.output/`. It must pass clean. Remote
+   *data* (broadcasts) is fine; remote *code* or obfuscation is not.
+4. **Store assets:** `pnpm store-assets` renders the listing's screenshots and promo tiles
+   into `apps/extension/store-assets/out/` (see `store-assets/README.md`). Check every
+   screenshot slot holds a capture of the current UI (`store-assets/shots/`): stale or
+   placeholder screenshots are a review flag.
 5. **Manifest sanity:** inspect the generated manifest in the zip. Every permission must
-   have a shipped feature using it (justifications come from the `module.json` files —
-   pruned modules must not leave permissions behind). Content-script `matches` as
-   narrow as the product allows; the demo `https://*/*` match must be gone or justified.
+   have a shipped feature using it (justifications come from the `module.json` files, and
+   pruned modules must not leave permissions behind). Content-script `matches` as narrow
+   as the product allows; the demo `https://*/*` match must be gone or justified.
 6. **Privacy disclosures:** walk the questionnaire answers at
-   https://extensionstart.com/docs/publishing/privacy-disclosures/ — they describe the
-   UNMODIFIED kit (the account profile on your backend; with billing, the payment
-   provider's customer record and the usage counters behind `POST /gate/events`). If
-   the product added ANY collection (analytics, page content, new APIs), the answers
-   change — underselling collection is a rejection/takedown class. Confirm privacy
-   policy + terms pages in `apps/site` are deployed and linked, and that
-   `apps/extension/site.config.ts` `urls.docs`, `urls.privacy`, and `supportEmail` are
-   the product's own (no `extensionstart.com`: those are the kit's demo values; the
-   sign-in form links `urls.privacy`).
-7. **Listing copy:** single-purpose description matching what the extension does. Core
+   https://extensionstart.com/docs/publishing/privacy-disclosures/. They describe the
+   kit as it ships: the account profile on your backend.
+   <!-- module:billing:start -->
+   With billing, also the payment provider's customer record and the usage counters
+   behind `POST /gate/events`.
+   <!-- module:billing:end -->
+   If the product added any collection (analytics, page content, new APIs), the answers
+   change: underselling collection gets extensions rejected or taken down. Then check:
+   - The privacy policy and terms in `apps/site` are deployed, linked, and have no
+     `[FILL IN` left (`grep -rn "FILL IN" apps/site/src`).
+   - In `apps/extension/site.config.ts`, `urls.docs`, `urls.privacy`, `urls.welcome` and
+     `supportEmail` are the product's own or empty (empty hides the link). Flag any
+     `extensionstart.com` value: those are the kit's demo values, and the sign-in form
+     links `urls.privacy`.
+   - In `apps/site/src/site.ts`, `url` and `supportEmail` are the product's own, not
+     `example.com`.
+7. **Listing copy:** a single-purpose description matching what the extension does. Core
    listed functionality works for a fresh, signed-out review account.
    <!-- module:billing:start -->
-   If `apps/extension/paywall.config.ts` sets `paidOnly: true`, the listing MUST carry
+   If `apps/extension/paywall.config.ts` sets `paidOnly: true`, the listing must carry
    the sentence in `site.config.ts` `store.paidDisclosure` (print it; CWS "Accepting
    Payment" policy) and the reviewer notes must include a test account plus how to
-   reach the paid features (login-wall rejections are Yellow Magnesium: reviewer could
+   reach the paid features (login-wall rejections are Yellow Magnesium: the reviewer could
    not reproduce). Otherwise the config guarantees a free path and the prompt is
    dismissible. For Edge, add the price range and trial terms to the listing.
    <!-- module:billing:end -->
-8. **Dry-run the upload:** `pnpm submit:dry` (wraps `apps/extension/scripts/submit.mjs`).
-   Real publishing runs from CI with scoped store credentials — never from a laptop.
+8. **Dry-run the upload** once the one-time store setup below is done (a first submission
+   is uploaded by hand): `pnpm submit:dry` (wraps `apps/extension/scripts/submit.mjs`).
+   Real publishing runs from CI with scoped store credentials, never from a laptop.
 9. **Extension ID for Google sign-in:** the store item has its own ID. Remind the user to
    either add `https://<store-id>.chromiumapp.org/` to the OAuth client, or paste the
    store's public key (dashboard → Package → View public key) into
@@ -54,8 +63,8 @@ and report a pass/fail checklist at the end.
    share one ID. Edge Add-ons assigns yet another ID. Guide:
    https://extensionstart.com/docs/publishing/first-submission/#keep-one-extension-id
 
-Definition of done: steps 1–2 green, three zips build, `pnpm submit:dry` succeeds, and
-the checklist from steps 5–7 has no open items.
+Definition of done: step 1 green, three zips build, the audit passes, `pnpm submit:dry`
+succeeds (after the one-time setup), and the checklist from steps 5 to 7 has no open items.
 
 ## Release pipeline
 

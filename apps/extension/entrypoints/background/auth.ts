@@ -1,18 +1,17 @@
 /**
- * Auth on either backend stack: the single writer of storage.local.user and
- * storage.local.backendConfigured, the anonymous-first guest, and the
- * sign-in messages. The stack (firebase/ or supabase/, via #backend)
- * supplies the AuthStrategy and the email flows.
+ * Auth, the same on every backend stack: the sign-in messages, the
+ * anonymous-first guest, and the single writer of storage.local.user and
+ * storage.local.backendConfigured. The stack folder (`#backend`) supplies
+ * the AuthStrategy and the email flows. Tokens never leave the background.
  */
 import { backend } from "#backend";
 import { onMessage } from "@/utils/messaging";
+import { API_URL } from "@/utils/urls";
 
 const { strategy } = backend;
-const API_URL = import.meta.env.WXT_API_URL;
 
-// Boot-with-placeholders guard: publish the flag for the UI and log the
-// setup step ONCE. Every network path (here, the entitlement and broadcast
-// mirrors) checks `backend.configured` and no-ops until the config is real.
+// Until the backend config is filled in, tell the UI and log the setup hint
+// once. Everything that would touch the network checks `backend.configured`.
 void browser.storage.local.set({ backendConfigured: backend.configured });
 if (!backend.configured) {
   console.info(
@@ -20,23 +19,22 @@ if (!backend.configured) {
   );
 }
 
-/** Thrown by the sign-in handlers while the placeholder config is in place. */
 function assertConfigured(): void {
   if (!backend.configured) throw new Error(backend.setupHint);
 }
 
-// Single source of truth for the UI's user snapshot. Registered at top
-// level, it fires once the SDK rehydrates its session on every worker wake,
-// so storage.local's `user` never goes stale across restarts.
+// The UI's user snapshot. Registered at the top level, it fires once the SDK
+// restores its session on every worker start, so the stored `user` never
+// goes stale across restarts.
 strategy.onAuthStateChanged((user) => {
   if (user) void browser.storage.local.set({ user });
   else void browser.storage.local.remove("user");
 });
 
-// Anonymous-first. With WXT_ANONYMOUS_AUTH=true every install gets a guest
-// uid right away (paywall usage attributes to it); interactive sign-in
-// upgrades it in place by linking, so the uid, entitlements and counters
-// survive. Runs after rehydration, so an existing session is kept.
+// Anonymous-first: with WXT_ANONYMOUS_AUTH=true every install gets a guest
+// uid right away. Signing in later links the account in place, so the uid
+// and everything keyed on it survive. It waits for the stored session, so an
+// existing one is kept.
 const ANONYMOUS_AUTH = import.meta.env.WXT_ANONYMOUS_AUTH === "true";
 if (ANONYMOUS_AUTH && backend.configured) {
   void strategy
@@ -49,34 +47,40 @@ if (ANONYMOUS_AUTH && backend.configured) {
     });
 }
 
-/* ---------------- message handlers (top-level) ---------------- */
-
 onMessage("signIn", () => {
   assertConfigured();
   return strategy.signIn();
 });
 
-onMessage("signOut", async () => {
-  // Logout-everywhere: revoke the account's sessions first (best-effort), so
-  // other devices lose access when their tokens expire, then sign out here.
-  // Anonymous guests have nothing to revoke.
-  const user = await strategy.getUser();
-  if (API_URL && user && !user.isAnonymous) {
-    try {
-      const token = await strategy.getToken();
-      if (token) {
-        const response = await fetch(`${API_URL}/auth/revoke`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!response.ok) console.warn(`Session revocation failed (${response.status}); signed out locally anyway.`);
-      }
-    } catch (error) {
-      console.warn("Session revocation failed (signed out locally anyway):", error);
-    }
+/**
+ * Log out everywhere: POST /auth/revoke ends every session of the account,
+ * so other devices lose access when their tokens expire. Best effort: a
+ * failure is logged and the local sign-out still happens.
+ */
+async function revokeAllSessions(): Promise<void> {
+  if (!API_URL) {
+    console.warn("WXT_API_URL is not set, so sign-out ends this session only: other devices stay signed in.");
+    return;
   }
+  try {
+    const token = await strategy.getToken();
+    if (!token) return;
+    const response = await fetch(`${API_URL}/auth/revoke`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) console.warn(`Session revocation failed (${response.status}); signed out locally anyway.`);
+  } catch (error) {
+    console.warn("Session revocation failed (signed out locally anyway):", error);
+  }
+}
+
+onMessage("signOut", async () => {
+  const user = await strategy.getUser();
+  // A guest has nothing to revoke.
+  if (user && !user.isAnonymous) await revokeAllSessions();
   await strategy.signOut();
-  // Anonymous-first installs drop back to a fresh guest session.
+  // An anonymous-first install drops back to a fresh guest.
   if (ANONYMOUS_AUTH && backend.configured) await strategy.signInAnonymously();
 });
 

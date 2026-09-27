@@ -1,19 +1,17 @@
 /**
- * Background mirror of the broadcasts collection — same
- * single-writer pattern as auth/billing: one Firestore listener here,
- * every surface reads storage.local.broadcasts. Public collection, no auth
- * needed; Firestore serves its cache while offline.
+ * Mirrors the public `broadcasts` collection into storage.local.broadcasts,
+ * where every surface reads it: one Firestore listener, no auth needed.
+ * Firestore serves its cache while offline.
  *
- * The whole collection, unordered: documents carry no creation time, so a
- * cap would keep an arbitrary subset (by document id) and could drop a new
- * notice. Delete retired broadcasts to keep it small.
+ * It reads the whole collection, unordered: documents carry no creation
+ * time, so a cap could drop a new notice. Delete retired broadcasts to keep
+ * it small.
  */
 import { collection, onSnapshot } from "firebase/firestore";
 import { db, firebaseConfigured } from "@/utils/firebase";
 import { BROADCASTS_STORAGE_KEY, normalizeBroadcast, type Broadcast } from "@/utils/broadcasts";
 
-// Placeholder-config guard: no Firebase project to read from yet — skip the
-// listener entirely (background/auth.ts logs the one setup notice).
+// No listener until Firebase is configured (auth.ts logs the setup hint).
 if (firebaseConfigured) {
   onSnapshot(
     collection(db, "broadcasts"),
@@ -24,9 +22,9 @@ if (firebaseConfigured) {
       void browser.storage.local.set({ [BROADCASTS_STORAGE_KEY]: broadcasts });
     },
     (error: { code?: string }) => {
-      // Keep the last mirrored list (offline grace). permission-denied just
-      // means the Firestore rules aren't deployed to this project yet — the
-      // extension works fine without broadcasts.
+      // The last mirrored list stays. permission-denied means the Firestore
+      // rules are not deployed to this project yet; the rest of the
+      // extension works without broadcasts.
       if (error.code === "permission-denied") {
         console.warn(
           "Broadcasts disabled: Firestore rules not deployed. Run `pnpm firebase:deploy` in backend/functions (see https://extensionstart.com/docs/guides/broadcasts/).",

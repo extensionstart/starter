@@ -1,15 +1,13 @@
 /**
- * Uninstall-survey intake — pure parsing/sanitizing, no I/O.
- *
- * The uninstall page (backend/firebase-hosting/public/uninstall.html) posts
- * one submission per uninstall. Anonymous by design: no uid, no browsing
- * data; the optional metadata (version, browser, days installed) rides in
- * from the page's query string, which the background set via
- * runtime.setUninstallURL.
+ * Parses the uninstall survey's answer, which the page
+ * (backend/firebase-hosting/public/uninstall.html) posts once per uninstall.
+ * Anonymous by design: no uid, no browsing data. The optional details
+ * (version, browser, plan, days installed) come from the page's query
+ * string, which the background set with runtime.setUninstallURL.
  */
 
 export interface UninstallFeedback {
-  /** One of the page's fixed reason IDs (free-form tolerated, capped). */
+  /** One of the page's reason ids (anything else is kept, capped). */
   reason: string;
   /** Optional free-text detail. */
   details: string | null;
@@ -17,7 +15,7 @@ export interface UninstallFeedback {
   version: string;
   /** Browser the extension ran in (chrome | firefox | edge | unknown). */
   browser: string;
-  /** Coarse plan tier at uninstall (free | trial | paid | unknown) — never a uid. */
+  /** The plan at uninstall (free | trial | paid | unknown), never anything that identifies the user. */
   plan: string;
   /** Whole days between install and uninstall, -1 when unknown. */
   daysInstalled: number;

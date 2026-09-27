@@ -1,18 +1,14 @@
 /**
- * On-page status card: the shadow-mounted proof that the whole chain works
- * on a real page. Plan state streams from storage.local (the background is
- * the single writer), and the two buttons are the demo card's two actions
- * from the popup and side panel (components/YourFeature.tsx): each asks the
- * paywall engine before it runs, so paywall.config.ts decides what happens
- * here too, whatever the recipe. An allowance counts down in its button, a
- * Pro action carries the lock, a credit action its cost; a wall raised
- * here renders in this same shadow mount, and a signed-out user is asked
- * to sign in first.
+ * The on-page status card: proof that the whole chain works on a real page.
+ * The plan streams from storage.local, and the two buttons are the same two
+ * actions as the popup's demo card (components/YourFeature.tsx). Each asks
+ * the paywall before it runs, so paywall.config.ts decides what happens here
+ * too, and a wall raised here renders in this same shadow mount.
  */
 import { useState } from "react";
 import { Sparkles, X, Zap } from "lucide-react";
 import { LockBadge, UsageMeter, usePlan } from "@extensionstart/paywall/react";
-import { Badge, Button } from "@extensionstart/ui";
+import { Badge, Button, useToast } from "@extensionstart/ui";
 import { PLAN_CHIPS } from "@/components/account/PlanRow";
 import useAuth from "@/hooks/useAuth";
 import type { FeatureId } from "@/paywall.config";
@@ -24,6 +20,7 @@ export default function StatusCard() {
   const plan = usePlan();
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState<FeatureId | null>(null);
+  const toast = useToast();
 
   if (hidden || loading || plan.loading) return null;
 
@@ -34,11 +31,13 @@ export default function StatusCard() {
   const runAction = async (feature: FeatureId) => {
     setBusy(feature);
     try {
-      // Same call as components/YourFeature.tsx: ask, then work. When access
-      // is denied the wall (or the sign-in wall) is already up, so stop.
+      // Ask, then work. When access is denied the wall is already up.
       const { allowed } = await sendMessage("access", { feature });
       if (!allowed) return;
       // TODO: your feature's on-page work goes here.
+    } catch (error) {
+      console.error("The action failed:", error);
+      toast.add({ title: "Something went wrong. Try again.", type: "danger" });
     } finally {
       setBusy(null);
     }

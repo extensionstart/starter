@@ -5,8 +5,8 @@
     "jsx": "react-jsx",
     "noEmit": true,
     "paths": {
-      // `paths` does not merge across extends — restate WXT's aliases
-      // (.wxt/tsconfig.json) before adding our own.
+      // `paths` does not merge across extends, so WXT's aliases
+      // (.wxt/tsconfig.json) are restated before our own.
       "@": ["."],
       "@/*": ["./*"],
       "~": ["."],
@@ -15,10 +15,9 @@
       "@@/*": ["./*"],
       "~~": ["."],
       "~~/*": ["./*"],
-      // Typecheck view of the build-time backend switch (wxt.config.ts).
-      // Both barrels are in the project, so the supabase stack typechecks too.
-      // TypeScript takes the first path that exists: a clone whose wizard
-      // pruned firebase resolves the supabase barrel.
+      // The typecheck view of the build-time stack switch (wxt.config.ts):
+      // every stack folder is in the project and typechecks, and TypeScript
+      // takes the first path that exists, the first stack this clone ships.
       "#backend": ["./entrypoints/background/firebase/index.ts", "./entrypoints/background/supabase/index.ts"]
     }
   }

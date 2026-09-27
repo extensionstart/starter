@@ -1,8 +1,8 @@
 /**
- * Checkout, the customer portal and credits, on either backend stack.
- * They run here, not in the popup: the popup closes when the provider's tab
- * opens, and the background finishes the flow regardless. entitlements.ts
- * mirrors the result into storage.local.entitlements once the webhook lands.
+ * Checkout, the customer portal and credits, on either backend stack. They
+ * run here, not in the popup: the popup closes when the provider's tab opens,
+ * and the background finishes the flow anyway. The result reaches the UI
+ * through entitlements.ts once the provider's webhook lands.
  */
 import {
   consumeCredits,
@@ -14,8 +14,7 @@ import {
 import { backend } from "#backend";
 import { onMessage } from "@/utils/messaging";
 import { openTrackedCheckoutTab, registerCheckoutTabAutoClose } from "@/utils/checkout-tabs";
-
-const API_URL = import.meta.env.WXT_API_URL;
+import { API_URL } from "@/utils/urls";
 
 async function billingApi() {
   if (!API_URL) throw new Error("WXT_API_URL is not set: deploy the backend and set it");
@@ -24,8 +23,8 @@ async function billingApi() {
   return { apiUrl: API_URL, idToken: token };
 }
 
-// Top level: re-registered on every worker wake, so a checkout that outlives
-// the worker still gets its tab closed (utils/checkout-tabs.ts).
+// At the top level, so a checkout that outlives the worker still gets its
+// tab closed (utils/checkout-tabs.ts).
 registerCheckoutTabAutoClose();
 
 onMessage("billingCheckout", async ({ lookupKey }) => {
@@ -33,25 +32,20 @@ onMessage("billingCheckout", async ({ lookupKey }) => {
 });
 
 onMessage("billingPortal", async () => {
-  // Tracked like checkout: the portal's "Return to …" link lands on the
-  // hosted /portal page, which is then closed for the user.
+  // The portal's "Return to …" link lands on the hosted /portal page, which
+  // closes the tab like a checkout return.
   await openTrackedCheckoutTab(await createPortalSession(await billingApi()));
 });
 
 /**
- * Credit features consume BEFORE they run (a server-authoritative
- * decrement; called by the paywall engine for `{ credits: N }` features).
- * The balance the server returns is written to storage right away, so the
- * top-up wall can fire the instant it hits 0; the watcher confirms the same
- * value moments later.
+ * Spends credits on the server before a `{ credits: N }` feature runs (the
+ * paywall engine calls this). The balance the server returns is stored right
+ * away, so the top-up wall can show the moment it reaches 0.
  *
- * A failed request is sent once more with the same idempotency key: one
- * that committed on the server before the answer was lost replays its
- * recorded outcome, so a paid use is neither denied nor charged twice.
- *
- * Offline policy: DENY, don't queue. A metered feature needs the backend to
- * do its work anyway, and an offline queue would be a client-side "free
- * usage" lever, exactly what the credits model must not have.
+ * A failed request is sent once more with the same idempotency key: if the
+ * first one committed before its answer was lost, the server replays that
+ * outcome, so a use is neither denied nor charged twice. With no backend reachable the
+ * use is denied, never queued: a queue would be free usage.
  */
 export async function consumeFeatureCredits(
   feature: string,
@@ -74,7 +68,7 @@ export async function consumeFeatureCredits(
     }
     return { ok: result.ok, balance: result.balance };
   } catch (error) {
-    console.warn("[billing] credits consume failed:", error);
-    return { ok: false, balance: null }; // unreachable: deny, never queue
+    console.warn("[billing] credits consume failed, so the use is denied:", error);
+    return { ok: false, balance: null };
   }
 }

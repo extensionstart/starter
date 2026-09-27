@@ -12,7 +12,8 @@ const PREMIUM_ENABLED = import.meta.env.WXT_PREMIUM === "true";
 /**
  * The plan's status chip, one vocabulary for the plan row (keyed by billing
  * state) and the on-page status card (keyed by plan source, or guest).
- * Warning is for what needs the user; a cancellation they chose is neutral.
+ * Warning is for what needs the user's action; a cancellation they chose is
+ * neutral.
  */
 export const PLAN_CHIPS = {
   guest: { label: "Guest", variant: "default" },
@@ -81,9 +82,9 @@ export function useUpgrade(signedIn: boolean, showSignIn: () => void) {
 /**
  * The plan on the Account tab as one list item with one action: the paid
  * plan's name with its status chip and the date that matters, or "Free
- * plan". The 40px leading icon lines its text up with the profile above
- * it, as M3 aligns text within a list group. Guests never see it: checkout
- * needs an account, and their Account tab is the sign-in form.
+ * plan". The 40px leading icon lines its text up with the profile above it,
+ * as M3 aligns text within a list group. Guests never see it: their Account
+ * tab is the sign-in form.
  */
 export default function PlanRow({ onUpgrade }: { onUpgrade: () => void }) {
   const { loading, snapshot, paid, state, isProcessing, openPortal } = useBilling();

@@ -1,6 +1,7 @@
 /**
- * Email/password flows on Supabase — the same three functions the Firebase
- * module exports, with GoTrue's errors mapped to the kit's typed AuthErrors.
+ * Email/password flows on Supabase, with GoTrue's errors mapped to the kit's
+ * typed AuthErrors. confirmPasswordReset is Supabase-only: its reset email
+ * carries a code instead of a link.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AuthError, type AuthUser } from "../types";
@@ -18,10 +19,10 @@ export async function signInWithEmail(client: SupabaseClient, email: string, pas
 
 export async function signUpWithEmail(client: SupabaseClient, email: string, password: string): Promise<AuthUser> {
   try {
-    // Anonymous-linking parity: an anonymous session upgrades in place (uid preserved)
-    // — updateUser attaches the email credential to the same user. If the
-    // email already has an account this throws `email-in-use`; the UI
-    // steers the user to sign in instead (we never guess at merging).
+    // A guest upgrades in place: updateUser attaches the email and password
+    // to the same user, so the uid is kept. If the email already has an
+    // account, this throws `email-in-use` and the UI points the user to sign
+    // in instead: accounts are never merged.
     const { data: sessionData } = await client.auth.getSession();
     if (sessionData.session?.user.is_anonymous === true) {
       const { data, error } = await client.auth.updateUser({ email, password });
@@ -39,10 +40,10 @@ export async function signUpWithEmail(client: SupabaseClient, email: string, pas
 }
 
 /**
- * Emails a password reset. The kit's Supabase setup makes the email carry a
- * code (`{{ .Token }}` in the recovery template) instead of the default
- * link: a link lands on a web page, and only this extension could finish
- * the reset. confirmPasswordReset takes the code.
+ * Emails a password reset code. The kit's Supabase setup puts a code
+ * (`{{ .Token }}`) in the recovery template instead of the default link,
+ * because a link opens a web page and only the extension can finish the
+ * reset. confirmPasswordReset takes the code.
  */
 export async function sendPasswordReset(client: SupabaseClient, email: string): Promise<void> {
   try {
@@ -54,9 +55,9 @@ export async function sendPasswordReset(client: SupabaseClient, email: string): 
 }
 
 /**
- * Finishes a reset with the code from the email: the code signs the user
- * in (verifyOtp, type "recovery"), then the new password is saved on that
- * session. Returns the signed-in user.
+ * Finishes a reset with the code from the email: verifyOtp (type "recovery")
+ * signs the user in, then the new password is saved on that session.
+ * Returns the signed-in user. A wrong or expired code throws `invalid-code`.
  */
 export async function confirmPasswordReset(
   client: SupabaseClient,

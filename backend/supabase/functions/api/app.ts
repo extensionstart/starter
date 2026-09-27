@@ -1,21 +1,16 @@
 /**
- * ExtensionStart on Supabase: the API both backends serve (core/routes.ts,
- * the same routes the Firebase backend runs) on an Edge Function, plus the
- * checkout return pages /return/success, /return/cancel, /return/portal
- * (what Firebase Hosting serves on the other stack; no website needed).
+ * The API (core/routes.ts) on a Supabase Edge Function, plus the checkout
+ * return pages at /return/success, /return/cancel and /return/portal, so
+ * checkout needs no website. This file wires the routes' ports to Postgres,
+ * auth app_metadata and Supabase Auth.
  *
- * This file wires the routes' ports to Supabase: the Postgres store,
- * auth-metadata claims, access-token verification, the usage RPC, and
- * global sign-out. JWT enforcement is off at the platform level
- * (config.toml) because not every caller has a Supabase token:
- * /billing/webhook authenticates by the provider's signature, and /health,
- * /billing/prices and the /return pages are public. The routes that act for
- * a user check the bearer token themselves, exactly like the Firebase
- * backend.
+ * The platform's JWT check is off (config.toml) because not every caller
+ * has a Supabase token: the webhook proves itself with the provider's
+ * signature, and /health, /billing/prices and the return pages are public.
+ * The routes that act for a user check the bearer token themselves.
  *
- * A factory, so nothing here reads the environment or opens a client on
- * import: index.ts hands it the service client and the secrets, and the
- * tests (backend/supabase/tests) hand it a fake client and a fake adapter.
+ * A factory, so importing it reads no environment and opens no client:
+ * index.ts passes the real ones, the tests pass fakes.
  */
 import { consumeFromDoc, consumeLedgerId } from "./core/credits.ts";
 import { billingFromEnv } from "./core/provider.ts";
@@ -26,6 +21,7 @@ import {
   applyCustomerTxn,
   createSupabaseClaimsWriter,
   createSupabaseEntitlementStore,
+  MAX_CAS_RETRIES,
   readCustomer,
   type SupabaseClient,
 } from "./store.ts";
@@ -40,8 +36,7 @@ export interface AppDeps {
 }
 
 export function createApp({ supabase, env, adapter }: AppDeps) {
-  // Dropped-billing buyers set BILLING_DISABLED=true and deploy without any
-  // provider secrets (the Firebase backend's .env switch, as a function secret).
+  // A free extension sets the BILLING_DISABLED=true secret and needs no provider secrets.
   const billingDisabled = env("BILLING_DISABLED") === "true";
 
   function requiredEnv(name: string): string {
@@ -52,12 +47,10 @@ export function createApp({ supabase, env, adapter }: AppDeps) {
     return value;
   }
 
-  // Read at start: a bad PAYMENT_PROVIDER or BILLING_TRIAL_DAYS secret fails
-  // the function loudly instead of billing wrong. Fallback return URLs when
-  // BILLING_*_URL is unset: this function's own /return/* pages, the
-  // counterpart of the Firebase backend's Hosting fallback. SUPABASE_URL is
-  // set on every deployed function (the service client cannot start
-  // without it).
+  // Read at start, so a bad PAYMENT_PROVIDER or BILLING_TRIAL_DAYS stops the
+  // function instead of billing wrong. A BILLING_*_URL left unset returns to
+  // this function's own /return pages. Supabase sets SUPABASE_URL on every
+  // deployed function.
   const billing = billingFromEnv(env, (page) => `${requiredEnv("SUPABASE_URL")}/functions/v1/api/return/${page}`);
 
   function createAdapter(): BillingAdapter {
@@ -68,7 +61,6 @@ export function createApp({ supabase, env, adapter }: AppDeps) {
   const app = createApi(
     {
       billingDisabled,
-      // Called on the first billing request: secrets resolve at runtime only.
       createAdapter: adapter === undefined ? createAdapter : () => adapter,
       readJson: (c) => c.req.json().catch(() => undefined),
       readRawBody: (c) => c.req.text(),
@@ -76,20 +68,19 @@ export function createApp({ supabase, env, adapter }: AppDeps) {
       async verifyToken(token) {
         const { data, error } = await supabase.auth.getUser(token);
         if (error || data.user === null) return null;
-        // Anonymous users carry email: "" (not undefined) — an empty string must
-        // never reach Stripe's customer_email.
+        // An anonymous user's email is "", which must never reach a provider.
         return { uid: data.user.id, ...(data.user.email ? { email: data.user.email } : {}) };
       },
 
       store: createSupabaseEntitlementStore(supabase),
       claims: createSupabaseClaimsWriter(supabase),
 
-      // Compare-and-swap on the customers row; the ledger row lands in the
-      // same apply_customer_txn transaction, so a retried key finds its entry
-      // and replays it.
+      // A compare-and-swap on the customers row. The ledger row lands in the
+      // same apply_customer_txn transaction, so a retried key finds its
+      // entry and replays it.
       async consumeCredits(uid, request) {
         const ledgerId = consumeLedgerId(request.idempotencyKey);
-        for (let attempt = 0; attempt < 5; attempt += 1) {
+        for (let attempt = 0; attempt < MAX_CAS_RETRIES; attempt += 1) {
           const { data: recorded, error: ledgerError } = await supabase
             .from("credit_ledger")
             .select("entry")
@@ -121,12 +112,11 @@ export function createApp({ supabase, env, adapter }: AppDeps) {
           if (applied) {
             return { ok: true, balance: outcome.doc.creditsRemaining, allowance: outcome.doc.creditsAllowance };
           }
-          // rev conflict: a webhook landed between read and write — retry.
+          // A webhook wrote the row between the read and the write: read again.
         }
         throw new Error(`[api] /credits/consume for ${uid} kept conflicting`);
       },
 
-      // Into the usage row, in one RPC.
       async recordUsage(uid, { counts, sessions, lastEventAt }) {
         const { error } = await supabase.rpc("increment_usage", {
           p_uid: uid,
@@ -137,8 +127,7 @@ export function createApp({ supabase, env, adapter }: AppDeps) {
         if (error) throw new Error(`[api] increment_usage failed: ${error.message}`);
       },
 
-      // Global sign-out invalidates the refresh tokens; other devices' sessions
-      // end when their current access tokens expire.
+      // Other devices' sessions end when their current access tokens expire.
       async revokeSessions(_uid, token) {
         const { error } = await supabase.auth.admin.signOut(token, "global");
         if (error) throw new Error(`[api] global sign-out failed: ${error.message}`);
@@ -146,18 +135,14 @@ export function createApp({ supabase, env, adapter }: AppDeps) {
 
       log: console,
     },
-    // Functions are served at /functions/v1/<name>/…; the base path keeps the
-    // route definitions identical to the Firebase backend's.
+    // Supabase serves the function at /functions/v1/api/…
     "/api",
   );
 
   /**
-   * The checkout return pages, the same three the Firebase stack serves from
-   * Hosting (generated from them: return-pages.ts): what the provider
-   * redirects to after paying, cancelling, or leaving the customer portal. The
-   * extension that opened the tab closes it on arrival (utils/checkout-tabs.ts
-   * matches the trailing /success, /cancel, /portal); a page cannot close
-   * itself after a provider redirect chain. No scripts, no data, plain HTML.
+   * Where the provider sends the user after paying, canceling, or leaving
+   * the customer portal. The extension that opened the tab closes it
+   * (utils/checkout-tabs.ts matches the trailing /success, /cancel, /portal).
    */
   app.get("/return/:page", (c) => {
     const name = c.req.param("page");

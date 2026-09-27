@@ -1,20 +1,17 @@
 /**
- * Monetization-model picker: pure string transforms over
- * site.config.ts (unit tested in test/monetization.test.js); the wizard
- * reads/writes the file.
+ * The billing models, as rewrites of the plan list in site.config.ts (the
+ * lookup keys the plan picker offers, with their names). Each model also
+ * picks a default paywall recipe.
  *
- * The models rewrite the plan list in site.config.ts (which lookup keys the
- * picker offers, with their display names) and pick a paywall-recipe
- * default. Amounts are never written: the picker renders what the provider
- * returns from GET /billing/prices, so nothing here can drift from the
- * catalog in backend/payments/catalog.mjs that every provider's seed reads.
- * The catalog stays a SUPERSET of every model: seeding is idempotent by
- * lookup key and unused products are harmless, so no per-model seed
- * pruning; the wizard just tells the buyer which lookup keys their model
- * sells.
+ * Amounts are never written: the picker shows what the provider returns
+ * from GET /billing/prices, so nothing here can drift from the catalog in
+ * backend/payments/catalog.mjs that every provider's seed reads. The
+ * catalog covers every model (seeding is idempotent by lookup key, and an
+ * unused product is harmless), and the wizard tells the buyer which lookup
+ * keys their model sells.
  */
 
-/** @typedef {{ lookupKey: string, name: string, note?: string, cta?: string }} Plan */
+/** @typedef {{ lookupKey: string, name: string }} Plan */
 
 const SUBSCRIPTION_PLANS = [
   { lookupKey: "premium_monthly", name: "Monthly" },
@@ -54,28 +51,24 @@ export const BILLING_MODELS = {
 };
 
 /**
- * Serialize plans in the site.config.ts single-line-object style.
+ * The `plans: [...]` array in site.config.ts's style, one plan per line.
  * @param {Plan[]} plans
  * @param {string} indent of the `plans:` key
  */
 export function formatPlans(plans, indent = "    ") {
-  const inner = `${indent}  `;
-  const lines = plans.map((plan) => {
-    const fields = [`lookupKey: ${JSON.stringify(plan.lookupKey)}`, `name: ${JSON.stringify(plan.name)}`];
-    if (plan.note !== undefined) fields.push(`note: ${JSON.stringify(plan.note)}`);
-    if (plan.cta !== undefined) fields.push(`cta: ${JSON.stringify(plan.cta)}`);
-    return `${inner}{ ${fields.join(", ")} },`;
-  });
+  const lines = plans.map(
+    (plan) => `${indent}  { lookupKey: ${JSON.stringify(plan.lookupKey)}, name: ${JSON.stringify(plan.name)} },`,
+  );
   return `${indent}plans: [\n${lines.join("\n")}\n${indent}],`;
 }
 
-// The plans array: `plans: [` … a closing `],` at the SAME indentation.
+// The plans array: `plans: [` through a closing `],` at the same indentation.
 const PLANS_RE = /^([ \t]*)plans:\s*\[[\s\S]*?^\1\],/m;
 
 /**
  * The model the plans in site.config.ts sell, matched by lookup keys (the
- * names and the order are the buyer's to change); null when the keys match
- * no model (hand-edited plans).
+ * names and the order are the buyer's to change), or null for hand-edited
+ * plans.
  * @param {string} siteSource content of apps/extension/site.config.ts
  * @returns {string | null}
  */
@@ -91,8 +84,8 @@ export function detectBillingModel(siteSource) {
 }
 
 /**
- * Rewrite the `plans: [...]` array inside site.config.ts for the chosen
- * model. Idempotent; throws on unknown models or an unrecognizable file.
+ * Rewrite the `plans: [...]` array in site.config.ts for the chosen model.
+ * Idempotent; throws on an unknown model or a file it cannot read.
  * @param {string} siteSource content of apps/extension/site.config.ts
  * @param {string} modelName key of BILLING_MODELS
  * @returns {{ output: string, changed: boolean }}

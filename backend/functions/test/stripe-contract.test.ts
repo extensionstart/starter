@@ -1,8 +1,8 @@
 /**
- * The Stripe adapter run through the shared BillingAdapter contract.
- * The binding encodes canonical lifecycle events as Stripe webhook payloads;
- * the fake gateway "verifies" the signature (exact-match) and parses JSON —
- * signature crypto itself belongs to the SDK (constructEventAsync), not us.
+ * The Stripe adapter through the shared BillingAdapter contract. The binding
+ * encodes the contract's events as Stripe payloads. The fake gateway only
+ * compares the signature string, since the SDK owns the crypto
+ * (stripe-gateway.test.ts checks the real one).
  */
 import { createStripeAdapter, type StripeEvent, type StripeGateway } from "../src/billing/stripe-adapter.js";
 import { runBillingAdapterContract, type CanonicalEvent } from "./adapter-contract.js";
@@ -97,8 +97,8 @@ function encodeStripe(event: CanonicalEvent): StripeEvent {
         type: "charge.refunded",
         created: at,
         data: {
-          // Empty uid encodes a foreign/unattributable charge (contract's
-          // "unknown event" case) — no metadata, maps to zero deltas.
+          // An empty uid is a charge the kit did not create (the contract's
+          // "unknown event" case): no metadata, so no deltas.
           // `refunded` is true once the whole amount is refunded.
           object: { refunded: event.kind === "refund", metadata: event.uid ? { uid: event.uid } : {} },
         },

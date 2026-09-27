@@ -1,27 +1,24 @@
 /**
- * ============================================================================
- * EDIT THIS FILE FIRST — it rebrands the whole site.
- * ============================================================================
+ * Edit this file first: it rebrands the whole site.
  *
- * This is your extension's public website (the one you link from your Chrome
- * Web Store listing). Every user-facing name, URL, and copy string on the
- * site reads from this file — the same "rebrand in one file" pattern as the
- * extension's `apps/extension/site.config.ts`. Change the values below,
- * run `pnpm --filter @extensionstart/site build`, deploy the `dist/` folder
- * anywhere static (Firebase Hosting, Netlify, Cloudflare Pages), done.
+ * This is your extension's public website, the one you link from your
+ * Chrome Web Store listing. Every name, URL and line of copy on it reads
+ * from here, the way the extension reads `apps/extension/site.config.ts`.
+ * Change the values, run `pnpm --filter @extensionstart/site build`, and
+ * deploy the `dist/` folder to any static host.
  *
- * The landing page ships with sample copy for an AI side-panel assistant:
- * replace it with yours, and the screenshots in public/screenshots/ with
- * your Chrome Web Store screenshots (1280x800 works; 2560x1600 is sharper).
- * Social proof (rating, users, reviews) ships empty and stays hidden until
- * you fill it in, so the page never shows numbers you don't have.
+ * The landing page ships with sample copy for an AI side-panel assistant.
+ * Replace it with yours, and the images in public/screenshots/ with your
+ * store screenshots (1280x800 works, 2560x1600 is sharper). Rating, users
+ * and reviews ship empty and stay hidden until you fill them in, so the
+ * page never shows numbers you don't have.
  *
- * Colors: the site uses the extension's palette (packages/ui/palettes/,
- * imported at the top of `src/styles/global.css`), so product and site
- * stay in sync. The setup wizard's Color palette question switches it.
+ * Colors come from the extension's palette, imported at the top of
+ * src/styles/global.css. The setup wizard's Color palette question
+ * switches both.
  */
 export const siteConfig: SiteConfig = {
-  /** Extension name — HTML titles, header wordmark, footer. */
+  /** Your extension's name: page titles, the header and the footer. */
   name: "My Extension",
 
   /** What your extension does, in one sentence: the paragraph under the hero headline. */
@@ -32,20 +29,20 @@ export const siteConfig: SiteConfig = {
     "An AI assistant in your browser's side panel. Ask any page a question, get summaries that quote their source, and draft replies.",
 
   /**
-   * Canonical site origin, NO trailing slash. Used for the sitemap,
-   * robots.txt, and canonical URLs. Must match where you actually deploy.
+   * Where the site is deployed, with no trailing slash. The sitemap,
+   * robots.txt and canonical URLs are built from it.
    */
   url: "https://example.com",
 
-  /** Shown in the footer and on the privacy/terms pages. */
+  /** Your support address: the footer, the FAQ, the help center, the welcome page and the legal pages. */
   supportEmail: "support@example.com",
 
   urls: {
     /**
-     * Your Chrome Web Store listing — every install button links here.
-     * Get it after your first upload to the CWS developer dashboard, e.g.
+     * Your Chrome Web Store listing: every install button links here. You
+     * get it after your first upload to the developer dashboard, e.g.
      * "https://chromewebstore.google.com/detail/<your-extension-id>".
-     * Leave "" until then: the buttons say "Coming soon" and stay disabled.
+     * Until then leave it "": the buttons say "Coming soon" and do nothing.
      */
     chromeWebStore: "",
     /** Optional: your Edge Add-ons listing. Edge visitors get "Add to Edge"; without it they install from the Chrome Web Store. */
@@ -57,7 +54,7 @@ export const siteConfig: SiteConfig = {
   },
 
   hero: {
-    /** The pill above the headline. "" text hides it; point it at a release in /changelog/. */
+    /** The pill above the headline, hidden while `text` is "". Point it at a release in /changelog/. */
     announcement: { label: "New", text: "", href: "/changelog/" },
     /** Two-tone headline: the claim, then the qualifier in a lighter tone. */
     headline: "Ask any page a question.",
@@ -66,8 +63,8 @@ export const siteConfig: SiteConfig = {
 
   /**
    * The line under the install button. Copy the numbers from your store
-   * listing; each part hides while it is "". `price` is your free-plan
-   * word ("Free", "Free trial"), "" for a paid-only extension.
+   * listing; each part stays hidden while it is "". `price` is your free
+   * plan's word ("Free", "Free trial"), or "" for a paid-only extension.
    */
   proof: {
     price: "Free",
@@ -90,7 +87,10 @@ export const siteConfig: SiteConfig = {
     tabs: ["Why cities are planting tiny forests", "Receive events with webhooks"],
   },
 
-  /** How it works: a real sequence, so the three steps are numbered. */
+  /**
+   * How it works: three numbered steps. Each has a drawn picture, in order:
+   * Chrome's install prompt, the pin menu, and a message in your extension.
+   */
   steps: {
     title: "Three steps to your first answer.",
     titleTone: "About a minute.",
@@ -123,7 +123,7 @@ export const siteConfig: SiteConfig = {
     titleTone: "On any page you read.",
     items: [
       {
-        plan: "Free",
+        plan: "Free", // module:billing
         title: "Summaries you can check",
         body: "Get the key points of an article, a docs page, or a long thread before you decide to read it. Each point links to its place on the page.",
         points: ["Short, detailed, or bullet summaries", "Copy or export in one click"],
@@ -132,7 +132,7 @@ export const siteConfig: SiteConfig = {
         crop: { x: 100, y: 0, zoom: 2.1 },
       },
       {
-        plan: "Free",
+        plan: "Free", // module:billing
         title: "Explain anything you select",
         body: "Select a sentence and pick Explain, Rewrite, or Translate. The answer opens next to the text, without leaving the page.",
         points: ["Works on any page with text", "Ask a follow-up in the side panel"],
@@ -141,8 +141,8 @@ export const siteConfig: SiteConfig = {
         crop: { x: 40, y: 62, zoom: 2 },
       },
       {
-        plan: "Pro",
-        paid: true,
+        plan: "Pro", // module:billing
+        paid: true, // module:billing
         title: "Draft replies to email and messages",
         body: "Open an email, pick a tone, and insert the draft into the reply box. Edit it like anything you typed yourself.",
         points: ["Friendly, direct, or formal", "Inserts where you are typing"],
@@ -153,6 +153,7 @@ export const siteConfig: SiteConfig = {
     ],
   },
 
+  // module:billing:start
   /**
    * Plans. Type the amounts your payment provider charges and keep them in
    * sync with it (the extension's plan picker reads live prices; this static
@@ -186,6 +187,7 @@ export const siteConfig: SiteConfig = {
     ],
     footnote: "Upgrade from the side panel. Cancel any time.",
   },
+  // module:billing:end
 
   /**
    * Store reviews, quoted with the reviewer's permission. The section stays
@@ -216,7 +218,7 @@ export const siteConfig: SiteConfig = {
     {
       question: "How do I cancel Pro?",
       answer:
-        "Open the side panel, then Account, then Manage plan. You keep Pro until the end of the period you paid for.",
+        "Open the side panel, then Account, then Manage billing. You keep Pro until the end of the period you paid for.",
     },
   ],
 
@@ -228,13 +230,12 @@ export const siteConfig: SiteConfig = {
   // module:payments-paddle:start
 
   /**
-   * Only for the Paddle payment provider: /pay is the "default payment
-   * link" page Paddle opens to complete a checkout (set it under Paddle >
-   * Checkout > Checkout settings, and approve this site's domain under
-   * Website approval). Paste the client-side token from Paddle > Developer
-   * tools > Authentication; leave "" while Paddle is not your provider: the
-   * page then says it is unused. sandbox: true targets the sandbox seller
-   * account while you test.
+   * Paddle only: /pay is the "default payment link" Paddle opens to finish
+   * a checkout. Set it under Paddle > Checkout > Checkout settings, and
+   * approve this site's domain under Website approval. `clientToken` is the
+   * client-side token from Paddle > Developer tools > Authentication; while
+   * it is "", /pay says it is unused. `sandbox: true` uses the sandbox
+   * seller account while you test.
    */
   paddle: {
     clientToken: "",
@@ -264,7 +265,8 @@ export interface SiteConfig {
     title: string;
     titleTone: string;
     items: Array<{
-      plan: string;
+      /** The plan chip above the feature; none without billing. */
+      plan?: string;
       paid?: boolean;
       title: string;
       body: string;
@@ -274,6 +276,7 @@ export interface SiteConfig {
       crop: { x: number; y: number; zoom: number };
     }>;
   };
+  // module:billing:start
   pricing: {
     title: string;
     titleTone: string;
@@ -288,6 +291,7 @@ export interface SiteConfig {
     }>;
     footnote: string;
   };
+  // module:billing:end
   reviews: Array<{ quote: string; author: string; date: string }>;
   faq: Array<{ question: string; answer: string }>;
   cta: { headline: string; body: string };

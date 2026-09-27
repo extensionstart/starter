@@ -11,7 +11,7 @@ const privacyUrl: string = siteConfig.urls.privacy;
 
 type EmailMode = "signin" | "signup" | "reset";
 
-/** Bundled Google "G" — never load assets from a CDN in an extension. */
+/** Google's "G", bundled: an extension never loads assets from a CDN. */
 function GoogleLogo() {
   return (
     <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
@@ -38,9 +38,9 @@ function GoogleLogo() {
 /**
  * The sign-in form: Google, or email and password. It opens on "Create
  * account", because whoever meets it in a freshly installed extension is
- * almost always new; "Sign in" is one click away, and the Google button
- * works for both. Chrome's password manager neither saves nor fills
- * passwords on extension pages, so Google is the one-click way in.
+ * almost always new; "Sign in" is one click away, and the Google button works
+ * for both. Chrome's password manager neither saves nor fills passwords on
+ * extension pages, so Google is the one-click way in.
  */
 export default function SignInView() {
   const google = useGoogleSignIn();
@@ -63,8 +63,8 @@ export default function SignInView() {
     setNotice(null);
   };
 
-  // A rejection carries a readable message (core-auth maps invalid
-  // credentials, rate limits and weak passwords).
+  // A rejection carries a readable message: core-auth maps invalid
+  // credentials, rate limits and weak passwords.
   const handleEmailSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -101,9 +101,7 @@ export default function SignInView() {
   }
   // module:backend-supabase:end
 
-  // The title, an outlined Google button (Google's neutral label), outlined
-  // text fields with floating labels, a filled submit, and text buttons to
-  // switch mode. Sized so the guest Account tab fits a 600px popup.
+  // Sized so the guest Account tab fits in a 600px popup.
   return (
     <div className="flex w-full max-w-sm flex-col gap-3 p-5 text-center">
       <h2 className="text-xl leading-7 font-medium text-foreground">
@@ -168,8 +166,7 @@ export default function SignInView() {
         </p>
       )}
 
-      {/* One row: in Sign in mode its two actions sit side by side, so the
-          guest Account tab stays inside the 600px popup. */}
+      {/* One row: in Sign in mode its two actions sit side by side, to stay inside the 600px popup. */}
       <div className="flex flex-wrap items-center justify-center">
         {mode === "signup" && (
           <Button variant="ghost" size="sm" onClick={() => switchMode("signin")}>

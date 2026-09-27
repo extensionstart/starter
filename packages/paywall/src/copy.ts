@@ -1,15 +1,14 @@
 /**
  * The words on every wall, in one place: to change them, edit this file.
- * Few on purpose: every wall that leads to the paid plan says "Upgrade to
- * Pro", the credits wall says it is out of credits, and sign-in says so. The
- * line under the title carries the one fact the reason adds, when there is
- * one (the allowance, the trial's length, the trial that ended).
- * PaywallOverlay heads the plan picker with these words (the picker's
- * buttons name the plans themselves), and <Paywall>, the sign-in step,
- * shows them above its Sign in button. Numbers come from the wall
- * (paywall.config.ts) and the paid plan's name from
- * siteConfig.pricing.paidPlanName (PaidPlanNameProvider), so neither is
- * typed into a sentence here.
+ * Every wall that leads to the paid plan says "Upgrade to <plan name>", the
+ * credits wall says the user is out of credits, and the sign-in wall asks
+ * them to sign in. The line under the title adds the one fact the reason
+ * brings, if any (the allowance, the trial's length, the trial that ended).
+ *
+ * PaywallOverlay heads the plan picker with these words, and <Paywall> (the
+ * sign-in step) shows them above its Sign in button. Numbers come from the
+ * wall (paywall.config.ts) and the plan name from
+ * siteConfig.pricing.paidPlanName, so neither is typed into a sentence here.
  */
 import type { Period } from "./config";
 import type { Wall } from "./evaluator";
@@ -49,6 +48,7 @@ export function paywallCopy(wall: Wall, { paidPlanName: pro = "Pro" }: { paidPla
 
   switch (wall.reason) {
     case "pro":
+    case "prompt":
       return words(upgrade, unlock);
     case "limit": {
       const per = wall.per ?? "ever";
@@ -61,8 +61,6 @@ export function paywallCopy(wall: Wall, { paidPlanName: pro = "Pro" }: { paidPla
       return words("You're out of credits", "Add credits to keep going.");
     case "signin":
       return words("Sign in to continue", "Create a free account to sync your data and unlock upgrades.");
-    case "prompt":
-      return words(upgrade, unlock);
     case "trialEnded":
       return words(
         upgrade,

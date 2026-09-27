@@ -1,7 +1,8 @@
 /**
- * In-memory, callback-style `chrome` mock for unit tests —
- * covers the API subset the kit's primitives use: runtime messaging,
- * storage areas + onChanged, alarms.
+ * An in-memory, callback-style `chrome` for unit tests. It covers what the
+ * kit's primitives use: runtime messaging, the storage areas with onChanged,
+ * and alarms. Extension code that calls `browser.*` tests against WXT's fake
+ * browser instead (apps/extension/test/setup.ts).
  *
  *   import { installChromeMock } from "@extensionstart/core-ext/testing";
  *   const mock = installChromeMock();   // assigns globalThis.chrome
@@ -16,10 +17,6 @@ class MockEvent<T extends Listener> {
   addListener = (listener: T) => {
     this.listeners.add(listener);
   };
-  removeListener = (listener: T) => {
-    this.listeners.delete(listener);
-  };
-  hasListener = (listener: T) => this.listeners.has(listener);
   emit(...args: Parameters<T>): unknown[] {
     return [...this.listeners].map((l) => (l as unknown as (...a: unknown[]) => unknown)(...args));
   }
@@ -40,7 +37,7 @@ class MockStorageArea {
     private readonly mock: ChromeMock,
   ) {}
 
-  /** Make the next set() fail with the given lastError message. */
+  /** Makes the next set() fail with this lastError message. */
   failNextWith(message: string): void {
     this.failNext = message;
   }
@@ -107,7 +104,7 @@ export class ChromeMock {
 
   readonly alarms = new Map<string, MockAlarm>();
 
-  /** Run a callback with lastError set (mirrors Chrome's callback contract). */
+  /** Runs a callback with lastError set, the way Chrome reports a failed call. */
   withLastError(error: { message: string }, callback: () => void): void {
     queueMicrotask(() => {
       this.lastError = error;
@@ -163,7 +160,7 @@ export class ChromeMock {
       sendMessage: this.sendMessage,
       onMessage: this.onMessage,
     };
-    // Live view of lastError without aliasing `this`.
+    // A getter, so reads see the current lastError.
     Object.defineProperty(runtime, "lastError", { get: () => this.lastError });
 
     return {
@@ -184,10 +181,6 @@ export class ChromeMock {
         },
         get: (name: string, callback: (alarm?: MockAlarm) => void) => {
           queueMicrotask(() => callback(this.alarms.get(name)));
-        },
-        clear: (name: string, callback?: (cleared: boolean) => void) => {
-          const existed = this.alarms.delete(name);
-          queueMicrotask(() => callback?.(existed));
         },
         onAlarm: this.onAlarm,
       },

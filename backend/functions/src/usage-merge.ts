@@ -1,12 +1,10 @@
 import type { UsageIncrements } from "./gate-events.js";
 
 /**
- * The usage/{uid} set-merge for one /gate/events batch on Firestore (the
- * Supabase stack's increment_usage RPC does the same). The counters go in
- * as nested maps ({ actions: { export: inc(2) } }) because set() takes a
- * dotted key as one literal field name, not a path; merge then adds to
- * what is there. lastEventAt is written only when this batch is newer than
- * the stored one, the max the Supabase RPC keeps.
+ * The usage/{uid} merge for one /gate/events batch on Firestore. Counters go
+ * in as nested maps ({ actions: { export: inc(2) } }) because set() reads a
+ * dotted key as one literal field name, not a path. lastEventAt is written
+ * only when this batch is newer, so it never moves back.
  * @param increment the store's atomic increment (FieldValue.increment)
  */
 export function usageMerge<T>(

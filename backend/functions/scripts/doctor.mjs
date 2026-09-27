@@ -1,15 +1,12 @@
 /**
- * Backend doctor (`pnpm run doctor`) — verifies the whole billing chain is
- * actually live, the same checks a human (or an AI agent) would do by hand:
+ * `pnpm run doctor`: checks that the billing chain is live, the way you
+ * would by hand. It checks the selected Firebase project, the .env values
+ * (return URLs, the checkout trial against paywall.config.ts), the provider
+ * secrets, the deployed API, the webhook route's signature check, the plans
+ * the picker sells, and the Stripe webhook's events.
  *
- *   firebase project selected (and YOURS, not the placeholder) →
- *   .env read + return URLs real or unset → checkout trial matches the paywall →
- *   secrets exist → API deployed + public → webhook route validates
- *   signatures → the plans the picker sells are on sale (GET /billing/prices)
- *   → Stripe webhook registered with every event the backend handles
- *
- * Exit 0 = everything green. Run after setup or whenever billing misbehaves.
- * With BILLING_DISABLED=true in .env the billing checks are skipped.
+ * Exits 0 when everything passes. With BILLING_DISABLED=true in .env it
+ * skips the billing checks.
  */
 import { existsSync, readFileSync } from "node:fs";
 import process from "node:process";
@@ -41,19 +38,18 @@ const readEnv = (file) => (existsSync(file) ? parseEnv(readFileSync(file, "utf8"
 
 console.log("ExtensionStart backend doctor\n");
 
-// 1. Project — must be selected AND yours (not the checked-in placeholder).
+// The project: selected, and yours (not the checked-in placeholder).
 let projectId = resolveProjectId();
 const guardMessage = projectGuardError(projectId);
 if (guardMessage) {
   bad(guardMessage.split("\n")[0], "run `firebase use <your-project-id>` in backend/functions");
-  projectId = null; // every project-scoped check below would test the wrong project
+  projectId = null; // the project-scoped checks below would test the wrong project
 } else {
   ok(`Firebase project: ${projectId}`);
 }
 
-// 2. Local env: .env, then .env.<project-id> on top, the files the Firebase
-// CLI deploys with (both gitignored). Every setting has a default, so no
-// file deploys too: Stripe, the Hosting return pages, no trial.
+// .env, then .env.<project-id> over it: the files the Firebase CLI deploys
+// with. Every setting has a default, so the deploy works without them.
 const envFiles = [".env", ...(projectId ? [`.env.${projectId}`] : [])].filter((file) => existsSync(file));
 const env = Object.assign({}, ...envFiles.map(readEnv));
 if (envFiles.length > 0) {
@@ -67,18 +63,17 @@ if (envFiles.length > 0) {
 
 const billingDisabled = env["BILLING_DISABLED"] === "true";
 if (billingDisabled) {
-  ok("BILLING_DISABLED=true — skipping the billing checks");
+  ok("BILLING_DISABLED=true: skipping the billing checks");
 }
 
-// Each provider this clone ships, with its two secrets (src/billing/provider.ts).
+// Each provider this clone ships, with its two secrets (as in src/billing/provider.ts).
 const PROVIDER_SECRETS = {
   stripe: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
   polar: ["POLAR_ACCESS_TOKEN", "POLAR_WEBHOOK_SECRET"], // module:payments-polar
   paddle: ["PADDLE_API_KEY", "PADDLE_WEBHOOK_SECRET"], // module:payments-paddle
 };
 
-// One provider per deploy (stripe default) — the secret names and the
-// webhook check below follow it.
+// One provider per deploy, Stripe by default. The checks below follow it.
 const provider = env["PAYMENT_PROVIDER"] || "stripe";
 if (!Object.hasOwn(PROVIDER_SECRETS, provider)) {
   bad(
@@ -92,15 +87,15 @@ if (!Object.hasOwn(PROVIDER_SECRETS, provider)) {
 if (!billingDisabled) {
   checkReturnUrls(env, provider, projectId).forEach(report);
 
-  // The checkout trial must be the one the paywall offers (best-effort:
-  // only when the extension app is present, e.g. not in standalone deploys).
+  // The checkout trial must be the one the paywall offers (checked when the
+  // extension is in this repo).
   const paywallConfigPath = "../../apps/extension/paywall.config.ts";
   if (existsSync(paywallConfigPath)) {
     report(checkTrialDays(env, readFileSync(paywallConfigPath, "utf8"), provider));
   }
 }
 
-// Extension config drift (best-effort, warning only — not a billing failure)
+// A warning, not a failure: the extension still has the placeholder config.
 const firebaseTsPath = "../../apps/extension/utils/firebase.ts";
 if (
   existsSync(firebaseTsPath) &&
@@ -108,11 +103,11 @@ if (
 ) {
   warn(
     "the extension still has the placeholder Firebase config: sign-in and billing stay off",
-    "paste YOUR Firebase web config into apps/extension/utils/firebase.ts (TODO marker)",
+    "paste your Firebase web config into apps/extension/utils/firebase.ts (the TODO marker)",
   );
 }
 
-// 3. Secrets — the active provider's pair only.
+// The active provider's two secrets.
 let stripeKey = null;
 if (projectId && !billingDisabled) {
   for (const name of PROVIDER_SECRETS[provider] ?? PROVIDER_SECRETS.stripe) {
@@ -134,7 +129,7 @@ if (projectId && !billingDisabled) {
 const apiUrl = projectId ? `https://us-central1-${projectId}.cloudfunctions.net/api` : null;
 let apiLive = false;
 
-// 4. API deployed + publicly invokable
+// The API: deployed, and callable by anyone.
 if (apiUrl) {
   try {
     const response = await fetch(`${apiUrl}/health`);
@@ -143,7 +138,7 @@ if (apiUrl) {
     else if (response.status === 403)
       bad(
         "API returns 403",
-        "invoker not public — redeploy (invoker: 'public' is set in src/index.ts); IAM can take ~1min to propagate",
+        "the invoker is not public: pnpm firebase:deploy again (src/index.ts sets invoker: 'public'); IAM can take a minute",
       );
     else if (response.status === 404) bad("API not deployed", "pnpm firebase:deploy");
     else bad(`GET /health → ${response.status}`);
@@ -153,7 +148,7 @@ if (apiUrl) {
 }
 
 if (apiLive && !billingDisabled) {
-  // 5. Webhook route rejects unsigned posts (proves route + secret wiring)
+  // An unsigned POST to the webhook must be refused: the route is up and checks signatures.
   try {
     const response = await fetch(`${apiUrl}/billing/webhook`, { method: "POST", body: "{}" });
     if (response.status === 400) ok("Webhook route validates signatures (unsigned → 400)");
@@ -167,9 +162,8 @@ if (apiLive && !billingDisabled) {
     bad(`Webhook route unreachable: ${error.message}`);
   }
 
-  // 6. The plans the picker sells (site.config.ts → pricing.plans), checked
-  // the way the extension sees them: GET /billing/prices lists what the
-  // provider has on sale, on every provider.
+  // The plans the picker sells (site.config.ts pricing.plans), checked the
+  // way the extension sees them: through GET /billing/prices.
   let keys = ["premium_monthly", "premium_yearly", "premium_lifetime"];
   const siteConfigTs = "../../apps/extension/site.config.ts";
   if (existsSync(siteConfigTs)) {
@@ -185,29 +179,41 @@ if (apiLive && !billingDisabled) {
   }
 }
 
-// 7. The Stripe webhook endpoint (any other provider's webhook is created
-// in its dashboard): registered for this API, with every event mapEvent
-// acts on. Endpoints created before a newer handler (invoice.paid for the
-// monthly credit allowance, say) miss its events silently.
+// The Stripe webhook endpoint (other providers' webhooks are created in
+// their dashboards): registered for this API, with every event the backend
+// acts on. An endpoint created before the kit handled an event (invoice.paid
+// for the monthly credit allowance, say) never receives it.
 if (stripeKey && apiUrl && !billingDisabled) {
-  const response = await fetch("https://api.stripe.com/v1/webhook_endpoints?limit=100", {
-    headers: { Authorization: `Basic ${Buffer.from(`${stripeKey}:`).toString("base64")}` },
-  });
-  const endpoints = await response.json();
-  const registered = (endpoints.data ?? []).find((e) => e.url === `${apiUrl}/billing/webhook`);
-  if (!registered) {
-    bad("Stripe webhook not registered for this API URL", "pnpm stripe:webhook");
-  } else {
-    ok(`Stripe webhook registered (${registered.id}, ${registered.enabled_events.length} events)`);
-    const missingEvents = missingWebhookEvents(registered.enabled_events ?? [], EVENTS);
-    if (missingEvents.length > 0) {
+  try {
+    const response = await fetch("https://api.stripe.com/v1/webhook_endpoints?limit=100", {
+      headers: { Authorization: `Basic ${Buffer.from(`${stripeKey}:`).toString("base64")}` },
+    });
+    const endpoints = await response.json();
+    if (!response.ok) {
       bad(
-        `Webhook missing events: ${missingEvents.join(", ")}`,
-        "add them to the endpoint in the Stripe dashboard (Developers → Webhooks; the signing secret stays), or delete it and rerun `pnpm stripe:webhook`",
+        `Stripe refused the webhook list: ${endpoints.error?.message ?? response.status}`,
+        "check the STRIPE_SECRET_KEY secret: firebase functions:secrets:set STRIPE_SECRET_KEY",
       );
+    } else {
+      const registered = (endpoints.data ?? []).find((e) => e.url === `${apiUrl}/billing/webhook`);
+      if (!registered) {
+        bad("Stripe webhook not registered for this API URL", "pnpm stripe:webhook");
+      } else {
+        const enabled = registered.enabled_events ?? [];
+        ok(`Stripe webhook registered (${registered.id}, ${enabled.length} events)`);
+        const missingEvents = missingWebhookEvents(enabled, EVENTS);
+        if (missingEvents.length > 0) {
+          bad(
+            `Webhook missing events: ${missingEvents.join(", ")}`,
+            "add them to the endpoint in the Stripe dashboard (Developers → Webhooks; the signing secret stays), or delete it and rerun `pnpm stripe:webhook`",
+          );
+        }
+      }
     }
+  } catch (error) {
+    bad(`Stripe API unreachable: ${error.message}`);
   }
 }
 
-console.log(failures === 0 ? "\nAll green — billing chain is live." : `\n${failures} problem(s) found.`);
+console.log(failures === 0 ? "\nAll green: the billing chain is live." : `\n${failures} problem(s) found.`);
 process.exit(failures === 0 ? 0 : 1);

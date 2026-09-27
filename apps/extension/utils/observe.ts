@@ -1,13 +1,12 @@
 /**
- * Scoped, debounced MutationObserver helper. Raw observers on
- * `document.body` with `subtree: true` fire constantly on busy pages —
- * every helper here exists to keep that cheap and leak-free:
- *
- * - debounce: bursts collapse into one trailing callback (default 250ms);
- * - self-mutation guard: pass your shadow hosts / injected nodes via
- *   `ignore` so your own DOM writes don't re-trigger you (infinite loops);
- * - disconnect discipline: returns a disconnect fn AND auto-disconnects on
- *   context invalidation (extension update/reload while the tab lives on).
+ * A scoped, debounced MutationObserver for content scripts. A raw observer
+ * on document.body with `subtree: true` fires constantly on busy pages; this
+ * one stays cheap and leak-free:
+ * - bursts collapse into one trailing callback (250ms by default);
+ * - mutations inside `ignore` (your own hosts and injected nodes) are
+ *   skipped, so your DOM writes never trigger you in a loop;
+ * - it returns a disconnect function, and disconnects itself when the
+ *   extension context goes away (an update or reload while the tab stays).
  */
 import type { ContentScriptContext } from "#imports";
 

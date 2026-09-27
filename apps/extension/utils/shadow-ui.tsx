@@ -1,20 +1,18 @@
 /**
- * The kit-standard shadow-UI mount. Wraps WXT's createShadowRootUi
- * (`:host { all: initial }` isolation) with the defenses page CSS can still
- * pierce and the React plumbing every mount repeats:
- *
- * - stacking: the host sits in the browser's top layer (Popover API), above
- *   every z-index the page can set; without the API the host's own maximum
- *   z-index applies (assets/shadow-host.css). UI inside positions itself
- *   with `fixed` against the viewport, like the status card.
- * - rem leak: rem resolves against the HOST page's <html> font-size even
- *   inside a shadow root. WXT converts rem→px at build; the wrapper also
- *   pins font-size:16px so any leftover em/rem math stays sane.
- * - theme: class-strategy dark mode applied to the wrapper from the
- *   settings store (host page classes must never decide our theme).
- * - portals: overlays must not portal to document.body (outside the shadow
- *   root = unstyled + page CSS). `render(container)` receives the wrapper —
- *   pass it to Toaster/overlay `container` props.
+ * The kit's shadow-UI mount for content scripts: WXT's createShadowRootUi
+ * (`:host { all: initial }` isolation), plus the defenses against what page
+ * CSS can still reach, plus the React setup every mount repeats.
+ * - Stacking: the host sits in the browser's top layer (Popover API), above
+ *   any z-index the page sets; without the API, the host's maximum z-index
+ *   applies (assets/shadow-host.css). UI inside positions itself with
+ *   `fixed` against the viewport, like the status card.
+ * - Font size: rem resolves against the page's <html> font size even inside
+ *   a shadow root. The build converts rem to px (wxt.config.ts), and the
+ *   wrapper pins 16px for any em math left.
+ * - Theme: the wrapper follows the settings store, never the page's classes.
+ * - Portals: an overlay portaled to document.body leaves the shadow root and
+ *   its styles. `render(container)` gets the wrapper: pass it as the
+ *   `container` of a Toaster or overlay.
  */
 import "~/assets/shadow-host.css";
 import type { ReactNode } from "react";
@@ -45,9 +43,9 @@ interface Mounted {
 }
 
 /**
- * Promote the host into the top layer, above every z-index on the page
+ * Promotes the host into the top layer, above every z-index on the page
  * (Popover API: Chrome 114+, Firefox 125+, Safari 17+). Sites pin chat
- * widgets and cookie banners at z-index 2147483647; a host at the same
+ * widgets and cookie banners at z-index 2147483647, and a host at the same
  * value would tie and lose on DOM order. Older browsers keep the z-index
  * fallback from assets/shadow-host.css.
  */

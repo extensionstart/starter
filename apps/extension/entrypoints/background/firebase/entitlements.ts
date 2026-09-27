@@ -1,8 +1,8 @@
 /**
- * The Firebase half of ../entitlements.ts: one onSnapshot listener on the
- * user's customers/{uid} document, which only the billing webhook writes.
- * Firestore serves its local cache while offline, so the last-known
- * snapshot keeps flowing (offline grace). No document means the free plan.
+ * The Firebase half of ../entitlements.ts: one listener on the user's
+ * customers/{uid} document, which only the billing webhook writes. Firestore
+ * serves its cache while offline, so the last-known snapshot keeps flowing.
+ * No document means the free plan.
  */
 import { normalizeSnapshot, type EntitlementSnapshot } from "@extensionstart/core-billing";
 import { doc, onSnapshot } from "firebase/firestore";
@@ -12,8 +12,8 @@ export function watchEntitlements(uid: string, onChange: (snapshot: EntitlementS
   return onSnapshot(
     doc(db, "customers", uid),
     (snapshot) => onChange(normalizeSnapshot(snapshot.data())),
-    // Keep serving the last-known snapshot. A permission error here means
-    // the Firestore rules or the deploy are wrong.
+    // The last-known snapshot stays. A permission error here means the
+    // Firestore rules or the deploy are wrong.
     (error) => console.error("Entitlements watcher error:", error),
   );
 }

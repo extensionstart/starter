@@ -1,9 +1,8 @@
 /**
- * Playwright fixtures for the BUILT extension (.output/chrome-mv3).
- * Each test gets a fresh persistent context (clean profile) with the
- * extension loaded; `extensionId` resolves from the background service
- * worker. Extensions require a persistent context; headless works with the
- * `chromium` channel (new headless).
+ * Playwright fixtures for the built extension (.output/chrome-mv3). Each
+ * test gets a fresh persistent context (a clean profile) with the extension
+ * loaded; extensions need one, and headless works on the `chromium` channel
+ * (new headless). `extensionId` comes from the background service worker.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -12,7 +11,7 @@ import { test as base, chromium, type BrowserContext, type Worker } from "@playw
 
 const EXTENSION_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.output/chrome-mv3");
 
-/** Source file relative to this dir; "" when pruned (wizard configs vary). */
+/** A source file, relative to this folder; "" when the wizard pruned it. */
 function readRepoFile(rel: string): string {
   try {
     return readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), rel), "utf8");
@@ -24,22 +23,23 @@ function readRepoFile(rel: string): string {
 export interface ExtensionFixtures {
   context: BrowserContext;
   extensionId: string;
+  // module:billing:start
   /**
-   * Paywall recipe read from paywall.config.ts (the wizard rewrites it).
-   * "trial" = a no-card trial is running from install, so Pro features are
-   * open and no wall can fire; "first-run" = the prompt is already up on
-   * the first open (the paid-only recipe). Specs that assert the default
-   * wall flow skip on those. "daily-limit", "credits" and "manual" are the
-   * other wizard recipes, told apart by the demo features' rules, so the
-   * demo card can be asserted per recipe.
+   * The paywall recipe, read from paywall.config.ts (the wizard rewrites it).
+   * "trial": a no-card trial runs from install, so Pro features are open and
+   * no wall fires. "first-run": the prompt is up on the first open (the
+   * paid-only recipe). Specs that assert the default wall flow skip those.
+   * "daily-limit", "credits" and "manual" are told apart by the demo
+   * features' rules, so the demo card can be asserted per recipe.
    */
   paywallRecipe: "freemium" | "trial" | "first-run" | "daily-limit" | "credits" | "manual" | "custom";
   /**
-   * True while site.config.ts still sells the default subscription catalog
-   * (monthly/annual/lifetime). --billing-model rewrites change the plan
-   * list, so specs asserting those exact plans skip.
+   * True while site.config.ts still sells the default catalog (monthly,
+   * annual, lifetime). The wizard's --billing-model changes the plan list,
+   * and the specs that assert those exact plans then skip.
    */
   subscriptionCatalog: boolean;
+  // module:billing:end
   /** True when site.config.ts makes the sign-in form the first screen (`auth.signIn: "first-screen"`). */
   signInFirst: boolean;
 }
@@ -49,9 +49,9 @@ export const test = base.extend<ExtensionFixtures>({
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext("", {
       channel: "chromium",
-      // Scrollbars take up width here, as they do on Windows: Playwright's
-      // headless default hides them, which hides every bug that only shows
-      // when a scrollbar appears (the Modal's ResizeObserver loop was one).
+      // Scrollbars take up width here, as they do on Windows. Playwright's
+      // headless default hides them, and with them every bug that only shows
+      // when a scrollbar appears (like a ResizeObserver loop in Modal).
       ignoreDefaultArgs: ["--hide-scrollbars"],
       args: [`--disable-extensions-except=${EXTENSION_PATH}`, `--load-extension=${EXTENSION_PATH}`],
     });
@@ -62,11 +62,12 @@ export const test = base.extend<ExtensionFixtures>({
     const worker = await backgroundWorker(context);
     await use(new URL(worker.url()).host);
   },
+  // module:billing:start
   // eslint-disable-next-line no-empty-pattern
   paywallRecipe: async ({}, use) => {
     const src = readRepoFile("../paywall.config.ts");
     if (src === "") return use("custom");
-    // The config lines only: the header comment mentions `card: true` too.
+    // The config line only: the header comment mentions `card: true` too.
     const trial = /^\s*trial:\s*(.+)$/m.exec(src)?.[1] ?? "";
     if (/days/.test(trial) && !/card:\s*true/.test(trial)) return use("trial");
     if (/^\s*prompt:\s*"first-run"/m.test(src)) return use("first-run");
@@ -79,6 +80,7 @@ export const test = base.extend<ExtensionFixtures>({
   subscriptionCatalog: async ({}, use) => {
     await use(readRepoFile("../site.config.ts").includes("premium_yearly"));
   },
+  // module:billing:end
   // eslint-disable-next-line no-empty-pattern
   signInFirst: async ({}, use) => {
     await use(/signIn:\s*"first-screen"/.test(readRepoFile("../site.config.ts")));
@@ -94,8 +96,8 @@ export async function backgroundWorker(context: BrowserContext): Promise<Worker>
 }
 
 /**
- * Kill the extension's service worker via CDP — the MV3 idle-death
- * simulation. Chrome revives it on the next event (message, storage read).
+ * Stops the extension's service worker through CDP, as an idle MV3 worker
+ * is stopped. Chrome starts it again on the next event (a message, say).
  */
 export async function stopServiceWorkers(context: BrowserContext): Promise<void> {
   const page = await context.newPage();
@@ -105,7 +107,7 @@ export async function stopServiceWorkers(context: BrowserContext): Promise<void>
   await page.close();
 }
 
-/** Seed chrome.storage.local from inside the extension (background context). */
+/** Writes chrome.storage.local from inside the extension (the background context). */
 export async function seedStorage(context: BrowserContext, items: Record<string, unknown>): Promise<void> {
   const worker = await backgroundWorker(context);
   await worker.evaluate((data) => new Promise<void>((resolve) => chrome.storage.local.set(data, resolve)), items);

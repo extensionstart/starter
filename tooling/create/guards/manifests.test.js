@@ -1,10 +1,10 @@
 /**
- * Guard: every real module.json in the repo stays internally consistent —
- * files/wiring paths resolve, env names exist in the extension env template,
- * and no field smuggles a URL where the pruner expects a path. Runs against
- * the actual repo tree, so drift fails the suite the moment it lands, in the
- * kit and in a buyer's configured clone alike; only the checks that need
- * every module's files and markers skip once the wizard has pruned.
+ * Guard: the module.json manifests agree with the tree. They follow the
+ * schema, their paths resolve, their markers and wiring match, every
+ * manifest permission and WXT_ variable has an owner, and every test is
+ * pruned with the code it imports. It runs on the real tree, in the kit
+ * and in a configured clone alike; only the checks that need every
+ * module's files and markers skip once the wizard has pruned.
  */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -12,14 +12,14 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { globSync } from "node:fs";
-import { discoverModules, planEnvAndPermissions, walkable } from "../lib/modules.js";
+import { discoverModules, walkable } from "../lib/modules.js";
 import { parseEnvLine } from "../lib/env-file.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 const present = (id) => discoverModules(ROOT).some((m) => m.id === id);
 // The wizard always drops one backend stack. After that, a kept manifest can
-// name files a dropped module took along, and the markers are stripped.
+// name files a dropped module took with it, and the markers are gone.
 const PRUNED = !(present("backend-firebase") && present("backend-supabase"))
   ? "the wizard pruned this clone: kept manifests may name files that are gone"
   : false;
@@ -41,37 +41,14 @@ test("every module.json files/wiring path resolves", { skip: PRUNED }, () => {
   assert.deepEqual(missing, []);
 });
 
-test("no manifest field holds a URL where the pruner expects a path", () => {
-  const offenders = [];
-  for (const m of discoverModules(ROOT)) {
-    for (const pattern of [...(m.files ?? []), ...(m.wiring ?? [])]) {
-      if (/^[a-z]+:\/\//.test(pattern)) offenders.push(`${m.id}: ${pattern}`);
-    }
-  }
-  assert.deepEqual(offenders, []);
-});
-
-test("every module env var appears in the extension env template", () => {
-  const template = readFileSync(join(ROOT, "apps/extension/.env.example"), "utf8");
-  const missing = [];
-  for (const m of discoverModules(ROOT)) {
-    for (const entry of m.env ?? []) {
-      // Backend-only vars (secrets, BILLING_*) live in backend templates.
-      if (!entry.name.startsWith("WXT_")) continue;
-      if (!template.includes(entry.name)) missing.push(`${m.id}: ${entry.name}`);
-    }
-  }
-  assert.deepEqual(missing, []);
-});
-
 /** True when `file` (repo-relative) is one of the module's own files. */
 const owns = (m, file) =>
   (m.files ?? []).some((p) => (p.endsWith("/**") ? file.startsWith(p.slice(0, -2)) : file === p));
 
 /**
- * Every `module:<id>` marker comment in the buyer-facing trees the pruner
- * edits, as [id, repo-relative file]. Files of seller-internal modules are
- * skipped: they never reach a buyer, and the seller docs quote the grammar.
+ * Every `module:<id>` marker comment in the trees the pruner edits, as
+ * [id, repo-relative file]. Files of seller-internal modules are skipped:
+ * they never reach a buyer, and the seller docs quote the grammar.
  */
 function markers(modules) {
   const internal = modules.filter((m) => m.internal === true);
@@ -86,7 +63,7 @@ function markers(modules) {
         if (walkable(path)) walk(path);
         continue;
       }
-      if (!/\.(tsx?|jsx?|mjs|cjs|css|html|astro|ya?ml|md)$/.test(entry.name)) continue;
+      if (!/\.(tsx?|jsx?|mjs|cjs|css|html|astro|ya?ml|md|example)$/.test(entry.name)) continue;
       scan(path, rel);
     }
   };
@@ -130,8 +107,8 @@ test(
 
 /**
  * The permission strings of wxt.config.ts's `permissions:` (or
- * `host_permissions:`) value: every quoted string inside its array
- * literals, whichever browser branch they sit on.
+ * `host_permissions:`) value: every quoted string in its array literals,
+ * on whichever browser branch.
  */
 function manifestPermissions(key) {
   const source = readFileSync(join(ROOT, "apps/extension/wxt.config.ts"), "utf8");
@@ -162,52 +139,28 @@ test("wxt.config.ts requests exactly the permissions the modules declare", () =>
   assert.ok(manifestPermissions("permissions").has("storage"), "the parser finds the arrays");
 });
 
-test(
-  "a permission two kept modules need survives pruning one of them (webNavigation: billing and backend-firebase)",
-  { skip: !(present("billing") && present("backend-firebase")) && "billing or backend-firebase is pruned" },
-  () => {
-    const modules = discoverModules(ROOT);
-    const owners = modules
-      .filter((m) => (m.permissions ?? []).includes("webNavigation"))
-      .map((m) => m.id)
-      .sort();
-    assert.deepEqual(owners, ["backend-firebase", "billing"]);
-    assert.ok(!planEnvAndPermissions(modules, new Set(["billing"])).permissionRemovals.includes("webNavigation"));
-    assert.ok(
-      !planEnvAndPermissions(modules, new Set(["backend-firebase"])).permissionRemovals.includes("webNavigation"),
-    );
-    assert.ok(
-      planEnvAndPermissions(modules, new Set(["billing", "backend-firebase"])).permissionRemovals.includes(
-        "webNavigation",
-      ),
-    );
-  },
-);
-
-test("every WXT_ variable in the extension env template, commented-out slots included, belongs to a module", () => {
+test("the extension env template and the modules name the same WXT_ variables, commented-out slots included", () => {
   const template = readFileSync(join(ROOT, "apps/extension/.env.example"), "utf8");
-  const owned = new Set(discoverModules(ROOT).flatMap((m) => (m.env ?? []).map((e) => e.name)));
+  const modules = discoverModules(ROOT);
+  // Backend-only vars (secrets, BILLING_*) live in backend templates.
+  const declared = modules.flatMap((m) => (m.env ?? []).map((e) => e.name)).filter((name) => name.startsWith("WXT_"));
+  assert.deepEqual(
+    declared.filter((name) => !template.includes(name)),
+    [],
+    "a module env var the extension env template lacks",
+  );
+  const owned = new Set(modules.flatMap((m) => (m.env ?? []).map((e) => e.name)));
   const names = template
     .split("\n")
     .map((line) => parseEnvLine(line)?.name)
     .filter((name) => name !== undefined && name.startsWith("WXT_"));
-  assert.ok(names.length > 5, "the template parses");
+  // WXT_API_URL ships in every clone (sign-out calls /auth/revoke even without billing).
+  assert.ok(names.includes("WXT_API_URL"), "the template parses");
   assert.deepEqual(
     names.filter((name) => !owned.has(name)),
     [],
     "the env pruner can never remove these",
   );
-});
-
-test("manifest paths are exact files or a trailing dir/** (the only patterns the pruner expands)", () => {
-  const offenders = [];
-  for (const m of discoverModules(ROOT)) {
-    for (const pattern of m.files ?? [])
-      if (pattern.slice(0, pattern.endsWith("/**") ? -3 : undefined).includes("*"))
-        offenders.push(`${m.id} files: ${pattern}`);
-    for (const file of m.wiring ?? []) if (file.includes("*")) offenders.push(`${m.id} wiring: ${file}`);
-  }
-  assert.deepEqual(offenders, []);
 });
 
 /**
@@ -233,12 +186,20 @@ function validate(value, schema, path = "") {
   return problems;
 }
 
-test("every module.json follows tooling/config/module.schema.json", () => {
+test("every module.json follows tooling/config/module.schema.json, its paths the only patterns the pruner expands", () => {
   const schema = JSON.parse(readFileSync(join(ROOT, "tooling/config/module.schema.json"), "utf8"));
   const problems = discoverModules(ROOT).flatMap((m) => {
     const { manifestPath, ...manifest } = m;
     return validate(manifest, schema).map((problem) => `${relative(ROOT, manifestPath)}${problem}`);
   });
+  // Paths are exact files or a trailing dir/**, never a URL.
+  for (const m of discoverModules(ROOT)) {
+    for (const pattern of m.files ?? [])
+      if (pattern.slice(0, pattern.endsWith("/**") ? -3 : undefined).includes("*") || /^[a-z]+:\/\//.test(pattern))
+        problems.push(`${m.id} files: ${pattern}`);
+    for (const file of m.wiring ?? [])
+      if (file.includes("*") || /^[a-z]+:\/\//.test(file)) problems.push(`${m.id} wiring: ${file}`);
+  }
   assert.deepEqual(problems, []);
   // The validator itself catches what it must.
   assert.deepEqual(validate({ id: "Bad", title: "t", description: "d", files: [], extra: 1 }, schema).length, 2);

@@ -10,22 +10,18 @@ provider seeds both stacks run.
 A Cloud Functions v2 Hono app behind a single `api` onRequest function.
 `src/routes.ts` holds the routes every stack serves and `src/index.ts`
 wires them to Firestore and Firebase Auth. Routes: `/health`,
-`/auth/revoke`.
-<!-- module:billing:start -->
-Billing adds `/billing/checkout|portal|prices|webhook`,
-`/credits/consume|balance` and `/gate/events` (the paywall usage mirror).
-<!-- module:billing:end -->
+`/auth/revoke`, and the billing routes `/billing/checkout|portal|prices|webhook`,
+`/credits/consume|balance` and `/gate/events` (the paywall usage mirror); a
+free extension switches them off with `BILLING_DISABLED=true` in `.env`.
 <!-- module:uninstall-feedback:start -->
 `/uninstall` receives the uninstall survey.
 <!-- module:uninstall-feedback:end -->
 
 Setup and deploy: `firebase use <your-project-id>`, `cp .env.example .env`
 (`.env` is gitignored and per-project), then `pnpm firebase:deploy`.
-<!-- module:billing:start -->
 Fill in the `BILLING_*` values first and follow the billing guide
 (https://extensionstart.com/docs/guides/billing/, single-deploy order);
 `pnpm run doctor` verifies the chain.
-<!-- module:billing:end -->
 
 `firebase:deploy` runs the functions deploy with `--force`: Cloud
 Functions v2 builds a container image per deploy into Artifact Registry,
@@ -90,8 +86,8 @@ choice persists in a gitignored/local `.firebaserc`). One guard,
 `functions/scripts/check-project.mjs`, serves them all: as the predeploy
 hook of both deploys it checks the project the deploy targets
 (`--project` included), and the scripts check the one `.firebaserc`
-selects. A seed that finds its key in the environment (the Supabase
-stack's way) asks no project at all.
+selects. A seed that finds its key in the environment (the wizard passes
+it that way) asks no project at all.
 
 ## Firebase config in CI builds
 

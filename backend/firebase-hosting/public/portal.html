@@ -6,11 +6,9 @@
     <meta name="robots" content="noindex" />
     <title>Billing is up to date</title>
     <!--
-      Checkout return page: the provider redirects here after the customer portal, and
-      the extension that opened the tab closes it a moment later
-      (apps/extension/utils/checkout-tabs.ts). No scripts. The Supabase
-      function serves a generated copy (backend/supabase/scripts/sync-core.mjs),
-      so edit it here and rerun the sync.
+      Checkout return page: the provider redirects here after the customer portal.
+      The extension that opened the tab closes it (apps/extension/utils/checkout-tabs.ts).
+      The page cannot close itself: a script may close only a window it opened.
     -->
     <link rel="stylesheet" href="/page.css" />
   </head>
@@ -24,8 +22,5 @@
       <p class="lead">Changes to your plan or payment method reach the extension within a few seconds.</p>
       <p class="fine">You can close this tab.</p>
     </main>
-    <!-- No window.close() here: browsers only let a script close windows it
-         opened, and the provider's redirect chain disqualifies this tab. The
-         extension that opened the tab closes it (utils/checkout-tabs.ts). -->
   </body>
 </html>

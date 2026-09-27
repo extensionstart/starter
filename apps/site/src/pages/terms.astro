@@ -3,10 +3,10 @@ import Layout from "../layouts/Layout.astro";
 import { siteConfig } from "../site";
 
 /*
- * TERMS OF SERVICE TEMPLATE — deliberately short. Replace the highlighted
- * [FILL IN: …] placeholders, delete the paid-plan section if your extension
- * is free, and have the result reviewed if your product or jurisdiction
- * needs more than a simple template.
+ * Terms of service template, deliberately short. Replace the highlighted
+ * [FILL IN: …] placeholders, and have the result reviewed if your product
+ * or jurisdiction needs more than a simple template. The setup wizard
+ * removes the paid-plan section from a free extension.
  */
 const updated = "[FILL IN: date]";
 ---
@@ -28,21 +28,22 @@ const updated = "[FILL IN: date]";
 
       <h2>Use of the extension</h2>
       <p>
-        You may use the extension for its intended purpose. You may not abuse, reverse-engineer for
-        the purpose of circumventing paid features, or resell the service, or use it in a way that
-        breaks the law.
+        You may use the extension for its intended purpose. You may not abuse the service,
+        reverse-engineer it to get around paid features, resell it, or use it in a way that breaks
+        the law.
       </p>
 
-      <!-- Delete this section if your extension has no paid plan. -->
+      <!-- module:billing:start -->
       <h2>Paid plans</h2>
       <p>
-        Some features require a paid subscription, billed through Stripe. Prices are shown before
-        you pay. You can cancel any time from the billing portal; access continues until the end of
-        the paid period.{" "}
+        Some features require a paid subscription, billed through our payment provider. Prices are
+        shown before you pay. You can cancel any time from the billing portal; access continues until
+        the end of the paid period.{" "}
         <span class="fill-in">
           [FILL IN: your refund policy, e.g. "Refunds within 14 days of purchase on request."]
         </span>
       </p>
+      <!-- module:billing:end -->
 
       <h2>No warranty</h2>
       <p>

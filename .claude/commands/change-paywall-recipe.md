@@ -25,17 +25,17 @@ https://extensionstart.com/docs/guides/paywall/.
    `"pro"` + `paidOnly: true` + a `{ days: 7, card: true }` trial + `"first-run"`;
    manual = core `"free"` + Pro extras, so walls come only from a locked click.
    Apply a recipe's values to the product's own feature ids: the wizard's `--recipe` rewrites
-   only `trial`, `prompt`, `paidOnly` and the two demo features, so it cannot switch
-   renamed features.
+   only `trial`, `prompt`, `paidOnly`, the two demo features and `store.paidDisclosure`, so
+   it cannot switch renamed features.
    Keep `trial:` and `prompt:` on one line each (the wizard swaps whole lines).
 2. Keep callsites as they are: `access` is the one message; the wall, badge, meter and
-   trial banner read the published snapshot. Do NOT change the identity logic in
+   trial banner read the published snapshot. Don't change the identity logic in
    `background/paywall.ts` or the usage mirror (`usage-events.ts`).
-3. If the product has no free feature, set `paidOnly: true` AND write the listing sentence
+3. If the product has no free feature, set `paidOnly: true` and write the listing sentence
    into `site.config.ts` (`store.paidDisclosure`); /prep-store-submission prints it for the
    listing, which must carry it.
 
-**Policy guard (restate before every change, non-negotiable):**
+**Policy guard (restate it before every change; it is not negotiable):**
 - Core listed functionality works pre-wall: at least one `"free"` or limited feature,
   or `paidOnly` with the disclosure. Review accounts are fresh installs.
 - Every wall can be closed, and closing it starts the prompt cooldown.
@@ -44,15 +44,15 @@ https://extensionstart.com/docs/guides/paywall/.
   feature that needs an account).
 - Client counters (free allowances, a no-card trial) only time the UX, and a reinstall
   restarts them. What has stakes is server-side: a card trial once per account
-  (`trialUsed`), credits via `/credits/consume`. `usage/{uid}` (`POST /gate/events`) is a
-  record of use for analytics or a cap you add; nothing in the kit reads it.
+  (`trialUsed`), credits via `/credits/consume`. The server's usage record
+  (`POST /gate/events`) is for analytics or a cap you add; nothing in the kit reads it.
 - Say "N per day", never "unlimited" with a cap; never shrink a free allowance
   retroactively without grandfathering.
 
 Verify behavior manually if you can: the popup's YourFeature card and the Settings tab's
 **Reset paywall state** (dev build) make it quick to replay wall timing.
 
-Definition of done — all must pass from the repo root:
+Definition of done: all must pass from the repo root.
 ```sh
 pnpm format && pnpm typecheck && pnpm lint && pnpm test
 pnpm e2e

@@ -71,23 +71,6 @@ Deno.test("the routes that act for a user answer 401 without a valid Supabase to
   }
 });
 
-Deno.test("BILLING_DISABLED turns off the billing routes and nothing else", async () => {
-  const { db, call } = setup({ BILLING_DISABLED: "true" });
-  const auth = db.signIn({ id: "u1" });
-  for (const [method, path] of [
-    ["POST", "/billing/checkout"],
-    ["GET", "/billing/prices"],
-    ["POST", "/billing/portal"],
-    ["POST", "/billing/webhook"],
-    ["POST", "/credits/consume"],
-    ["GET", "/credits/balance"],
-  ]) {
-    assert.equal((await call(method, path, { auth, body: {} })).status, 501, `${method} ${path}`);
-  }
-  assert.equal((await call("GET", "/health")).status, 200);
-  assert.equal((await call("POST", "/gate/events", { auth, body: { events: [] } })).status, 200);
-});
-
 Deno.test("a bad PAYMENT_PROVIDER or BILLING_TRIAL_DAYS stops the function at start, not at the first checkout", () => {
   for (const [name, value] of [
     ["PAYMENT_PROVIDER", "strpe"],

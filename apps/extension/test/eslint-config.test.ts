@@ -24,11 +24,16 @@ const SURFACES = [
 ];
 
 describe("lint config", () => {
-  it.each(SURFACES)("bans the DOM sinks in %s", async (file) => {
-    const banned = (await options(file, "no-restricted-properties")).map((o) => o["property"]);
-    expect(banned).toEqual(expect.arrayContaining(["innerHTML", "outerHTML", "insertAdjacentHTML"]));
-    const selectors = (await options(file, "no-restricted-syntax")).map((o) => o["selector"]);
-    expect(selectors.some((s) => s?.includes("dangerouslySetInnerHTML"))).toBe(true);
+  it("bans the DOM sinks on every surface", async () => {
+    for (const file of SURFACES) {
+      const banned = (await options(file, "no-restricted-properties")).map((o) => o["property"]);
+      expect(banned, file).toEqual(expect.arrayContaining(["innerHTML", "outerHTML", "insertAdjacentHTML"]));
+      const selectors = (await options(file, "no-restricted-syntax")).map((o) => o["selector"]);
+      expect(
+        selectors.some((s) => s?.includes("dangerouslySetInnerHTML")),
+        file,
+      ).toBe(true);
+    }
   });
 
   it("keeps tokens and the SDK clients in the background, on either stack", async () => {
@@ -42,10 +47,12 @@ describe("lint config", () => {
         (await options(file, "no-restricted-imports"))[0] as unknown as { patterns: Array<{ group: string[] }> }
       ).patterns.flatMap((p) => p.group);
     for (const file of ["components/AppProviders.tsx", "entrypoints/content/index.tsx"]) {
-      expect(await imports(file)).toEqual(expect.arrayContaining(["@/utils/firebase", "@/utils/supabase"]));
+      expect(await imports(file)).toEqual(expect.arrayContaining(["@/utils/firebase"])); // module:backend-firebase
+      expect(await imports(file)).toEqual(expect.arrayContaining(["@/utils/supabase"])); // module:backend-supabase
       // The package-boundary rule survives the override.
       expect(await imports(file)).toEqual(expect.arrayContaining(["@extensionstart/*/src/*"]));
     }
-    expect(await imports("entrypoints/background/auth.ts")).not.toContain("@/utils/firebase");
+    expect(await imports("entrypoints/background/auth.ts")).not.toContain("@/utils/firebase"); // module:backend-firebase
+    expect(await imports("entrypoints/background/auth.ts")).not.toContain("@/utils/supabase"); // module:backend-supabase
   });
 });

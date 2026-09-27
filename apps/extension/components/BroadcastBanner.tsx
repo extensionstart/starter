@@ -10,8 +10,7 @@ import {
   type BroadcastLevel,
 } from "@/utils/broadcasts";
 
-// Read through the storage-view idiom (same as user/entitlements/access):
-// the background mirrors `broadcasts`; the dismissals are this banner's own,
+// The background mirrors `broadcasts`. The dismissals are this banner's own,
 // written by whichever surface the user dismissed in.
 const broadcastsView = defineStorageView<Broadcast[]>(BROADCASTS_STORAGE_KEY, (raw) =>
   Array.isArray(raw) ? (raw as Broadcast[]) : [],
@@ -20,11 +19,7 @@ const dismissalsView = defineStorageView<string[]>(BROADCAST_DISMISSALS_KEY, (ra
   Array.isArray(raw) ? (raw as string[]) : [],
 );
 
-/**
- * Three different hues, so a warning never reads as news: info is neutral
- * (the brand's amber would sit next to the warning's), warning amber, promo
- * green.
- */
+/** Three different hues, so a warning never reads as news: info neutral, warning yellow, promo green. */
 const LEVEL_STYLES: Record<BroadcastLevel, string> = {
   info: "bg-muted text-foreground border-border",
   warning: "bg-warning text-warning-foreground border-warning-foreground/20",
@@ -32,9 +27,9 @@ const LEVEL_STYLES: Record<BroadcastLevel, string> = {
 };
 
 /**
- * Renders the first active broadcast as a banner. Mount once per surface
- * (popup, side panel). Dismissal is per-message and local: a new broadcast
- * id shows again, a dismissed one never does.
+ * The first active broadcast as a banner, mounted once per hub page. A
+ * dismissal is per message and local: a dismissed id never shows again, a
+ * new one does.
  */
 export default function BroadcastBanner() {
   const broadcasts = useSyncExternalStore(broadcastsView.subscribe, broadcastsView.getSnapshot);

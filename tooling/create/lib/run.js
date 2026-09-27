@@ -1,18 +1,18 @@
 /**
  * Every child process the wizard starts goes through here, so the Windows
- * rule is applied once. npm installs `firebase` and `pnpm` as `.cmd` shims,
- * and Windows starts a `.cmd` only through a shell: without one, execFile
- * fails with ENOENT and an installed CLI looks "not installed". So on win32
- * a bare command name runs through the shell, its arguments quoted where
- * they carry spaces or shell characters; an absolute path (process.execPath)
- * and every other platform run the file directly, arguments untouched.
+ * rule lives in one place. npm installs `firebase` and `pnpm` as `.cmd`
+ * shims, and Windows starts a `.cmd` only through a shell: without one,
+ * execFile fails with ENOENT and an installed CLI looks missing. So on
+ * win32 a bare command name runs through the shell, its arguments quoted
+ * where they hold spaces or shell characters. An absolute path
+ * (process.execPath), and every other platform, runs the file directly.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { posix, win32 } from "node:path";
 import process from "node:process";
 
 /**
- * One argument as cmd.exe reads it: wrapped in double quotes when it holds
+ * One argument as cmd.exe reads it: in double quotes when it holds
  * whitespace, a quote, or a character the shell would act on.
  * @param {string} arg
  */
@@ -21,9 +21,9 @@ export function quoteArg(arg) {
 }
 
 /**
- * How `cmd args…` starts on `platform`: the file, its argument list, and
+ * How `cmd args…` starts on `platform`: the file, its arguments, and
  * whether a shell runs it. With a shell the whole line is the file and the
- * list is empty, so Node never concatenates unquoted arguments itself.
+ * argument list is empty, so Node never joins unquoted arguments itself.
  * @param {string} cmd
  * @param {string[]} args
  * @param {string} [platform]
@@ -49,10 +49,10 @@ export function run(cmd, args = [], opts = {}) {
 }
 
 /**
- * A command whose output matters only when it fails: stdout and stderr are
- * kept (and `output`, both in the order they arrived), resolved on exit 0.
- * Any other exit rejects with the same fields and `status` on the error,
- * so the caller can print what the command said. `inherit` hands the
+ * A command whose output matters only when it fails. It keeps stdout,
+ * stderr and `output` (both, in the order they arrived) and resolves on
+ * exit 0. Any other exit rejects with those fields and `status` on the
+ * error, so the caller can print what the command said. `inherit` hands the
  * terminal to the command instead (--verbose); `input` goes to its stdin,
  * which is closed otherwise.
  * @param {string} cmd

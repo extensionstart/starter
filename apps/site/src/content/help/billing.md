@@ -4,11 +4,9 @@ description: Upgrade, manage or cancel your plan, and ask for a refund.
 order: 3
 ---
 
-<!-- Delete this article if your extension has no paid plan. -->
-
 ## Upgrade
 
-Open the extension and choose Upgrade, or click a feature marked with a lock. Pick a plan and pay on the secure checkout page. Card details go straight to the payment provider; the extension never sees them. Your plan unlocks in the extension within a few seconds.
+Open the extension's Account tab and choose Upgrade, or click a feature marked with a lock. Pick a plan and pay on the secure checkout page. Card details go straight to the payment provider; the extension never sees them. Your plan unlocks in the extension within a few seconds.
 
 ## Manage or cancel your plan
 

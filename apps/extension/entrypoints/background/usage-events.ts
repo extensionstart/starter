@@ -1,20 +1,17 @@
 /**
- * Server-side usage mirror: every paywall access is queued locally and
- * flushed to POST /gate/events, where it lands in usage/{uid}: a uid-keyed
- * record of feature use that survives a reinstall, for your analytics and
- * for any server-side cap you add. Nothing in the kit reads it back; the
- * local counters in the paywall engine time the UX.
+ * Mirrors every paywall access to the server. Events queue in storage.local
+ * and flush to POST /gate/events, which keeps a per-user usage record that
+ * survives a reinstall: for your analytics, or a server-side cap you add.
+ * Nothing in the kit reads it back; the engine's local counters time the UX.
  *
- * The queue flushes once it holds FLUSH_AT events (the worker is awake for
- * the access that queued the last one) and hourly by alarm. A short alarm
- * would wake the worker every few minutes for the life of the browser, and
- * every wake restarts the whole background: SDK init, Firestore listeners,
- * billed reads.
+ * The queue flushes once it holds FLUSH_AT events (during the access that
+ * queued the last one, while the worker is awake anyway) and hourly by
+ * alarm. A shorter alarm would wake the worker all day, and every wake
+ * restarts the whole background: SDK init, database listeners, billed reads.
  */
 import { defineAlarm } from "@extensionstart/core-ext";
 import { backend } from "#backend";
-
-const API_URL = import.meta.env.WXT_API_URL;
+import { API_URL } from "@/utils/urls";
 
 export const USAGE_EVENT_QUEUE_KEY = "usageEventQueue";
 const MAX_QUEUED = 200; // the server takes at most 200 per request
@@ -63,10 +60,10 @@ function flushQueue(): Promise<void> {
       },
       body: JSON.stringify({ events: queue }),
     });
-    // Keep the queue on failure: the next alarm retries.
     if (response.ok) await browser.storage.local.remove(USAGE_EVENT_QUEUE_KEY);
+    else console.warn(`[usage] POST /gate/events failed (${response.status}); the queue is kept for the next flush.`);
   });
 }
 
-// No backend, nothing to flush: no alarm to wake the worker for.
+// Without a backend there is nothing to flush, so no alarm wakes the worker.
 if (API_URL) defineAlarm("usage-events-flush", { periodInMinutes: 60 }, flushQueue);

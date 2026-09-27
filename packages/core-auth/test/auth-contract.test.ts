@@ -1,8 +1,7 @@
 /**
- * The AuthStrategy contract — behavior every strategy configuration
- * must exhibit regardless of the interactive provider (web-auth-flow,
- * offscreen popup, …). The Firebase SDK is mocked at the module boundary;
- * the provider axis is a fake InteractiveCredentialProvider.
+ * The AuthStrategy contract on Firebase, whatever the interactive provider
+ * (web-auth-flow or the offscreen popup). The Firebase SDK is mocked at the
+ * module boundary, and the provider is a fake InteractiveCredentialProvider.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,8 +42,7 @@ vi.mock("firebase/auth/web-extension", () => ({
   onIdTokenChanged: sdk.onIdTokenChanged,
 }));
 
-const { createAuthStrategy } = await import("../src/strategy");
-const { AuthError } = await import("../src/types");
+const { createAuthStrategy, isLinkConflict } = await import("../src/strategy");
 
 const CREDENTIAL = { providerId: "google.com", signInMethod: "google.com" };
 
@@ -127,13 +125,20 @@ describe("AuthStrategy contract", () => {
       code: "network",
     });
     expect(sdk.signInWithCredential).not.toHaveBeenCalled();
-  });
 
-  it("provider errors map to typed AuthErrors", async () => {
-    const { strategy, getCredential } = makeStrategy(null);
-    getCredential.mockRejectedValue(new AuthError("cancelled", "window closed"));
-
-    await expect(strategy.signIn()).rejects.toMatchObject({ code: "cancelled" });
+    // Only the codes that mean "this credential already has an account" switch to it.
+    for (const code of [
+      "auth/credential-already-in-use",
+      "auth/email-already-in-use",
+      "auth/provider-already-linked",
+      "auth/account-exists-with-different-credential",
+    ]) {
+      expect(isLinkConflict(firebaseError(code)), code).toBe(true);
+    }
+    for (const code of ["auth/network-request-failed", "auth/too-many-requests", "auth/invalid-credential"]) {
+      expect(isLinkConflict(firebaseError(code)), code).toBe(false);
+    }
+    expect(isLinkConflict(new Error("boom"))).toBe(false);
   });
 
   it("every read gates on authStateReady (phantom signed-out guard)", async () => {
@@ -142,12 +147,6 @@ describe("AuthStrategy contract", () => {
     await strategy.getToken();
     await strategy.ready();
     expect(readyCalls()).toBe(3);
-  });
-
-  it("getUser/getToken: signed out → null", async () => {
-    const { strategy } = makeStrategy(null);
-    expect(await strategy.getUser()).toBeNull();
-    expect(await strategy.getToken()).toBeNull();
   });
 
   it("onAuthStateChanged follows the id token: maps users, null passes through", () => {

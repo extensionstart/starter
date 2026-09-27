@@ -27,7 +27,7 @@
         const label = link.querySelector("[data-share-label]");
         if (label) label.textContent = "Link copied";
       } catch {
-        /* no clipboard either: the store link below still works */
+        // No clipboard either: open the store listing.
         location.href = link.href;
       }
       return;

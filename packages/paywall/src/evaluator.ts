@@ -1,20 +1,20 @@
 /**
- * Pure half: state in, verdict + wall out. No I/O, no chrome APIs; the
- * background shell (definePaywall) feeds it persisted state and identity.
+ * The pure half of the paywall: state in, verdict and wall out. No I/O and no
+ * chrome APIs; definePaywall (paywall.ts) feeds it the stored state and the
+ * user's identity.
  *
- * Rules:
- * 1. The plan is Pro when the user paid, or while a no-card trial runs.
- *    Pro users never see a wall (credits excepted: a credit feature needs a
- *    balance on every plan, and no balance is an empty one).
- * 2. On the free plan: "free" features run and count; limited features run
+ * The rules:
+ * 1. The plan is Pro when the user paid, or while a no-card trial runs. Pro
+ *    users never see a wall, except for credits: a credit feature needs a
+ *    balance on every plan, and no balance counts as an empty one.
+ * 2. On the free plan, "free" features run and count; limited features run
  *    until the period's allowance is spent; Pro features are locked.
  * 3. A locked click always raises its wall (intent is never capped), and so
- *    does the use that spends the last of an allowance: that use still runs,
- *    and the wall follows it, so running out is when the user hears about
- *    it, not a later click. The prompt (nudge) fires after N actions / N
+ *    does the use that spends the last of an allowance: that use still runs
+ *    and the wall follows it, so the user hears about it when they run out,
+ *    not on a later click. The prompt (the nudge) fires after N actions or N
  *    days and respects its cooldown. When a no-card trial ends, the
- *    trial-ended wall fires once on its own, whatever the prompt policy:
- *    losing Pro is a moment, not a nudge.
+ *    trial-ended wall fires once on its own, whatever the prompt policy.
  * 4. Any paywall shown to a signed-out user chains to the sign-in wall first
  *    (checkout needs an account). A feature with `signin: true` walls
  *    signed-out users directly.
@@ -41,10 +41,11 @@ export interface Identity {
   /** Spendable credit balance; null = credits not in use. */
   credits: number | null;
   creditsAllowance: number | null;
-  /** Server trial-once flag: a card trial can no longer be offered. */
+  /** The server's trial-once flag. When true, no wall offers a card trial. */
   trialUsed?: boolean;
 }
 
+/** Why access was denied. "offline": the server could not be reached to consume a credit feature's credits. */
 export type DenyReason = "pro" | "limit" | "credits" | "signin" | "offline";
 
 export type Verdict =
@@ -85,15 +86,13 @@ export interface Plan {
   trialEnded: boolean;
 }
 
-/* ---------------- periods ---------------- */
-
-/* Local calendar: "today" means the user's day, "midnight" the user's midnight. */
+/** The start of the period that contains `now`, on the user's local calendar; 0 for "ever". */
 export function periodStart(per: Period, now: number): number {
   if (per === "ever") return 0;
   const d = new Date(now);
   if (per === "day") return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   if (per === "month") return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
-  // week: Monday 00:00 local
+  // A week starts on Monday at local midnight.
   const sinceMonday = (d.getDay() + 6) % 7;
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() - sinceMonday).getTime();
 }
@@ -103,6 +102,7 @@ export function daysUntil(at: number, now: number): number {
   return Math.round((periodStart("day", at) - periodStart("day", now)) / DAY_MS);
 }
 
+/** When the period that contains `now` ends (its reset time), or null for "ever". */
 export function periodEnd(per: Period, now: number): number | null {
   if (per === "ever") return null;
   const d = new Date(periodStart(per, now));
@@ -116,8 +116,6 @@ function usedThisPeriod(state: PaywallState, feature: Feature, now: number): num
   if (!entry || feature.per === null) return 0;
   return entry.periodStart === periodStart(feature.per, now) ? entry.count : 0;
 }
-
-/* ---------------- plan ---------------- */
 
 export function resolvePlan(config: ResolvedConfig, state: PaywallState, identity: Identity, now: number): Plan {
   if (identity.paid) {
@@ -140,14 +138,13 @@ export function resolvePlan(config: ResolvedConfig, state: PaywallState, identit
   return { plan: "free", source: "free", trialEndsAt: null, trialNoticeAt: null, trialEnded: false };
 }
 
-/* ---------------- walls ---------------- */
-
+/** A paywall for a signed-out user becomes the sign-in wall standing in front of it. */
 function chain(wall: Wall, identity: Identity): Wall {
   if (identity.signedIn || wall.reason === "signin") return wall;
   return { ...wall, reason: "signin", chainedFrom: wall.reason };
 }
 
-/** Days of a card trial the wall may offer; undefined when none or already used. */
+/** The card trial a wall may offer, to spread into it; empty when none is configured or the user already had one. */
 function trialOffer(config: ResolvedConfig, identity: Identity): { trialDays: number } | Record<string, never> {
   const trial = config.trial;
   return trial !== null && trial.card && identity.trialUsed !== true ? { trialDays: trial.days } : {};
@@ -204,12 +201,14 @@ function limitWall(config: ResolvedConfig, feature: Feature, identity: Identity)
   );
 }
 
-/** The storage key a dismissal is recorded under: the reason, so the trial-ended wall shows once. */
+/**
+ * The key a dismissal is recorded under: the wall's reason, or for a sign-in
+ * wall the reason it stands in front of. The prompt cooldown and the
+ * one-time trial-ended wall read these keys.
+ */
 export function dismissKey(wall: Wall): string {
   return wall.chainedFrom ?? wall.reason;
 }
-
-/* ---------------- access ---------------- */
 
 export interface AccessResult {
   verdict: Verdict;
@@ -318,8 +317,6 @@ export function evaluateAccess(
   return { verdict: allowed(remaining, resetsAt), wall, state: next, consume: null };
 }
 
-/* ---------------- the UI snapshot ---------------- */
-
 export interface FeatureAccess {
   kind: Feature["kind"];
   allowed: boolean;
@@ -334,6 +331,7 @@ export interface FeatureAccess {
   reason: DenyReason | null;
 }
 
+/** The UI snapshot the background writes to storage.local.access. */
 export interface Access extends Plan {
   features: Record<string, FeatureAccess>;
   credits: { remaining: number; allowance: number | null } | null;

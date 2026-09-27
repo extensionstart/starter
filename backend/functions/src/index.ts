@@ -1,9 +1,8 @@
 /**
- * ExtensionStart Cloud Functions v2: the API both backends serve
- * (routes.ts) behind one onRequest function. This file wires the routes'
- * ports to firebase-admin (Firestore, Firebase Auth), builds the payment
- * adapter from the deploy's secrets, and adds /uninstall, the one route only
- * this backend serves.
+ * The API (routes.ts) as one Cloud Functions v2 onRequest function. This
+ * file wires the routes' ports to Firestore and Firebase Auth, builds the
+ * payment adapter from the deploy's secrets, and adds /uninstall, the one
+ * route only this backend serves.
  */
 import { onRequest } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
@@ -23,17 +22,15 @@ import { hydrateDoc } from "./billing/types.js";
 
 initializeApp();
 
-// Evaluated once per cold start AND once during the deploy's code analysis:
-// firebase-tools hands both the values of backend/functions/.env (and
-// .env.<project-id>), so a bad PAYMENT_PROVIDER or BILLING_TRIAL_DAYS fails
-// the deploy. Dropped-billing buyers set BILLING_DISABLED=true there and
-// deploy without any provider secrets.
+// This module runs on every cold start and also during the deploy's code
+// analysis, and both see the values in .env (and .env.<project-id>). So a
+// bad PAYMENT_PROVIDER or BILLING_TRIAL_DAYS fails the deploy, and
+// BILLING_DISABLED=true there lets a free extension deploy without secrets.
 const billingDisabled = process.env["BILLING_DISABLED"] === "true";
 
-// Fallback return URLs when BILLING_*_URL env is unset: the project's own
-// Firebase Hosting origin (backend/firebase-hosting ships the /success,
-// /cancel and /portal pages there; cleanUrls serves them extensionless).
-// Firebase sets GCLOUD_PROJECT on every deployed and emulated function.
+// A BILLING_*_URL left unset returns to the project's own Hosting pages
+// (backend/firebase-hosting). Firebase sets GCLOUD_PROJECT on every
+// deployed and emulated function.
 const billing = billingFromEnv(
   (name) => process.env[name],
   (page) => {
@@ -43,21 +40,17 @@ const billing = billingFromEnv(
   },
 );
 
-/**
- * Secrets are DECLARED lazily, not just bound lazily. `defineSecret`
- * registers a deploy-time param, and the Firebase CLI (firebase-tools 15.30,
- * verified) demands a value for every declared secret param whether or not
- * a function binds it: a non-interactive deploy fails, an interactive one
- * prompts for a value. Declaring only the active provider's pair, and none
- * with billing disabled, is what lets a deploy run without the other
- * providers' secrets and a dropped-billing buyer deploy with no secrets at all.
- */
+// Only the active provider's two secrets are declared, and none with
+// billing disabled. The Firebase CLI demands a value for every secret
+// `defineSecret` declares, bound or not (a non-interactive deploy fails, an
+// interactive one prompts), so declaring the other providers' would block
+// the deploy.
 const providerSecrets = billingDisabled ? [] : billing.secretNames.map((name) => defineSecret(name));
 
 /**
- * firebase-functions body-parses every request before Hono sees it, so the
- * node stream is already consumed — read the parsed body / rawBody off the
- * incoming message instead of c.req.json() / c.req.text().
+ * firebase-functions parses every body before Hono sees it, so the stream is
+ * already consumed. Read the parsed body and rawBody off the incoming
+ * message, never c.req.json() or c.req.text().
  */
 function incoming(c: Context): HttpBindings["incoming"] & { rawBody?: Buffer; body?: unknown } {
   return (c.env as HttpBindings).incoming;
@@ -65,10 +58,12 @@ function incoming(c: Context): HttpBindings["incoming"] & { rawBody?: Buffer; bo
 
 const app = createApi({
   billingDisabled,
-  // Called on the first billing request: secrets resolve at runtime only.
   createAdapter() {
     const [key, webhook] = providerSecrets;
-    if (key === undefined || webhook === undefined) throw new Error("[billing] no provider secrets are declared");
+    // Unreachable in practice: with billing disabled the routes answer 501 first.
+    if (key === undefined || webhook === undefined) {
+      throw new Error("[billing] BILLING_DISABLED=true: no provider secrets");
+    }
     return billing.createAdapter([key.value(), webhook.value()]);
   },
   readJson: (c) => Promise.resolve(incoming(c).body),
@@ -86,9 +81,9 @@ const app = createApi({
   store: createFirestoreEntitlementStore(),
   claims: createAuthClaimsWriter(),
 
-  // One Firestore transaction: the ledger entry
-  // (customers/{uid}/credit_ledger/consume_<key>) and the decremented doc
-  // commit together, so a retried key finds its entry and replays it.
+  // The ledger entry (customers/{uid}/credit_ledger/consume_<key>) and the
+  // spent doc commit in one transaction, so a retried key finds its entry
+  // and replays it.
   consumeCredits(uid, request) {
     const db = getFirestore();
     const customerRef = db.doc(`customers/${uid}`);
@@ -115,8 +110,8 @@ const app = createApi({
     });
   },
 
-  // Into usage/{uid}. A transaction only for lastEventAt: Firestore has no
-  // max transform, and a batch that arrives late must not move it back.
+  // Into usage/{uid}. The transaction is for lastEventAt only: Firestore has
+  // no max transform, and a batch that arrives late must not move it back.
   async recordUsage(uid, usage) {
     const db = getFirestore();
     const ref = db.doc(`usage/${uid}`);
@@ -130,18 +125,17 @@ const app = createApi({
     });
   },
 
-  // Revokes the refresh tokens; other devices' sessions end when their
-  // current ID tokens expire (≤1h).
+  // Other devices' sessions end when their current ID tokens expire (within an hour).
   revokeSessions: (uid) => getAuth().revokeRefreshTokens(uid),
 
   log: logger,
 });
 
 /**
- * POST /uninstall  { reason, details?, version?, browser?, daysInstalled? }
- * Uninstall-survey intake from the hosting page (uninstall.html). Anonymous
- * — the submitter has already uninstalled, so there is no token to verify;
- * the parser caps every field.
+ * POST /uninstall { reason, details?, version?, browser?, plan?, daysInstalled? }
+ * The uninstall survey's answer (firebase-hosting/public/uninstall.html).
+ * Anonymous: the extension is gone, so there is no token to check. The
+ * parser caps every field.
  */
 app.post("/uninstall", async (c) => {
   const feedback = parseUninstallFeedback(incoming(c).body);
@@ -157,13 +151,9 @@ export const api = onRequest(
   {
     region: "us-central1",
     maxInstances: 10,
-    // BILLING_DISABLED=true (backend/functions/.env — set it when you dropped
-    // the billing module) removes the secret bindings: the Firebase CLI loads
-    // .env during deploy-time codebase analysis, so this evaluates BEFORE the
-    // deploy would otherwise demand the provider's two secrets exist.
     secrets: providerSecrets,
-    // Public by design: Cloud Run would otherwise 403 anonymous callers.
-    // Authorization happens in-app (Bearer ID tokens / webhook signatures).
+    // Public, or Cloud Run answers anonymous callers with 403. The routes
+    // authorize in-app (bearer ID tokens, webhook signatures).
     invoker: "public",
   },
   getRequestListener(app.fetch),

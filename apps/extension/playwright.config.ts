@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
-// Run `pnpm e2e` (builds first). Extensions need a persistent
-// context per test — keep a single worker for deterministic profiles.
+// Run `pnpm e2e` (it builds first). An extension needs a persistent context
+// per test, so one worker keeps the profiles deterministic.
 export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,

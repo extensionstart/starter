@@ -1,17 +1,19 @@
 /**
- * Broadcasts — console-authored announcements delivered without a
- * store review (remote DATA is CWS-exempt; remote code never is).
+ * Broadcasts: announcements you write in your backend's console, delivered
+ * without a store review. The Chrome Web Store allows remote data; remote
+ * code is never allowed.
  *
- * Firestore `broadcasts/{id}` (public read-only, see firestore.rules):
- *   message      string   — banner text
- *   level        string   — info | warning | promo (styling only)
- *   link         string?  — optional https URL ("Learn more")
- *   activeFrom   number?  — epoch ms; hidden before this
- *   activeUntil  number?  — epoch ms; hidden after this
- *   minVersion   string?  — only shown on extension versions >= this
+ * One record per message in the backend's `broadcasts` store (public, read
+ * only: the stack's rules deny client writes):
+ *   message      string   the banner text
+ *   level        string   info | warning | promo (styling only)
+ *   link         string?  an https URL for "Learn more"
+ *   activeFrom   number?  epoch ms; hidden before it
+ *   activeUntil  number?  epoch ms; hidden after it
+ *   minVersion   string?  shown only on extension versions >= it
  *
- * The background mirrors the collection into storage.local.broadcasts;
- * dismissals are per-message and local (storage.local.broadcastDismissals).
+ * The background mirrors the store into storage.local.broadcasts. Dismissals
+ * are per message and local (storage.local.broadcastDismissals).
  */
 
 export type BroadcastLevel = "info" | "warning" | "promo";
@@ -41,7 +43,7 @@ export function normalizeBroadcast(id: string, raw: unknown): Broadcast | null {
     message: source["message"],
     level:
       typeof source["level"] === "string" && LEVELS.has(source["level"]) ? (source["level"] as BroadcastLevel) : "info",
-    // Only https links — a broadcast must never become a javascript: vector.
+    // Only https links, so a broadcast can never carry a javascript: URL.
     link: link !== null && link.startsWith("https://") ? link : null,
     activeFrom: typeof source["activeFrom"] === "number" ? source["activeFrom"] : null,
     activeUntil: typeof source["activeUntil"] === "number" ? source["activeUntil"] : null,

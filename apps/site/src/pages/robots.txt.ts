@@ -1,7 +1,4 @@
-/**
- * Simple allow-all robots.txt + sitemap pointer. Stores and search engines
- * like a real site; nothing here should need customizing.
- */
+/** robots.txt: allows every crawler and points at the sitemap. */
 import type { APIRoute } from "astro";
 import { siteConfig } from "../site";
 

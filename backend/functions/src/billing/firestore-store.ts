@@ -1,14 +1,7 @@
 /**
- * Firestore + Auth implementations of the entitlement ports.
- *
- * Layout:
- * - customers/{uid}                 — the entitlement doc (rules: read-own only,
- *                                     no client writes)
- * - billing_events/{eventId}        — processed-event dedupe markers
- *
- * Claims: `paid` is mirrored into custom claims, merged over existing claims
- * (setCustomUserClaims replaces the whole object). Clients force-refresh
- * their ID token when the customers doc changes.
+ * The entitlement ports on Firestore and Firebase Auth. customers/{uid}
+ * holds the entitlement doc (firestore.rules: its owner reads it, no client
+ * writes), and billing_events/{eventId} the processed-event markers.
  */
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -22,9 +15,9 @@ export function createFirestoreEntitlementStore(): EntitlementStore {
       const data = snapshot.data();
       return data === undefined ? null : hydrateDoc(data);
     },
-    // One transaction: the event's dedupe marker and its customers writes
-    // commit together, and a concurrent /credits/consume transaction on the
-    // same doc makes this one retry instead of losing either write.
+    // The event's marker and its customers writes commit in one transaction.
+    // A concurrent /credits/consume on the same doc makes Firestore retry
+    // this one, so neither write is lost.
     async applyEvent(eventId, writes) {
       const marker = db.doc(`billing_events/${eventId}`);
       const refs = writes.map(({ uid }) => db.doc(`customers/${uid}`));
@@ -49,6 +42,8 @@ export function createFirestoreEntitlementStore(): EntitlementStore {
 
 export function createAuthClaimsWriter(): ClaimsWriter {
   return {
+    // setCustomUserClaims replaces every claim, so `paid` is merged over the
+    // existing ones. Clients refresh their ID token when the customers doc changes.
     async setPaid(uid, paid) {
       const auth = getAuth();
       const user = await auth.getUser(uid);

@@ -1,9 +1,9 @@
 import base from "@extensionstart/config/eslint";
 
 /**
- * Buyer-site lint config, mirroring apps/web: the shared workspace config
- * covers the .ts sources; .astro files are excluded because the workspace
- * toolchain has no Astro ESLint parser (astro check typechecks them).
+ * The shared workspace config covers the .ts sources. .astro files are
+ * skipped because the workspace has no Astro ESLint parser; `astro check`
+ * typechecks them.
  */
 export default [
   {

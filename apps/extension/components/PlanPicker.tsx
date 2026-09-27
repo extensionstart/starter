@@ -22,9 +22,9 @@ interface PlanPickerProps {
 }
 
 /**
- * What the picker knows about amounts: the background's catalog cache is
- * still being read or fetched for the first time, is present, or is absent
- * after a failed fetch (no backend reachable and nothing cached yet).
+ * What the picker knows about amounts: still loading (the cache is being
+ * read, or fetched for the first time), ready, or unavailable (the fetch
+ * failed and nothing was cached).
  */
 type PlanCatalog =
   { status: "loading" } | { status: "ready"; prices: readonly CatalogPrice[] } | { status: "unavailable" };
@@ -48,10 +48,10 @@ export function offeredPlans(
 }
 
 /**
- * "Start 7-day free trial" / "Get monthly plan" / "Get lifetime access" /
- * "Buy 500 credits", derived from the provider's price, or the plan's own
- * `cta`. `trialDays` is the card trial from paywall.config.ts (display copy;
- * the server enforces trial-once), 0 in a clone without the paywall.
+ * The checkout button's label: the plan's own `cta`, or one derived from the
+ * provider's price ("Start 7-day free trial", "Get monthly plan", "Buy 500
+ * credits"). `trialDays` is the card trial from paywall.config.ts, for the
+ * label only: the server enforces trial-once.
  */
 function ctaLabel(
   plan: PricingPlan | undefined,
@@ -68,10 +68,10 @@ function ctaLabel(
 
 /**
  * The one upgrade dialog. Every paywall a signed-in user meets
- * (PaywallOverlay) and the Account tab's Upgrade button open this same
- * component: the reason on top, the plans under it, checkout one click
- * away, and the same X and "Maybe later" everywhere. Amounts come from the
- * provider through the background's price cache (background/prices.ts).
+ * (PaywallOverlay) and the Account tab's Upgrade open it: the reason on top,
+ * the plans under it, checkout one click away, and the same X and "Maybe
+ * later" everywhere. Amounts come from the payment provider through the
+ * background's price cache (background/prices.ts).
  */
 export default function PlanPicker({
   onClose,
@@ -82,8 +82,8 @@ export default function PlanPicker({
   const { snapshot, paid, isProcessing, error, openCheckout } = useBilling();
   const { loading: pricesLoading, cache } = usePrices();
   const [chosen, setChosen] = useState<string | null>(null);
-  // Tells "nothing cached yet, the fetch is on its way" apart from "nothing
-  // cached and the fetch failed": the first is a skeleton, the second says so.
+  // Tells "nothing cached yet, the fetch is on its way" (a skeleton) from
+  // "nothing cached and the fetch failed" (a message and a retry).
   const [fetching, setFetching] = useState(true);
   const [retries, setRetries] = useState(0);
 
@@ -112,9 +112,6 @@ export default function PlanPicker({
   const canBuy = catalog.status === "ready" && selected !== undefined && selectedPrice !== undefined;
   const guarantee = siteConfig.pricing.guarantee;
 
-  // Headline and supporting text, the plans as selectable rows (the chosen
-  // one outlined in primary), then the checkout button with the refund
-  // note under it, and "Maybe later" last.
   return (
     <Modal
       label={title}

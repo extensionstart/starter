@@ -1,30 +1,27 @@
 /**
- * The kit's template catalog, one list for every provider's seed
- * (<provider>/seed-products.mjs) and for the wizard test that checks
- * every lookup key a billing model sells is seeded.
+ * The catalog every provider's seed creates (<provider>/seed-products.mjs).
+ * It holds the plans of every billing model the wizard offers: seeding is
+ * idempotent by lookup key and an unused plan is harmless, so every clone
+ * seeds the same list and site.config.ts decides which keys the picker
+ * sells. The amounts are only defaults. The backend resolves plans by
+ * lookup key and the picker shows the provider's amount, so a price you
+ * change in the dashboard needs no change here.
  *
- * It is a SUPERSET of the monetization models the wizard offers
- * (subscription, lifetime-only, hybrid-credits, credits-only): seeding is
- * idempotent by lookup key and unused plans are harmless, so every clone
- * seeds the same catalog and site.config.ts decides which keys the picker
- * sells. Amounts are only the seed defaults. The backend resolves plans by
- * lookup key and the picker shows the provider's amount, so a price edited
- * in the dashboard needs no change here.
- *
- * Credit amounts ride in `metadata` as strings, the way every provider
- * stores them: `credits` on packs, `monthly_credits` on the metered plan.
- * The backend reads them from the provider, never from the client.
+ * Credit amounts go in `metadata` as strings, the way every provider stores
+ * them: `credits` on packs, `monthly_credits` on the metered plan. The
+ * backend reads them from the provider, never from the client.
  */
 
 export const CURRENCY = "usd";
 
 /**
- * The products a provider groups prices under (Stripe does); a provider
- * that sells one product per plan uses each plan's `name` instead.
+ * The products a provider groups its prices under; a provider with one
+ * product per plan uses each plan's `name` instead.
+ * Customers see these names at checkout, so rename them to suit your product.
  */
 export const PRODUCTS = {
-  premium: { name: "Premium", description: "ExtensionStart Premium — all paid features" },
-  credit_pack: { name: "Credit Pack", description: "Top-up credits — roll over, never expire" },
+  premium: { name: "Premium", description: "All paid features" },
+  credit_pack: { name: "Credit Pack", description: "Top-up credits that roll over and never expire" },
 };
 
 /**
@@ -45,7 +42,7 @@ export const PLANS = [
   { lookupKey: "premium_monthly", product: "premium", name: "Premium Monthly", amount: 499, interval: "month" },
   { lookupKey: "premium_yearly", product: "premium", name: "Premium Yearly", amount: 3999, interval: "year" },
   { lookupKey: "premium_lifetime", product: "premium", name: "Premium Lifetime", amount: 9900, interval: null },
-  // Hybrid-credits plan: a subscription with a monthly credit allowance.
+  // The hybrid-credits plan: a subscription with a monthly credit allowance.
   {
     lookupKey: "premium_metered_monthly",
     product: "premium",

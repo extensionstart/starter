@@ -1,6 +1,5 @@
-// Relative import on purpose: Firebase packs this package standalone and
-// Cloud Build installs it with npm, which cannot resolve `workspace:*`
-// deps — so no workspace packages may appear in package.json here.
+// A relative import on purpose: Cloud Build installs this package with npm,
+// which cannot resolve `workspace:*`, so package.json names no workspace package.
 import base from "../../tooling/config/eslint.config.js";
 
 export default [

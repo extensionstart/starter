@@ -1,9 +1,9 @@
 /**
- * What a backend stack gives the stack-agnostic background modules (auth.ts,
- * billing.ts, usage-events.ts). `#backend` resolves to firebase/index.ts or
- * supabase/index.ts at build time (WXT_BACKEND, wxt.config.ts), so exactly
- * one stack's SDK enters the bundle; both export a `backend` that satisfies
- * this, so a change here is typechecked against both.
+ * The contract every backend stack folder satisfies. The stack-agnostic
+ * modules (auth.ts and the rest) import `backend` from `#backend`, which
+ * resolves to one stack's index.ts at build time (WXT_BACKEND, wxt.config.ts),
+ * so only that stack's SDK enters the bundle. Each stack's `backend` is
+ * typechecked against this interface.
  */
 import type { AuthStrategy, AuthUser } from "@extensionstart/core-auth";
 import type { EntitlementSnapshot } from "@extensionstart/core-billing"; // module:billing
@@ -17,6 +17,6 @@ export interface Backend {
   watchEntitlements(uid: string, onChange: (snapshot: EntitlementSnapshot) => void): () => void; // module:billing
   signInWithEmail(email: string, password: string): Promise<AuthUser>;
   signUpWithEmail(email: string, password: string): Promise<AuthUser>;
-  /** Firebase emails a link to its hosted reset page; Supabase emails a code. */
+  /** Emails a password reset, the stack's way: a link to a hosted page, or a code to type in. */
   sendPasswordReset(email: string): Promise<void>;
 }

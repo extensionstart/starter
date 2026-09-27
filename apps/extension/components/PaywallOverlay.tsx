@@ -9,12 +9,11 @@ import { sendMessage } from "@/utils/messaging";
 
 interface PaywallOverlayProps {
   /**
-   * "page" for the content-script mount. A page renders only the walls
+   * "page" for the content script's mount. A page renders only the walls
    * raised on its own tab or by the engine, and none while a popup or side
-   * panel is open (they show the same wall), so the UI is never doubled.
-   * The popup and side panel render every wall (a page's wall only while
-   * its tab is open). A page's wall can always be
-   * closed: the extension never traps someone's web page.
+   * panel is open, since that shows the same wall. The popup and side panel
+   * render every wall (a page's wall only while its tab is open). Every
+   * wall can be closed: the extension never traps someone's web page.
    */
   surface?: "page";
 }
@@ -39,9 +38,9 @@ function useTabId(enabled: boolean): number | null {
 
 /**
  * In a popup or side panel: whether the tab a page's wall was raised on is
- * still open. Undefined (not a page's wall) counts as open; null while the
+ * still open. No tab (not a page's wall) counts as open. Null while the
  * answer is on its way, so a closed tab's wall never flashes up before the
- * background drops it (background/paywall.ts, on hub connect).
+ * background drops it (background/paywall.ts, when a hub connects).
  */
 function useTabOpen(tabId: number | undefined): boolean | null {
   const [answer, setAnswer] = useState<{ tabId: number; open: boolean } | null>(null);
@@ -66,24 +65,21 @@ function useTabOpen(tabId: number | undefined): boolean | null {
 }
 
 /**
- * Renders the active wall (if any) over the current surface. Mounted once
- * per surface (popup, sidepanel, content-script shadow root); the wall
- * itself streams from storage.local and carries where it was raised.
+ * Renders the active wall, if any, over the current surface. Mounted once
+ * per surface (popup, side panel, the content script's shadow root); the
+ * wall streams from storage.local and carries where it was raised.
  *
- * One step to checkout, like the demo on extensionstart.com: a paywall
- * opens the plan picker (components/PlanPicker.tsx, the same one the
- * Account tab's Upgrade opens) headed by the wall's reason (pro / limit /
- * credits / prompt, a trial that ended, a card trial on offer). Checkout
- * needs an account, so a signed-out user's wall is the
- * sign-in step first (`Paywall`), and once they sign in the same wall
- * comes back as the plans. The words live in one file,
- * packages/paywall/src/copy.ts.
+ * A signed-in user's wall is the plan picker (components/PlanPicker.tsx, the
+ * same dialog as Account's Upgrade), headed by the wall's reason. Checkout
+ * needs an account, so a signed-out user sees the sign-in step first
+ * (`Paywall`), and the same wall comes back as the plans once they sign in.
+ * The wording lives in packages/paywall/src/copy.ts.
  */
 export default function PaywallOverlay({ surface }: PaywallOverlayProps) {
   const wall = usePaywall();
   const hubOpen = useSyncExternalStore(hubOpenSource.subscribe, hubOpenSource.getSnapshot);
-  // Asked only while a tab's wall is up: every page load would otherwise
-  // wake the background just to learn its tab id.
+  // Asked only while a tab's wall is up: otherwise every page load would
+  // start the background just to learn its tab id.
   const tabId = useTabId(surface === "page" && wall?.origin?.kind === "tab");
   const tabOpen = useTabOpen(surface !== "page" && wall?.origin?.kind === "tab" ? wall.origin.tabId : undefined);
   const paidPlanName = usePaidPlanName();

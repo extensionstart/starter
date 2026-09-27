@@ -1,26 +1,23 @@
-/* ---------------------------------------------------------------------------
- * Ember, the kit's own palette: a bright orange with dark button labels, on
- * warm graphite grays.
- *
- * A palette is every brand color the extension and the website use: the
- * gray scale (neutral), the brand scale (accent), and the color roles built
- * from the brand scale, light values in @theme, dark ones in the `.dark`
- * rule. apps/extension/assets/tailwind.css and the website's
- * src/styles/global.css import one palette on their first lines; the setup
- * wizard's Color palette question switches both. The gray and status roles
- * (background, foreground, border, destructive…) live in tailwind.css and
- * follow the gray scale here.
- *
- * The pages that load no stylesheet (the checkout return and uninstall
- * pages, the store asset templates) follow a comment after each color
- * naming its token here (`palette: accent-800`), and the wizard writes the
- * values in.
- *
- * To make your own, copy the closest palette, change its values, and run
- * the wizard with `--palette <file name>`. The contrast test
- * (tooling/create/guards/palettes.test.js) checks every palette in this
- * folder, in both themes.
- * ------------------------------------------------------------------------- */
+/* Ember, the kit's own palette: a bright orange with dark button labels, on
+   warm graphite grays.
+
+   A palette holds every brand color the extension and the website use: the
+   gray scale (neutral), the brand scale (accent), and the color roles built
+   from the brand scale, with light values in @theme and dark ones in the
+   `.dark` rule. apps/extension/assets/tailwind.css and the website's
+   src/styles/global.css import one palette on their first lines, and the
+   setup wizard's Color palette question switches both. The gray and status
+   roles (background, foreground, border, destructive and the rest) live in
+   tailwind.css and follow the gray scale here.
+
+   The pages outside those builds (the checkout return and uninstall pages,
+   the store asset templates) name a token from this file in a comment after
+   each color (`palette: accent-800`), and the wizard writes the values in.
+
+   To make your own, copy the closest palette, change its values, and run the
+   wizard with `--palette <file name>`. The contrast test
+   (tooling/create/guards/palettes.test.js) checks every palette in this
+   folder, in both themes. */
 
 @theme {
   /* Tailwind's stock colors are off: only the scales the kit declares exist. */

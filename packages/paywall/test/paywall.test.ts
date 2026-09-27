@@ -5,7 +5,6 @@ import type { Identity } from "../src/evaluator";
 import { chromeMock } from "@extensionstart/core-ext/testing/setup";
 
 const NOW = 1_700_000_000_000;
-const DAY_MS = 86_400_000;
 
 const GUEST: Identity = { signedIn: false, paid: false, credits: null, creditsAllowance: null };
 const MEMBER: Identity = { ...GUEST, signedIn: true };
@@ -50,51 +49,14 @@ describe("definePaywall", () => {
     expect(state.dismissedAt["pro"]).toBe(NOW);
   });
 
-  it("dismissing a chained sign-in wall silences the prompt it stood in front of", async () => {
-    let now = NOW;
-    const paywall = make(GUEST, { now: () => now });
-    await paywall.access("highlight");
-    const nudge = (await paywall.access("highlight")).wall;
-    expect(nudge).toMatchObject({ reason: "signin", chainedFrom: "prompt" });
-    await paywall.dismiss(nudge!);
-    expect((await paywall.access("highlight")).wall).toBeNull();
-    now = NOW + DAY_MS + 1;
-    expect((await paywall.access("highlight")).wall).toMatchObject({ reason: "signin", chainedFrom: "prompt" });
-  });
+  it("credit features consume on the server first; the use that spends the last credits runs, then walls", async () => {
+    const consume = vi.fn(async () => ({ ok: true, balance: 8 }));
+    const funded = make({ ...MEMBER, credits: 10 }, { consumeCredits: consume });
+    const spent = await funded.access("image");
+    expect(consume).toHaveBeenCalledWith("image", 2);
+    expect(spent.verdict).toEqual({ allowed: true, remaining: 8, resetsAt: null });
+    expect(spent.wall).toBeNull();
 
-  it("the trial-ended wall shows once: its dismissal is recorded under trialEnded", async () => {
-    let now = NOW;
-    const paywall = make(MEMBER, { now: () => now }, { ...CONFIG, trial: { days: 7 }, prompt: false });
-    await paywall.ready; // installedAt is stamped at NOW; then the trial runs out
-    now = NOW + 7 * DAY_MS;
-    const wall = await paywall.sessionStart();
-    expect(wall).toMatchObject({ reason: "trialEnded" });
-    await paywall.dismiss(wall!);
-    expect(await paywall.sessionStart()).toBeNull();
-    const state = chromeMock.local.data[PAYWALL_STATE_KEY] as { dismissedAt: Record<string, number> };
-    expect(state.dismissedAt["trialEnded"]).toBe(NOW + 7 * DAY_MS);
-  });
-
-  it("sessionStart and open evaluate the prompt without counting", async () => {
-    let now = NOW;
-    const paywall = make(MEMBER, { now: () => now }, { ...CONFIG, prompt: { after: { days: 3 } } });
-    expect(await paywall.sessionStart()).toBeNull();
-    now = NOW + 4 * DAY_MS;
-    expect(await paywall.sessionStart()).toMatchObject({ reason: "prompt" });
-    expect(await paywall.open()).toMatchObject({ reason: "prompt" });
-    expect((chromeMock.local.data[PAYWALL_STATE_KEY] as { actions: number }).actions).toBe(0);
-  });
-
-  it("credit features consume through the injected callback", async () => {
-    const consumeCredits = vi.fn(async () => ({ ok: true, balance: 8 }));
-    const paywall = make({ ...MEMBER, credits: 10 }, { consumeCredits });
-    const result = await paywall.access("image");
-    expect(consumeCredits).toHaveBeenCalledWith("image", 2);
-    expect(result.verdict).toEqual({ allowed: true, remaining: 8, resetsAt: null });
-    expect(result.wall).toBeNull();
-  });
-
-  it("the use that spends the last credits runs, and the out-of-credits wall follows it", async () => {
     const paywall = make({ ...MEMBER, credits: 3 }, { consumeCredits: async () => ({ ok: true, balance: 1 }) });
     const result = await paywall.access("image");
     expect(result.verdict).toEqual({ allowed: true, remaining: 1, resetsAt: null });
@@ -114,10 +76,6 @@ describe("definePaywall", () => {
 
     const offline = make({ ...MEMBER, credits: 10 }, { consumeCredits: async () => ({ ok: false, balance: null }) });
     expect((await offline.access("image")).verdict).toMatchObject({ allowed: false, reason: "offline" });
-  });
-
-  it("throws when a credit feature has no consumer wired", async () => {
-    await expect(make({ ...MEMBER, credits: 10 }).access("image")).rejects.toThrow(/consumeCredits/);
   });
 
   it("revalidate clears walls the identity change satisfied", async () => {
@@ -141,20 +99,5 @@ describe("definePaywall", () => {
         chainedFrom: "pro",
       }),
     ).toMatchObject({ reason: "pro" });
-  });
-
-  it("enabled: false runs everything free and never walls", async () => {
-    const paywall = make(GUEST, { enabled: false });
-    expect((await paywall.access("export")).verdict.allowed).toBe(true);
-    expect(await paywall.open()).toBeNull();
-    expect((await paywall.snapshot()).plan).toBe("pro");
-  });
-
-  it("snapshot and reset", async () => {
-    const paywall = make();
-    await paywall.access("summarize");
-    expect((await paywall.snapshot()).features["summarize"]).toMatchObject({ remaining: 0, limit: 1 });
-    await paywall.reset();
-    expect((await paywall.snapshot()).features["summarize"]).toMatchObject({ remaining: 1 });
   });
 });

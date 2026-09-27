@@ -15,7 +15,7 @@
   "env": [
     {
       "name": "WXT_FIREBASE_HOSTING_URL",
-      "description": "extension env — Firebase Hosting origin; the uninstall survey page is served from it"
+      "description": "extension env: Firebase Hosting origin; the uninstall survey page is served from it"
     }
   ],
   "permissions": [],

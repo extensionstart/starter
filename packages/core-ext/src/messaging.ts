@@ -1,6 +1,5 @@
 /**
- * ProtocolMap-typed message bus — a thin, in-house layer over
- * runtime messaging (vendored @webext-core pattern).
+ * Typed runtime messaging: declare the protocol once, and both ends are typed.
  *
  *   interface Protocol {
  *     signIn(data: void): SignInResult;
@@ -8,17 +7,16 @@
  *   }
  *   export const { sendMessage, onMessage } = defineMessaging<Protocol>();
  *
- * Handler errors reject the sender's promise with an Error carrying the
- * handler error's message and, when it has one, its string `code` (typed
- * errors like AuthError keep their code across the boundary).
- * Listeners must be registered at the top level of the service worker
- * (enforced with a dev warning — see registration.ts). Callback style on
- * the wire — it is the one API shape that behaves identically in Chrome
- * and Firefox.
+ * When a handler throws, the sender's promise rejects with an Error that
+ * carries the handler error's message and its string `code`, if it has one,
+ * so typed errors like AuthError keep their code across the boundary.
+ * Register handlers at the top level of the service worker (see
+ * registration.ts). The wire uses the callback API, the one shape that
+ * behaves the same in Chrome and Firefox.
  */
 import { assertSyncRegistration } from "./registration";
 
-/** Wire envelope; the marker keeps us from touching foreign messages. */
+/** The wire envelope. The `__coreExt` marker keeps other senders' messages out. */
 interface Envelope {
   __coreExt: true;
   type: string;
@@ -49,7 +47,7 @@ function ensureRootListener(): void {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!isEnvelope(message)) return;
     const handler = handlers.get(message.type);
-    // Not for this context — let the context that registered the type answer.
+    // Not registered here: leave it for the context that registered it.
     if (!handler) return;
     Promise.resolve()
       .then(() => handler(message.data, sender))
@@ -64,7 +62,7 @@ function ensureRootListener(): void {
           } satisfies Reply);
         },
       );
-    return true; // async sendResponse
+    return true; // sendResponse is called asynchronously
   });
 }
 

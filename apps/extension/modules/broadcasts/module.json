@@ -2,7 +2,7 @@
   "$schema": "../../../../tooling/config/module.schema.json",
   "id": "broadcasts",
   "title": "Broadcasts",
-  "description": "Remote announcements: Firestore-mirrored banner messages with per-message dismissal. The wizard's Firebase step writes the first one (broadcasts/welcome) as the example.",
+  "description": "Remote announcements: banner messages mirrored from the backend, with per-message dismissal. The wizard writes the first one (welcome) as the example.",
   "removable": false,
   "files": [
     "apps/extension/entrypoints/background/firebase/broadcasts.ts",

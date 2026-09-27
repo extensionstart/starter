@@ -1,14 +1,11 @@
 /**
- * Background wiring: one paywall engine for the whole extension.
- *
- * - The decision lives in paywall.config.ts (features / trial / prompt).
- * - Identity reads the auth and billing snapshots the other background
- *   modules already maintain in storage.local (single-writer pattern).
- * - This module is the single writer of two storage keys every surface
- *   reads: `access` (plan, trial, per-feature allowed / remaining) and
- *   `paywall` (the active wall). Auth or entitlement changes recompute
- *   both, so a wall clears itself the moment the user signs in or pays.
- * - Every access is also mirrored to the server (usage-events.ts).
+ * The paywall engine for the whole extension. The decision lives in
+ * paywall.config.ts; this module feeds it the user's identity (the auth and
+ * entitlement snapshots other modules keep in storage.local) and is the
+ * single writer of two keys every surface reads: `access` (plan, trial,
+ * per-feature state) and `paywall` (the active wall). Auth or entitlement
+ * changes recompute both, so a wall clears itself the moment the user signs
+ * in or pays. Every access is also mirrored to the server (usage-events.ts).
  */
 import {
   definePaywall,
@@ -24,8 +21,8 @@ import { HUB_OPEN_KEY, HUB_PAGES, HUB_PORT } from "@/utils/hub-presence";
 import { onMessage } from "@/utils/messaging";
 import { enqueueUsageEvent, USAGE_EVENT_QUEUE_KEY } from "./usage-events";
 
-// With premium off nothing is gated: every feature runs free and no wall can
-// fire (matches the hidden pricing UI — no dead-end paywalls).
+// With WXT_PREMIUM off nothing is gated: every feature runs free and no wall
+// fires, matching the hidden pricing UI.
 const PREMIUM_ENABLED = import.meta.env.WXT_PREMIUM === "true";
 
 const paywall = definePaywall(paywallConfig, {
@@ -35,17 +32,16 @@ const paywall = definePaywall(paywallConfig, {
     const user = stored["user"] as { isAnonymous?: boolean } | undefined;
     const snapshot = normalizeSnapshot(stored[ENTITLEMENTS_STORAGE_KEY]);
     return {
-      // Anonymous guests count as signed OUT — the sign-in wall's job is
-      // exactly to convert them (linking preserves the uid).
+      // A guest counts as signed out: the sign-in wall exists to convert
+      // them, and linking keeps their uid.
       signedIn: user != null && user.isAnonymous !== true,
       paid: snapshot.paid,
       credits: snapshot.creditsRemaining,
       creditsAllowance: snapshot.creditsAllowance,
-      // Server trial-once: walls stop offering the card trial once it was used.
+      // The server's trial-once flag: walls stop offering a used card trial.
       trialUsed: snapshot.trialUsed,
     };
   },
-  // Credit features consume server-side before they run (billing module).
   consumeCredits: consumeFeatureCredits,
 });
 
@@ -74,14 +70,13 @@ function originOf(sender: { tab?: { id?: number | undefined } | undefined; url?:
   return sender.tab?.id !== undefined ? { kind: "tab", tabId: sender.tab.id } : { kind: "hub" };
 }
 
-// This module is the single writer of `storage.local.hubOpen`, which keeps
-// walls off pages while a popup or side panel shows the same wall. Both
-// connect a port when they open (utils/hub-presence.ts), and the port
-// closing says one is gone. A Chromium worker stops when idle and drops the
-// ports, and a side panel does not reconnect (Chrome reports its close with
+// Hub presence: this module is the single writer of `storage.local.hubOpen`,
+// which keeps walls off web pages while a popup or side panel shows the same
+// wall. Each hub connects a port when it opens (utils/hub-presence.ts), and
+// the port closes with it. A stopped Chromium worker loses its ports, and a
+// side panel does not reconnect (Chrome reports its close through
 // sidePanel.onClosed), so an MV3 build asks the browser which hub pages are
-// open. Firefox's background page never stops, so there the connected
-// ports are the list.
+// open. Firefox's background page never stops, so there the ports suffice.
 type Port = ReturnType<typeof browser.runtime.connect>;
 /** The fields of runtime.getContexts() entries that tell a closing hub apart. */
 type HubContext = { contextType: string; documentId?: string | undefined; windowId: number };
@@ -102,10 +97,10 @@ function publishHubOpen(closing?: (context: HubContext) => boolean): Promise<voi
       const open = await hubStillOpen(closing ?? (() => false));
       await browser.storage.local.set({ [HUB_OPEN_KEY]: open });
       // Closing the last popup or side panel is "Maybe later" for the wall
-      // it showed: a wall raised there, or by the engine, would otherwise
-      // greet the next open with no click behind it. Dismissing (not just
-      // clearing) gives the prompt its cooldown and the trial-ended wall its
-      // once. A page's wall stays with its tab until the tab closes (below).
+      // it showed, which would otherwise greet the next open with no click
+      // behind it. Dismissing (not just clearing) starts the prompt's
+      // cooldown and spends the one-time trial-ended wall. A page's wall
+      // stays with its tab (see onConnect below).
       if (closing && !open) await dismissWallIf((origin) => origin?.kind !== "tab");
     })
     .catch((error: unknown) => console.error("[paywall] hub presence update failed:", error));
@@ -121,7 +116,7 @@ async function dismissWallIf(
   await publishWall(null);
 }
 
-/** A page's wall whose tab is closed. Tab ids are not reused within a browser session. */
+/** True for a page's wall whose tab is closed. Tab ids are not reused within a browser session. */
 async function tabClosed(origin: WallOrigin | undefined): Promise<boolean> {
   if (origin?.kind !== "tab") return false;
   return browser.tabs.get(origin.tabId).then(
@@ -134,14 +129,13 @@ browser.runtime.onConnect.addListener((port) => {
   if (port.name !== HUB_PORT) return;
   hubPorts.add(port);
   void publishHubOpen();
-  // A page's wall leaves with its tab: no page can show it again, and the
-  // hub, which renders every wall, is the one place it would linger. It
-  // goes when a hub opens rather than on tabs.onRemoved, which would start
-  // the worker for every tab the user closes. The hub hides it meanwhile
-  // (PaywallOverlay), and a browser start replaces the wall anyway.
+  // A page's wall leaves with its tab. It is dropped when a hub opens (the
+  // one place it could linger) rather than on tabs.onRemoved, which would
+  // start the worker for every tab the user closes. PaywallOverlay hides it
+  // meanwhile, and a browser start replaces the wall anyway.
   void dismissWallIf(tabClosed);
-  // The counts a popup opens on are fresh even when no access ran since a
-  // limit reset at midnight or a trial ended.
+  // Fresh counts for the opening hub, even when no access ran since a limit
+  // reset at midnight or a trial ended.
   void publishAccess();
   const documentId = port.sender?.documentId;
   port.onDisconnect.addListener(() => {
@@ -155,15 +149,15 @@ browser.sidePanel?.onClosed?.addListener(({ windowId }) => {
   void publishHubOpen((context) => context.contextType === "SIDE_PANEL" && context.windowId === windowId);
 });
 // module:sidepanel:end
-// A worker start finds the popups and side panels already open.
+// A worker start counts the popups and side panels already open.
 void publishHubOpen();
 
-// The snapshot exists from the first worker start, before any surface asks.
+// The access snapshot exists from the first worker start, before any surface asks.
 void paywall.ready.then(publishAccess);
 
-// Auth or entitlement changes can satisfy the published wall (user signed
-// in, webhook flipped paid, credits topped up): recompute access and keep
-// only the wall that still applies.
+// Auth or entitlement changes can satisfy the published wall (the user
+// signed in, paid, or topped up credits): recompute access and keep the wall
+// only if it still applies.
 browser.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (!("user" in changes) && !(ENTITLEMENTS_STORAGE_KEY in changes)) return;
@@ -174,8 +168,8 @@ browser.storage.onChanged.addListener((changes, area) => {
   })();
 });
 
-// Every browser start re-evaluates the prompt: day thresholds and trial
-// ends cross while the browser is closed.
+// Every browser start re-evaluates the prompt: day thresholds and trial ends
+// pass while the browser is closed.
 const onSession = () =>
   void (async () => {
     await publishWall(stamp(await paywall.sessionStart(), { kind: "engine" }));
@@ -186,8 +180,6 @@ browser.runtime.onStartup.addListener(onSession);
 browser.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === "install") onSession();
 });
-
-/* ---------------- message handlers (top-level) ---------------- */
 
 onMessage("access", async ({ feature }, sender) => {
   const { verdict, wall } = await paywall.access(feature);
@@ -208,11 +200,11 @@ onMessage("paywallDismiss", async () => {
 });
 
 // A content script asks which tab it runs in, to render only the walls
-// raised there (extension pages get null and render every wall).
+// raised there. Extension pages get null.
 onMessage("tabId", async (_data, sender) => ({ tabId: sender.tab?.id ?? null }));
 
-// Dev tools: reset the local paywall state (counters, dismissals, active
-// wall). Server-side usage/{uid} is intentionally untouched.
+// The Settings tab's dev tools: reset the local paywall state (counters,
+// dismissals, the active wall). The server's usage record is left alone.
 onMessage("paywallReset", async () => {
   await paywall.reset();
   await browser.storage.local.remove([PAYWALL_STORAGE_KEY, USAGE_EVENT_QUEUE_KEY]);

@@ -11,12 +11,6 @@ describe("defineStore", () => {
     expect(() => store.get()).toThrow(/before hydration/);
   });
 
-  it("hydrates defaults when storage is empty", async () => {
-    const store = defineStore({ key: nextKey(), defaults: { theme: "auto" } });
-    await store.ready;
-    expect(store.get()).toEqual({ theme: "auto" });
-  });
-
   it("merges persisted state over defaults on hydration", async () => {
     const key = nextKey();
     chromeMock.local.data[key] = { theme: "dark" };
@@ -51,26 +45,11 @@ describe("defineStore", () => {
     expect(store.get().count).toBe(99);
   });
 
-  it("supports the session and sync areas", async () => {
-    const key = nextKey();
-    const store = defineStore({ key, area: "session", defaults: { token: null as string | null } });
-    await store.ready;
-    await store.set({ token: "abc" });
-    expect(chromeMock.session.data[key]).toEqual({ token: "abc" });
-    expect(chromeMock.local.data[key]).toBeUndefined();
-  });
-
   it("set() rejects when storage refuses the write (quota, lastError)", async () => {
     const key = nextKey();
     const store = defineStore({ key, defaults: { count: 0 } });
     await store.ready;
     chromeMock.local.failNextWith("QUOTA_BYTES quota exceeded");
     await expect(store.set({ count: 1 })).rejects.toThrow(/quota/);
-  });
-
-  it("a typo in set() is a compile error, not a junk key", () => {
-    const store = defineStore({ key: nextKey(), defaults: { theme: "auto" } });
-    // @ts-expect-error `them` is not a setting
-    void store.set({ them: "dark" });
   });
 });

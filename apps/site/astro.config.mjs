@@ -5,9 +5,8 @@ import tailwindcss from "@tailwindcss/vite";
 
 import { siteConfig } from "./src/site";
 
-// Fully static output — deploy `dist/` to any static host (Firebase
-// Hosting, Netlify, Cloudflare Pages). The canonical origin comes from
-// src/site.ts so rebranding stays a one-file edit.
+// Static output: deploy `dist/` to any static host. The site's origin
+// comes from src/site.ts.
 export default defineConfig({
   site: siteConfig.url,
   output: "static",

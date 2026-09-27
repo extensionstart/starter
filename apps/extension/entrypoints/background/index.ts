@@ -1,8 +1,7 @@
-// Module-per-concern background. Import order matters:
-// migrations → the backend stack → auth → entitlements → billing → prices →
-// paywall → uninstall.
-// `#backend` resolves to firebase/index.ts or supabase/index.ts at build
-// time from WXT_BACKEND (wxt.config.ts alias): one stack per build.
+// The background: one module per concern, each registering its listeners at
+// the top level. The imports run in order (migrations, the backend stack, auth,
+// then the rest). `#backend` is the stack folder WXT_BACKEND picked at build
+// time (wxt.config.ts), so a build carries one stack's SDK.
 import "./migrations";
 import "#backend";
 import "./auth";
@@ -16,16 +15,15 @@ import { welcomeUrl } from "@/utils/welcome";
 export default defineBackground(() => {
   console.info("Background started", { id: browser.runtime.id });
 
-  // First-run tour: your website's welcome page (siteConfig.urls.welcome),
-  // so your site's analytics count installs. Unset, install opens nothing.
+  // A new install opens your website's welcome page (siteConfig.urls.welcome),
+  // so your site's analytics count installs. Left empty, it opens nothing.
   browser.runtime.onInstalled.addListener(({ reason }) => {
     const url = welcomeUrl();
     if (reason === "install" && url) void browser.tabs.create({ url });
   });
 
   // module:sidepanel:start
-  // Side panel setup, open on action click (Chromium-only API — the
-  // `browser.sidePanel?.` guard keeps Firefox builds safe).
+  // The toolbar icon opens the side panel. Chromium only: Firefox has no sidePanel API.
   if (browser.sidePanel?.setPanelBehavior) {
     void browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
   }

@@ -1,27 +1,22 @@
 /**
- * The Firebase project step: everything the `firebase` CLI can do (create
- * or pick a project, create a web app, read its SDK config, write that
- * config into every file that carries it, create the Firestore database
- * and deploy its rules, deploy the website), what the Identity Toolkit and
- * Cloud Billing APIs can read or switch on (sign-in providers, the Blaze
- * plan, the Google client id), and a deep-linked checklist of only the
- * console steps still open.
+ * The Firebase project step. The `firebase` CLI creates or picks the
+ * project and its web app, reads the SDK config (written into every file
+ * that carries it), creates the Firestore database, deploys its rules and
+ * deploys the website. The Identity Toolkit and Cloud Billing APIs read or
+ * switch on what the CLI cannot (sign-in providers, the Blaze plan, the
+ * Google client id). The step ends on a checklist of only the console
+ * steps still open, each linked to its screen.
  *
- * Every text transform here is pure and unit tested in
- * test/firebase-setup.test.js. Process execution goes through the `exec`
- * seam of createFirebaseCli and HTTP through createGoogleApi, so tests
- * never touch the real CLI or network.
- *
- * CLI output this file hedges against (observed on firebase-tools 15):
- *   - spinner lines can precede the `--json` payload: parseCliJson slices
- *     from the first "{"
- *   - `login:list` reports a user whose tokens have EXPIRED; the first real
- *     command then fails with "credentials are no longer valid … --reauth",
- *     and the step names that command instead of a stack trace
- *   - `login:list --json` includes raw refresh and access tokens: its output
- *     is parsed, never printed
- *   - `apps:sdkconfig web` has shipped three result shapes over time:
- *     parseSdkConfig accepts all of them
+ * CLI behavior this file works around (firebase-tools 15):
+ *   - spinner lines can come before the `--json` payload, so parseCliJson
+ *     starts at the first "{"
+ *   - `login:list` still reports a user whose tokens have expired; the next
+ *     command fails with "credentials are no longer valid … --reauth", and
+ *     the step names that command instead of printing a stack trace
+ *   - `login:list --json` includes raw refresh and access tokens, so its
+ *     output is parsed and never printed
+ *   - `apps:sdkconfig web` has used three result shapes, and parseSdkConfig
+ *     accepts each
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -54,12 +49,10 @@ const CONFIG_FILES = {
   env: "apps/extension/.env",
 };
 
-/* ================= pure ================= */
-
 /**
  * A Firebase (Google Cloud) project id: 6-30 characters, lowercase letters,
- * digits and hyphens, a letter first, no hyphen last. Returns an error
- * message or null.
+ * digits and hyphens, a letter first, no hyphen last. Returns what is
+ * wrong, or null.
  * @param {string} id
  */
 export function validateProjectId(id) {
@@ -72,8 +65,9 @@ export function validateProjectId(id) {
 }
 
 /**
- * Parse a firebase CLI `--json` payload, tolerating spinner lines before
- * the JSON object. Throws on garbage or `"status": "error"`.
+ * A firebase CLI `--json` payload, with any spinner lines before it
+ * skipped. Throws on anything else, and on `"status": "error"` with the
+ * CLI's message.
  * @param {string} stdout
  * @returns {any} the parsed object (with `result` when the CLI provides one)
  */
@@ -94,8 +88,8 @@ export function parseCliJson(stdout) {
 const SDK_CONFIG_KEYS = ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId"];
 
 /**
- * The web app config out of `apps:sdkconfig web --json`, in any of the
- * shapes firebase-tools versions have used:
+ * The web app config from `apps:sdkconfig web --json`, in any of the shapes
+ * firebase-tools has used:
  *   { result: { sdkConfig: {…} } }  ·  { result: { fileContents: "…initializeApp({…})…" } }
  *   { result: {…flat config…} }     ·  {…flat config…}
  * @param {any} parsed output of parseCliJson
@@ -135,8 +129,7 @@ export function parseSdkConfig(parsed) {
 }
 
 /**
- * The `const firebaseConfig = {` … `};` block, or null when the file has
- * none.
+ * Where the `const firebaseConfig = {` … `};` block is, or null.
  * @param {string} source
  */
 function configBlockBounds(source) {
@@ -146,8 +139,8 @@ function configBlockBounds(source) {
 }
 
 /**
- * "placeholder" while the PASTE_YOUR_* values are still in the
- * `const firebaseConfig = {…}` block, else "configured".
+ * "placeholder" while the `const firebaseConfig = {…}` block still has its
+ * PASTE_YOUR_* values, else "configured".
  * @param {string} source utils/firebase.ts or signInWithPopup.js content
  */
 export function configState(source) {
@@ -157,10 +150,10 @@ export function configState(source) {
 }
 
 /**
- * Write the web config into the `const firebaseConfig = {…}` literal of
- * utils/firebase.ts or signInWithPopup.js. Only that block changes (the
- * WXT_FIREBASE_* override block passes through), placeholders or a real
- * config alike; keys absent from `config` keep their value.
+ * Write the web config into the `const firebaseConfig = {…}` block of
+ * utils/firebase.ts or signInWithPopup.js, over placeholders or an earlier
+ * config. Only that block changes (the WXT_FIREBASE_* overrides stay), and
+ * a key `config` lacks keeps its value.
  * @param {string} source
  * @param {Record<string, string>} config
  * @returns {{ output: string, changed: boolean }}
@@ -182,8 +175,8 @@ export function applyFirebaseConfig(source, config) {
 }
 
 /**
- * Point a .firebaserc at the project (projects.default). Other keys stay;
- * missing or unparsable content becomes a fresh document.
+ * Point a .firebaserc at the project (projects.default). Other keys stay,
+ * and a missing or unparsable file starts fresh.
  * @param {string | null} source current file content (null = missing file)
  * @param {string} projectId
  */
@@ -202,7 +195,7 @@ export function applyFirebaserc(source, projectId) {
 
 /**
  * The .env values a project id decides: the Hosting origin of the offscreen
- * sign-in fallback and the Cloud Functions URL of the `api` function.
+ * sign-in fallback, and the URL of the `api` function.
  * @param {string} projectId
  */
 export function deriveEnvValues(projectId) {
@@ -216,10 +209,10 @@ export function deriveEnvValues(projectId) {
 export const blazeUrl = (projectId) => `https://console.firebase.google.com/project/${projectId}/usage/details`;
 
 /**
- * The console steps no CLI can do, deep-linked into the right screens, and
- * only the ones `opts.state` does not report done. Unknown (null or
- * missing) counts as open: better to show a step the buyer has done than
- * to hide one they have not.
+ * The console steps no CLI can do, each linked to its screen, and only the
+ * ones `opts.state` does not report done. Unknown (null or missing) counts
+ * as open: better to show a step the buyer has done than to hide one they
+ * have not.
  * @param {string} projectId
  * @param {{
  *   anonymous?: boolean,
@@ -301,11 +294,11 @@ export function buildChecklist(projectId, opts = {}, c = PLAIN) {
 }
 
 /**
- * Classify a `firestore:databases:create` failure so the step can heal it.
- * Observed on firebase-tools 15:
+ * What a `firestore:databases:create` failure means, so the step can act
+ * on it (firebase-tools 15):
  *   - 403 "Cloud Firestore API has not been used in project … or it is
- *     disabled": project creation does not enable the API, and no CLI
- *     command does
+ *     disabled": a new project starts with the API off, and no CLI command
+ *     turns it on
  *   - 409 "…already exists…": an earlier run created it
  * @param {string} message
  * @returns {"api-disabled" | "already-exists" | "other"}
@@ -319,9 +312,9 @@ export function classifyFirestoreCreateError(message) {
 }
 
 /**
- * The logged-in account in a `login:list --json` payload (firebase-tools 15:
- * result[0].user.email and result[0].tokens), or null when nobody is. Token
- * values are for minting an access token and are never logged.
+ * The logged-in account in a `login:list --json` payload (result[0].user
+ * and result[0].tokens), or null when nobody is. The tokens only mint an
+ * access token and are never logged.
  * @param {any} parsed output of parseCliJson
  * @returns {{ email: string | null, refreshToken: string | null, accessToken: string | null } | null}
  */
@@ -337,9 +330,8 @@ export function parseAccount(parsed) {
 }
 
 /**
- * The best message out of a failed command: the CLI's own `--json` error
- * when it printed one, else the end of stderr, else the error's message.
- * Never token material: login:list output is parsed, never echoed.
+ * The best message from a failed command: the CLI's own `--json` error when
+ * it printed one, else the end of stderr, else the error's message.
  * @param {any} error
  */
 export function cliErrorMessage(error) {
@@ -354,15 +346,13 @@ export function cliErrorMessage(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
-/* ================= the firebase CLI and the Google APIs ================= */
-
-/** stdout of a command, its output kept off the terminal (errors carry it). */
+/** A command's stdout, kept off the terminal (a failure carries it). */
 const stdoutOf = async (cmd, args, opts) => (await runCaptured(cmd, args, opts)).stdout;
 
 /**
- * A thin wrapper around the `firebase` CLI. Every command runs
- * non-interactively with `--json`; stderr (spinners, warnings) never
- * reaches the terminal, and a failure throws the CLI's own message.
+ * The `firebase` CLI. Every command runs non-interactively with `--json`,
+ * stderr (spinners, warnings) stays off the terminal, and a failure throws
+ * the CLI's own message.
  * @param {(cmd: string, args: string[], opts: { cwd?: string }) => Promise<string> | string} [exec] stdout
  */
 export function createFirebaseCli(exec = stdoutOf) {
@@ -387,7 +377,7 @@ export function createFirebaseCli(exec = stdoutOf) {
     async account() {
       return parseAccount(parseCliJson(await json(["login:list"])));
     },
-    /** Interactive `firebase login`: the terminal is the CLI's. Throws on failure. */
+    /** Interactive `firebase login`, which takes over the terminal. Throws on failure. */
     login() {
       run("firebase", ["login"], { stdio: "inherit" });
     },
@@ -434,9 +424,9 @@ export function createFirebaseCli(exec = stdoutOf) {
     },
     /**
      * `firebase use <id>` in a directory. firebase-tools 13 and later keep
-     * the selection in a GLOBAL config keyed by directory, and that entry
-     * outranks .firebaserc: without this, a stale selection from an earlier
-     * project in the same directory wins over the .firebaserc just written.
+     * the selection in a global config keyed by directory, and it outranks
+     * .firebaserc, so a stale selection from an earlier project in the same
+     * directory would win over the .firebaserc just written.
      * @param {string} projectId @param {string} cwd
      */
     async use(projectId, cwd) {
@@ -446,10 +436,10 @@ export function createFirebaseCli(exec = stdoutOf) {
 }
 
 /**
- * What the wizard reads while the buyer answers the first questions: is
- * the CLI installed, and who is logged in. Never throws and never prints.
- * Expired tokens cannot be seen here; they surface on the first real
- * command, where cliErrorMessage names `firebase login --reauth`.
+ * What the wizard reads while the buyer answers the first questions: is the
+ * CLI installed, and who is logged in. Never throws and never prints.
+ * Expired tokens do not show here; they fail the first real command, whose
+ * message names `firebase login --reauth`.
  * @param {ReturnType<typeof createFirebaseCli>} [cli]
  * @returns {Promise<{ installed: boolean, version: string | null, email: string | null }>}
  */
@@ -463,17 +453,18 @@ export async function firebasePreflight(cli = createFirebaseCli()) {
   }
 }
 
-// firebase-tools' own public OAuth client, an "installed application"
-// client whose secret ships in every firebase-tools install by design. It
-// only mints a short-lived access token from the CLI's refresh token, for
-// the APIs the CLI has no command for.
+// firebase-tools' own OAuth client. It is an "installed application"
+// client, so its secret is public by design and ships in every
+// firebase-tools install. The wizard uses it only to mint a short-lived
+// access token from the CLI's refresh token, for the APIs the CLI has no
+// command for.
 const FIREBASE_TOOLS_CLIENT_ID = "563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com";
 const FIREBASE_TOOLS_CLIENT_SECRET = "j9iVZfS8kkCEFUPaAeJV0sAi";
 
 /**
  * The Google API calls the firebase CLI has no command for. Nothing here
- * logs, and the Google sign-in client SECRET the Identity Toolkit returns
- * is dropped.
+ * logs, and the Google sign-in client secret the Identity Toolkit returns
+ * is never kept.
  * @param {typeof fetch} [fetchImpl]
  */
 export function createGoogleApi(fetchImpl = fetch) {
@@ -542,9 +533,9 @@ export function createGoogleApi(fetchImpl = fetch) {
       return ok ? data?.billingEnabled === true : null;
     },
     /**
-     * Switch on Email/Password (and Anonymous when asked) sign-in. A fresh
-     * project answers the first PATCH with "not initialized"; initializing
-     * Auth is the console's "Get started" click, so do that and try once more.
+     * Switch on Email/Password sign-in, and Anonymous when asked. A new
+     * project answers the first PATCH with "not initialized", so initialize
+     * Auth (the console's "Get started" click) and try once more.
      * @param {string} projectId @param {string} token @param {{ anonymous?: boolean }} [opts]
      * @returns {Promise<boolean>}
      */
@@ -578,9 +569,9 @@ export function createGoogleApi(fetchImpl = fetch) {
     },
     /**
      * Create one Firestore document with a fixed id in the `(default)`
-     * database. "exists" when the id is taken (409), which counts as done;
-     * a failure carries the API's own reason. `fields` are in Firestore's
-     * typed-value form.
+     * database. A taken id (409) is "exists", which counts as done, and a
+     * failure carries the API's reason. `fields` use Firestore's typed-value
+     * form.
      * @param {string} projectId @param {string} collection @param {string} docId
      * @param {Record<string, unknown>} fields @param {string} token
      * @returns {Promise<{ status: "created" | "exists" | "failed", reason: string }>}
@@ -598,9 +589,9 @@ export function createGoogleApi(fetchImpl = fetch) {
 }
 
 /**
- * A short-lived access token from the CLI's own login: refreshed when the
- * refresh token is there, else the stored access token (which may be
- * stale). null when nobody is logged in.
+ * A short-lived access token from the CLI's own login: a fresh one from the
+ * refresh token when there is one, else the stored access token (which may
+ * be stale). null when nobody is logged in.
  * @param {ReturnType<typeof createFirebaseCli>} cli
  * @param {ReturnType<typeof createGoogleApi>} api
  * @returns {Promise<string | null>}
@@ -618,26 +609,23 @@ export async function mintAccessToken(cli, api) {
   );
 }
 
-/* ================= the step's parts ================= */
-
 /**
- * Pauses between tries of the calls that follow database creation (about
- * 30s in all). A project minutes old can refuse them at first: on
- * 2026-09-22 a fresh project refused both the rules deploy and the example
- * write right after its database was created, and took the same rules
- * minutes later.
+ * Pauses between tries of the calls that follow database creation, about
+ * 30s in all. A project minutes old can refuse the rules deploy and the
+ * first document write right after its database is created, and take them
+ * a little later.
  */
 const FRESH_DATABASE_WAITS = [3000, 5000, 8000, 12000];
 
-/** Pauses while an enabled API propagates: seconds, occasionally about 15s. */
+/** Pauses while a newly enabled API takes effect: seconds, sometimes about 15s. */
 const API_ENABLE_WAITS = [3000, 3000, 3000, 3000, 3000, 3000];
 
 /**
- * Make sure the project's `(default)` Firestore database exists: the rules
- * deploy and the whole backend fail without it, and neither project
- * creation nor the console's "add Firebase" creates it. A disabled API is
- * enabled with the CLI's own login, already-exists counts as done, and
- * anything else prints the console link and the rerun.
+ * Make sure the project's `(default)` Firestore database exists. The rules
+ * deploy and the whole backend fail without it, and creating the project
+ * does not create it. A disabled API is enabled with the CLI's own login,
+ * an existing database counts as done, and anything else prints the
+ * console link and the rerun.
  * @param {string} projectId
  * @param {{
  *   cli: ReturnType<typeof createFirebaseCli>,
@@ -648,44 +636,46 @@ const API_ENABLE_WAITS = [3000, 3000, 3000, 3000, 3000, 3000];
  * @returns {Promise<boolean>} true when the database exists
  */
 export async function ensureFirestoreDatabase(projectId, { cli, api = createGoogleApi(), log = print, sleep = wait }) {
-  /** @returns {Promise<"created" | "exists" | "api-disabled" | "failed">} */
+  /** @returns {Promise<{ state: "created" | "exists" | "api-disabled" | "failed", reason: string }>} */
   const attempt = async () => {
     try {
       await cli.firestoreCreateDefault(projectId, "nam5");
-      return "created";
+      return { state: "created", reason: "" };
     } catch (error) {
-      const kind = classifyFirestoreCreateError(error instanceof Error ? error.message : String(error));
-      return kind === "already-exists" ? "exists" : kind === "api-disabled" ? "api-disabled" : "failed";
+      const message = error instanceof Error ? error.message : String(error);
+      const kind = classifyFirestoreCreateError(message);
+      const state = kind === "already-exists" ? "exists" : kind === "api-disabled" ? "api-disabled" : "failed";
+      return { state, reason: message.split("\n")[0] };
     }
   };
   const outcome = await task(
     "Creating the Firestore database",
     async () => {
       const first = await attempt();
-      if (first !== "api-disabled") return first;
-      // Every fresh project lands here: the API starts disabled and no CLI command enables it.
+      if (first.state !== "api-disabled") return first;
+      // Every new project lands here: the API starts off and no CLI command turns it on.
       const token = await mintAccessToken(cli, api);
       if (token !== null) await api.enableService(projectId, "firestore.googleapis.com", token);
-      return retry(attempt, { done: (result) => result !== "api-disabled", waits: API_ENABLE_WAITS, sleep });
+      return retry(attempt, { done: (result) => result.state !== "api-disabled", waits: API_ENABLE_WAITS, sleep });
     },
-    { done: (result) => (result === "created" ? "Firestore database created" : null), log },
+    { done: (result) => (result.state === "created" ? "Firestore database created" : null), log },
   );
-  if (outcome === "created" || outcome === "exists") return true;
-  log("  could not create the Firestore database automatically. Enable the API and re-run:");
-  log(`    https://console.firebase.google.com/project/${projectId}/firestore`);
+  if (outcome.state === "created" || outcome.state === "exists") return true;
+  log(`  could not create the Firestore database automatically (${outcome.reason})`);
+  log(`    create it in the console: https://console.firebase.google.com/project/${projectId}/firestore`);
   log(`    then: ${RERUN}`);
   return false;
 }
 
 /**
- * Deploy backend/functions/firestore.rules right after the database
- * exists. A fresh database denies every read until its rules land, so the
- * background logs permission-denied for broadcasts and the user's
- * entitlements, and the popup never shows a plan. Rules deploy on the
- * Spark plan and need no secret, so this is the one backend piece the
- * wizard ships on its own. A refused deploy is retried quietly through
- * FRESH_DATABASE_WAITS, then left without a word: the API deploy ships the
- * same rules, and the run's Next names them when that deploy did not happen.
+ * Deploy backend/functions/firestore.rules as soon as the database exists.
+ * A new database denies every read until its rules land, so the extension
+ * would log permission-denied for broadcasts and entitlements and never
+ * show a plan. Rules deploy on the Spark plan and need no secret, so this
+ * is the one backend piece the step ships on its own. A refused deploy is
+ * retried quietly through FRESH_DATABASE_WAITS and then left to the API
+ * deploy, which ships the same rules; the wizard names the rules command
+ * when no API deploy follows.
  * @param {string} projectId
  * @param {{
  *   cli: ReturnType<typeof createFirebaseCli>,
@@ -712,9 +702,8 @@ export async function deployFirestoreRules(projectId, { cli, cwd, log = print, s
 }
 
 /**
- * The first broadcast, written by the wizard so the buyer sees the banner
- * pipeline work end to end: one Firestore document, a banner in every open
- * surface, dismissed with its X (guide: /guides/broadcasts/).
+ * The first broadcast, so the buyer sees broadcasts work end to end: one
+ * Firestore document, a banner in every open surface, dismissed with its X.
  */
 export const EXAMPLE_BROADCAST = {
   id: "welcome",
@@ -724,11 +713,11 @@ export const EXAMPLE_BROADCAST = {
 };
 
 /**
- * Write the example broadcast (`broadcasts/welcome`) right after the rules
+ * Write the example broadcast (`broadcasts/welcome`) after the rules
  * deploy, through the Firestore REST API with the CLI's own token. A
- * refused write is retried through FRESH_DATABASE_WAITS; after that it is
- * best-effort: already there counts as done, and a failure prints the
- * API's reason and where to add one by hand, and never blocks setup.
+ * refused write is retried through FRESH_DATABASE_WAITS. It never blocks
+ * the step: an existing document counts as done, and a failure prints the
+ * API's reason and how to add one by hand.
  * @param {string} projectId
  * @param {{
  *   cli: ReturnType<typeof createFirebaseCli>,
@@ -778,11 +767,11 @@ export async function seedExampleBroadcast(projectId, { cli, api = createGoogleA
 const hostingSiteUrl = (/** @type {string} */ projectId) => `https://${projectId}.web.app`;
 
 /**
- * Point the extension's Help & support, privacy link, and welcome page at
- * the site this project's Hosting serves, and set the site template's
- * canonical URL, where they still carry the kit's addresses or
- * placeholders: an address the buyer set stays. Needs the site template
- * (its /help/, /privacy/ and /welcome/ pages); without it nothing changes.
+ * Point the extension's Help & support, privacy and welcome links at the
+ * site this project's Hosting serves, and set the site template's URL,
+ * wherever they still hold the kit's addresses or placeholders (an address
+ * the buyer set stays). Without the site template, whose /help/, /privacy/
+ * and /welcome/ pages the links open, nothing changes.
  * @param {string} root repo root
  * @param {string} siteUrl e.g. https://my-project.web.app
  * @returns {string[]} what changed, for the log
@@ -816,11 +805,10 @@ export function pointLinksAtSite(root, siteUrl) {
 }
 
 /**
- * Deploy this project's Firebase Hosting (backend/firebase-hosting): the
+ * Deploy the project's Firebase Hosting (backend/firebase-hosting): the
  * website template at the root and the hosted pages next to it, staged by
- * its predeploy. Hosting needs no Blaze plan, so the website is live from
- * the Firebase step on. Never throws: a failure prints the command to
- * deploy later.
+ * its predeploy. Hosting needs no Blaze plan, so the website goes live in
+ * this step. Never throws: a failure prints the command to deploy later.
  * @param {string} root repo root
  * @param {string} projectId
  * @param {{
@@ -854,12 +842,11 @@ export async function deployHostingSite(root, projectId, { cli, log = print, lin
 }
 
 /**
- * What the console still needs for sign-in, read through the APIs, and the
- * part the API can do itself: Email/Password (and Anonymous when the
- * extension runs anonymous-first) is switched on here. Google stays a
- * console step (it needs the OAuth consent screen), and Blaze needs a
- * card. A field that could not be read is null, and the checklist shows
- * its step.
+ * What the console still needs for sign-in, read through the APIs.
+ * Email/Password (and Anonymous when the extension runs anonymous-first) is
+ * switched on here. Google stays a console step because it needs the OAuth
+ * consent screen, and Blaze needs a card. A field that could not be read is
+ * null, and the checklist shows its step.
  * @param {string} projectId
  * @param {{
  *   cli: ReturnType<typeof createFirebaseCli>,
@@ -880,7 +867,7 @@ export async function checkSignInReadiness(
     c !== null && c.email && (!anonymous || c.anonymous);
   if (!wanted(config)) {
     if (await api.enableEmailAuth(projectId, token, { anonymous })) config = await api.authConfig(projectId, token);
-    // Still off: the checklist's first step names it with the link.
+    // Still off: the checklist's first step links to it.
     if (wanted(config))
       log(`  ${color.ok("✓")} Email/Password${anonymous ? " and Anonymous" : ""} sign-in switched on`);
   }
@@ -895,9 +882,9 @@ export async function checkSignInReadiness(
 }
 
 /**
- * The CLI is installed and logged in (logging in when the buyer says so).
- * Returns null when it is, else the reason it is not, after saying what
- * to run.
+ * Check that the CLI is installed and logged in, and log in when the buyer
+ * says so. Returns null when ready, else the reason, after saying what to
+ * run.
  * @param {ReturnType<typeof createFirebaseCli>} cli
  * @param {{ confirm: Function } | null} prompter
  * @param {(line?: string) => void} log
@@ -913,7 +900,7 @@ async function ensureLogin(cli, prompter, log) {
   try {
     if ((await cli.account()) !== null) return null;
   } catch {
-    // An unreadable login reads as logged out.
+    // An unreadable login counts as logged out.
   }
   if (!prompter || !(await prompter.confirm("Not logged in to Firebase. Run `firebase login` now?", true))) {
     log(`Not logged in to Firebase: run \`firebase login --reauth\`, then: ${RERUN}`);
@@ -930,7 +917,7 @@ async function ensureLogin(cli, prompter, log) {
 
 /**
  * The project the step sets up: `--firebase-project` (created with
- * `--firebase-create`), else asked: a new one, or one of the account's.
+ * `--firebase-create`), else a new one or one of the account's, as asked.
  * @param {{
  *   prompter: { ask: Function, select: Function } | null,
  *   args: { firebaseProject?: string | null, firebaseCreate?: boolean },
@@ -970,7 +957,7 @@ async function pickProject({ prompter, args, cli, log, siteName }) {
     "create",
   );
   if (mode === "create") {
-    // Three tries: piped input must not loop forever.
+    // Three tries, so piped input cannot loop forever.
     for (let tries = 0; tries < 3; tries++) {
       const id = (await prompter.ask("Project id (lowercase letters, digits, hyphens; 6-30 chars)", "")).trim();
       const invalid = validateProjectId(id);
@@ -1001,9 +988,9 @@ async function pickProject({ prompter, args, cli, log, siteName }) {
 }
 
 /**
- * The project's web app config, written into utils/firebase.ts and the
- * hosted sign-in page, both .firebaserc files, and apps/extension/.env.
- * False when the buyer keeps a config utils/firebase.ts already has.
+ * Write the project's web app config into utils/firebase.ts, the hosted
+ * sign-in page, both .firebaserc files and apps/extension/.env. False when
+ * the buyer keeps the config utils/firebase.ts already has.
  * @param {string} root
  * @param {string} projectId
  * @param {{ prompter: { confirm: Function } | null, cli: ReturnType<typeof createFirebaseCli>, log: (line?: string) => void, siteName: string | null }} deps
@@ -1034,7 +1021,7 @@ async function writeConfig(root, projectId, { prompter, cli, log, siteName }) {
       for (const rc of [CONFIG_FILES.functionsRc, CONFIG_FILES.hostingRc]) {
         const path = join(root, rc);
         writeFileSync(path, applyFirebaserc(existsSync(path) ? readFileSync(path, "utf8") : null, projectId));
-        // Best-effort: .firebaserc alone is right on a fresh machine (createFirebaseCli use()).
+        // Without an earlier selection, .firebaserc alone is enough (see use()).
         try {
           await cli.use(projectId, dirname(path));
         } catch {
@@ -1051,8 +1038,8 @@ async function writeConfig(root, projectId, { prompter, cli, log, siteName }) {
 }
 
 /**
- * What the console still needs: read it, switch on what the API can, write
- * the Google client id when Firebase has one (or the buyer pastes it), and
+ * Read what the console still needs, switch on what the API can, write the
+ * Google client id when Firebase has one (or the buyer pastes it), and
  * list the rest.
  * @param {string} root
  * @param {string} projectId
@@ -1062,8 +1049,8 @@ async function finishInConsole(root, projectId, { prompter, cli, api, log }) {
   const env = readFileSync(join(root, CONFIG_FILES.env), "utf8");
   const anonymous = readEnv(env, "WXT_ANONYMOUS_AUTH") === "true";
   const inEnv = readEnv(env, "WXT_GOOGLE_OAUTH_CLIENT_ID") ?? "";
-  // A client id in .env means an earlier run set up the redirect URI: the
-  // one console step no API can see is taken as done.
+  // A client id in .env means an earlier run set up the redirect URI, the
+  // one console step no API can see, so it counts as done.
   const clientIdInEnv = inEnv !== "" && validateOauthClientId(inEnv) === null;
   const readiness = await task(
     "Reading what the console still needs",
@@ -1086,8 +1073,8 @@ async function finishInConsole(root, projectId, { prompter, cli, api, log }) {
 }
 
 /**
- * Run the Firebase setup step. Interactive when a prompter is given;
- * headless with `--firebase-project` (and `--firebase-create` to create it).
+ * The Firebase step. Interactive with a prompter; headless with
+ * `--firebase-project` (and `--firebase-create` to create it).
  * @param {string} root repo root
  * @param {{
  *   prompter: { ask: Function, confirm: Function, select: Function } | null,
@@ -1100,8 +1087,8 @@ async function finishInConsole(root, projectId, { prompter, cli, api, log }) {
  * @returns {Promise<{ ok: boolean, projectId?: string, reason?: string, rules?: boolean, hosting?: boolean }>}
  *   ok: the project is ready for the payments step. A failure after the
  *   project is known carries its id (reason "no-database": the config is
- *   written, the Firestore database is not there). rules and hosting: what
- *   this run deployed (the API deploy ships the rules when they are not).
+ *   written, the Firestore database is missing). rules and hosting: what
+ *   this run deployed.
  */
 export async function runFirebaseSetup(
   root,
@@ -1125,7 +1112,7 @@ export async function runFirebaseSetup(
       await seedExampleBroadcast(projectId, { cli, api, log, sleep });
     }
 
-    // The links first, so the deployed site already carries its own canonical URL.
+    // The links first, so the deployed site already carries its own URL.
     const linked = pointLinksAtSite(root, hostingSiteUrl(projectId));
     const hosting = await deployHostingSite(root, projectId, { cli, log, linked: linked.length > 0 });
     if (!hosting && linked.length > 0)
@@ -1134,7 +1121,6 @@ export async function runFirebaseSetup(
     await finishInConsole(root, projectId, { prompter, cli, api, log });
 
     if (!database) {
-      // The config and the checklist are done; the backend needs the database.
       log(`\nFirebase project ${projectId} is configured, but it has no Firestore database yet: create it`);
       log(`  (https://console.firebase.google.com/project/${projectId}/firestore), then: ${RERUN}`);
       return { ok: false, projectId, reason: "no-database" };

@@ -1,9 +1,9 @@
 // module:backend-supabase
 /**
- * The Supabase half of ../entitlements.ts: one Realtime channel on the
- * user's customers row (row security scopes it to their own), which only
- * the billing webhook writes. Every (re)subscribe fetches the row, so state
- * written while the worker slept lands on wake; while it is awake, webhook
+ * The Supabase half of ../entitlements.ts: one Realtime channel on the user's
+ * customers row (row security limits them to their own), which only the
+ * billing webhook writes. Every subscribe fetches the row, so a change made
+ * while the worker was stopped lands when it starts; while it runs, webhook
  * writes stream in live.
  */
 import { normalizeSnapshot, type EntitlementSnapshot } from "@extensionstart/core-billing";
@@ -17,8 +17,8 @@ export function watchEntitlements(uid: string, onChange: (snapshot: EntitlementS
 
   const fetchOnce = async () => {
     const { data, error } = await supabase.from("customers").select("doc").eq("uid", uid).maybeSingle();
-    // Keep serving the last-known snapshot. A lasting error here means the
-    // schema or row security deploy is wrong.
+    // The last-known snapshot stays. A lasting error here means the schema
+    // or its row security is not deployed right.
     if (error) console.error("Entitlements fetch error:", error.message);
     else emit(data?.doc);
   };

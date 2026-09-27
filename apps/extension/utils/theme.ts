@@ -1,12 +1,11 @@
 import { settings, type ThemeSetting } from "@/utils/settings";
 
 /**
- * Keeps the `dark` class on `element` in sync with the theme setting and the
- * OS preference (`auto` follows the OS); returns a cleanup function. Pages
- * pass their <html> (hooks/useTheme.ts); content scripts pass the shadow
- * root's wrapper, because inside a shadow root the class-strategy dark
- * variant can't see the extension's <html>, and the host page's classes must
- * never decide our theme (`.dark *` matches everything under the wrapper).
+ * Keeps the `dark` class on `element` in sync with the theme setting (`auto`
+ * follows the OS) and returns a cleanup function. Extension pages pass their
+ * <html> (hooks/useTheme.ts). A content script passes its shadow wrapper:
+ * inside a shadow root the dark variant cannot see an <html> of ours, and
+ * the page's own classes must never pick our theme.
  */
 export function followTheme(element: HTMLElement): () => void {
   const media = window.matchMedia("(prefers-color-scheme: dark)");

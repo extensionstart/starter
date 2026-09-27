@@ -1,12 +1,13 @@
 /**
- * AuthStrategy — the one auth surface app code talks to. How the
- * interactive credential is obtained (web-auth-flow, offscreen popup, …) is
- * pluggable; everything else (Firebase session, tokens, state) is shared.
+ * The AuthStrategy on Firebase. Where the interactive credential comes from
+ * is pluggable (googleWebAuthFlow, or the offscreen popup fallback); the
+ * session, tokens and state handling are shared.
  *
- * Every read gates on `auth.authStateReady()` — after a service-worker
- * wake, Firebase needs a tick to rehydrate persistence, and a gated check that
- * runs before rehydration sees a phantom signed-out state. Requires firebase
- * ≥ 10.4 (authStateReady + web-extension persistence fixes); the kit pins ^12.
+ * Every call waits for `auth.authStateReady()`. After a service-worker wake,
+ * Firebase needs a moment to restore the persisted session, and a check that
+ * runs before that sees a signed-out user who is really signed in. Needs
+ * firebase 10.4 or later (authStateReady and the web-extension persistence
+ * fixes); the kit pins ^12.
  */
 import {
   linkWithCredential,
@@ -16,11 +17,11 @@ import {
   signOut as firebaseSignOut,
   type Auth,
   type AuthCredential,
+  type User as FirebaseUser,
 } from "firebase/auth/web-extension";
 import { AuthError, errorCode, type AuthErrorCode, type AuthStrategy, type AuthUser } from "./types";
-import type { User as FirebaseUser } from "firebase/auth/web-extension";
 
-/** Clean user shape from a Firebase user — never the raw internals. */
+/** The kit's AuthUser from a Firebase user. */
 export function toAuthUser(user: FirebaseUser): AuthUser {
   return {
     uid: user.uid,
@@ -56,7 +57,7 @@ export function mapFirebaseAuthError(error: unknown): AuthError {
   return new AuthError("unknown", error instanceof Error ? error.message : String(error));
 }
 
-/** Produces an OAuth credential interactively (e.g. launchWebAuthFlow). */
+/** Produces an OAuth credential interactively, for example through launchWebAuthFlow. */
 export interface InteractiveCredentialProvider {
   getCredential(): Promise<AuthCredential>;
 }
@@ -66,10 +67,9 @@ export interface AuthStrategyOptions {
 }
 
 /**
- * Link-conflict detection. Linking an interactive credential to an
- * anonymous user fails with one of these when the credential already belongs
- * to an existing account — the correct recovery is signing into that account
- * (the anonymous session's local data stays behind; document this in the UX).
+ * True when linking a credential to a guest failed because the credential
+ * already belongs to an account. The recovery is signing into that account;
+ * the guest's data stays with the guest uid, so say so in your UX.
  */
 export function isLinkConflict(error: unknown): boolean {
   const code = errorCode(error);
@@ -92,8 +92,8 @@ export function createAuthStrategy(auth: Auth, options: AuthStrategyOptions): Au
         await ready();
         const credential = await options.interactive.getCredential();
 
-        // An anonymous session upgrades in place — linking preserves
-        // the uid, so entitlements/usage keyed on it survive the upgrade.
+        // A guest upgrades in place: linking keeps the uid, so everything
+        // keyed on it survives the upgrade.
         const current = auth.currentUser;
         if (current?.isAnonymous) {
           try {
@@ -101,7 +101,7 @@ export function createAuthStrategy(auth: Auth, options: AuthStrategyOptions): Au
             return toAuthUser(result.user);
           } catch (error) {
             if (!isLinkConflict(error)) throw error;
-            // The credential already has an account — sign into it instead.
+            // The credential already has an account: sign into it instead.
           }
         }
 
@@ -140,10 +140,10 @@ export function createAuthStrategy(auth: Auth, options: AuthStrategyOptions): Au
 
     onAuthStateChanged(listener) {
       // The id-token listener, not Firebase's onAuthStateChanged: that one
-      // fires only when the uid changes, and linking a guest keeps its uid,
+      // fires only when the uid changes, and linking a guest keeps the uid,
       // so an upgraded guest would stay anonymous in storage until the
-      // worker restarted. Token refreshes re-deliver the same user (an
-      // identical storage write fires no change event).
+      // worker restarted. Token refreshes deliver the same user again, which
+      // is harmless (an identical storage write fires no change event).
       return onIdTokenChanged(auth, (user) => {
         listener(user ? toAuthUser(user) : null);
       });

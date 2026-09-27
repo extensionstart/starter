@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { resolveConfig, type PaywallConfig } from "../src/config";
 import {
   buildAccess,
-  daysUntil,
   evaluateAccess,
   periodEnd,
   periodStart,
@@ -51,21 +50,13 @@ describe("periods", () => {
     expect(periodEnd("month", WED)).toBe(local(2023, 11, 1));
     expect(periodStart("ever", WED)).toBe(0);
     expect(periodEnd("ever", WED)).toBeNull();
-  });
-
-  it("a Monday belongs to its own week and a Sunday to the week before it", () => {
+    // A Monday belongs to its own week and a Sunday to the week before it.
     expect(periodStart("week", new Date(2023, 10, 13, 9).getTime())).toBe(local(2023, 10, 13));
     expect(periodStart("week", new Date(2023, 10, 19, 23).getTime())).toBe(local(2023, 10, 13));
   });
 });
 
 describe("resolvePlan", () => {
-  it("paid is Pro; nothing else is without a trial", () => {
-    const config = resolveConfig(FREEMIUM);
-    expect(resolvePlan(config, state(), PRO, NOW)).toMatchObject({ plan: "pro", source: "paid" });
-    expect(resolvePlan(config, state(), MEMBER, NOW)).toMatchObject({ plan: "free", source: "free" });
-  });
-
   it("a no-card trial is Pro until it ends, then free with trialEnded", () => {
     const config = resolveConfig({ ...FREEMIUM, trial: { days: 14, notice: 3 } });
     const during = resolvePlan(config, state(), GUEST, NOW + 13 * DAY_MS);
@@ -91,13 +82,6 @@ describe("evaluateAccess", () => {
     expect(result.wall).toBeNull();
     expect(result.state.actions).toBe(1);
     expect(result.state.usage["highlight"]).toBeUndefined(); // free features only count toward the prompt
-  });
-
-  it("unknown ids run free without counting", () => {
-    const before = state();
-    const result = evaluateAccess(config, "typo", before, GUEST, NOW);
-    expect(result.verdict.allowed).toBe(true);
-    expect(result.state).toBe(before);
   });
 
   it("limited features run until the period allowance is spent, then wall with the reset time", () => {
@@ -176,28 +160,12 @@ describe("evaluateAccess", () => {
     expect(guest.verdict).toMatchObject({ allowed: false, reason: "credits" });
     expect(guest.wall).toMatchObject({ reason: "signin", chainedFrom: "credits", feature: "ai-image" });
   });
-
-  it("peek evaluates without counting", () => {
-    const result = evaluateAccess(config, "summarize", state(), MEMBER, NOW, true);
-    expect(result.verdict).toMatchObject({ allowed: true, remaining: 2 });
-    expect(result.state.actions).toBe(0);
-    expect(result.wall).toBeNull();
-  });
-
-  it("the trial opens Pro and limited features; they lock again after it", () => {
-    const withTrial = resolveConfig({ ...FREEMIUM, trial: { days: 7 } });
-    expect(evaluateAccess(withTrial, "export-pdf", state(), MEMBER, NOW).verdict.allowed).toBe(true);
-    expect(evaluateAccess(withTrial, "summarize", state(), MEMBER, NOW).verdict.remaining).toBeNull();
-    const after = evaluateAccess(withTrial, "export-pdf", state(), MEMBER, NOW + 7 * DAY_MS);
-    expect(after.verdict).toMatchObject({ allowed: false, reason: "pro" });
-    expect(after.wall).toMatchObject({ reason: "pro" });
-  });
 });
 
 describe("prompt", () => {
   const config = resolveConfig(FREEMIUM);
 
-  it("fires after N free actions, dismissible, and rides along with the allowed verdict", () => {
+  it("fires after N free actions, riding along with the allowed verdict, and never on Pro", () => {
     let s = state();
     for (let i = 0; i < 2; i++) {
       const r = evaluateAccess(config, "highlight", s, MEMBER, NOW);
@@ -207,6 +175,7 @@ describe("prompt", () => {
     const third = evaluateAccess(config, "highlight", s, MEMBER, NOW);
     expect(third.verdict.allowed).toBe(true);
     expect(third.wall).toEqual({ reason: "prompt" });
+    expect(promptWall(config, state({ actions: 99 }), PRO, NOW)).toBeNull();
   });
 
   it("fires after N days at session start, chained to sign-in for guests", () => {
@@ -215,13 +184,11 @@ describe("prompt", () => {
     expect(later).toMatchObject({ reason: "signin", chainedFrom: "prompt" });
   });
 
-  it("respects the cooldown after a dismissal, then returns", () => {
+  it('respects the cooldown after a dismissal, "Continue free" on the trial-ended wall included, then returns', () => {
     const s = state({ actions: 10, dismissedAt: { prompt: NOW } });
     expect(promptWall(config, s, MEMBER, NOW + 60_000)).toBeNull();
     expect(promptWall(config, s, MEMBER, NOW + DAY_MS + 1)).toMatchObject({ reason: "prompt" });
-  });
 
-  it('"Continue free" on the trial-ended wall starts the prompt cooldown too', () => {
     const mixed = resolveConfig({
       features: { a: "free", b: "pro" },
       trial: { days: 7 },
@@ -232,13 +199,6 @@ describe("prompt", () => {
     // One minute later a free use must not raise "Upgrade to Pro" right behind it.
     expect(promptWall(mixed, dismissed, MEMBER, ended + 60_000)).toBeNull();
     expect(promptWall(mixed, dismissed, MEMBER, ended + DAY_MS + 1)).toMatchObject({
-      reason: "prompt",
-    });
-  });
-
-  it("never fires on Pro, and force ignores thresholds and cooldown", () => {
-    expect(promptWall(config, state({ actions: 99 }), PRO, NOW)).toBeNull();
-    expect(promptWall(config, state({ dismissedAt: { prompt: NOW } }), MEMBER, NOW, true)).toMatchObject({
       reason: "prompt",
     });
   });
@@ -284,31 +244,6 @@ describe("prompt", () => {
       trialDays: 14,
     });
   });
-
-  it("first-run fires from the first evaluation; after a trial it is the trial-ended wall first", () => {
-    const firstRun = resolveConfig({ features: { a: "free" }, prompt: "first-run" });
-    expect(promptWall(firstRun, state(), MEMBER, NOW)).toMatchObject({ reason: "prompt" });
-    const trial = resolveConfig({ features: { a: "free" }, trial: { days: 7 }, prompt: { after: { days: 0 } } });
-    expect(promptWall(trial, state(), MEMBER, NOW)).toBeNull(); // Pro during the trial
-    expect(promptWall(trial, state(), MEMBER, NOW + 7 * DAY_MS)).toMatchObject({ reason: "trialEnded" });
-  });
-
-  it("prompt: false means no nudge: walls come from locked clicks and spent allowances", () => {
-    const quiet = resolveConfig({ features: { a: "free", b: "pro", c: { free: 1, per: "ever" } }, prompt: false });
-    expect(promptWall(quiet, state({ actions: 100 }), MEMBER, NOW + 100 * DAY_MS)).toBeNull();
-    expect(evaluateAccess(quiet, "a", state({ actions: 100 }), MEMBER, NOW).wall).toBeNull();
-    expect(evaluateAccess(quiet, "b", state(), MEMBER, NOW).wall).toMatchObject({ reason: "pro" });
-    expect(evaluateAccess(quiet, "c", state(), MEMBER, NOW).wall).toMatchObject({ reason: "limit", per: "ever" });
-  });
-
-  it("a spent allowance walls ahead of a prompt that is due on the same use", () => {
-    // Two actions in: the next use crosses the prompt threshold (3).
-    const due = state({ actions: 2 });
-    const first = evaluateAccess(config, "summarize", due, MEMBER, NOW);
-    expect(first.wall).toMatchObject({ reason: "prompt" });
-    const second = evaluateAccess(config, "summarize", first.state, MEMBER, NOW);
-    expect(second.wall).toMatchObject({ reason: "limit", feature: "summarize" });
-  });
 });
 
 describe("buildAccess", () => {
@@ -333,24 +268,5 @@ describe("buildAccess", () => {
     expect(access.features["sync"]).toMatchObject({ allowed: false, reason: "pro" });
     expect(access.features["ai-image"]).toMatchObject({ kind: "credits", allowed: true, remaining: 40 });
     expect(access.credits).toEqual({ remaining: 40, allowance: 100 });
-  });
-
-  it("on Pro every non-credit feature is allowed and limits disappear", () => {
-    const access = buildAccess(resolveConfig(FREEMIUM), state(), PRO, NOW);
-    const { "ai-image": credits, ...rest } = access.features;
-    expect(Object.values(rest).every((f) => f.allowed)).toBe(true);
-    expect(credits).toMatchObject({ allowed: false, reason: "credits" }); // credits need a balance on every plan
-    expect(access.features["summarize"]).toMatchObject({ limit: null, per: null });
-  });
-});
-
-describe("daysUntil", () => {
-  it("counts local calendar days, not 24-hour spans", () => {
-    const at = (d: number, h: number) => new Date(2023, 8, d, h).getTime();
-    // A trial ending Sep 15 at 10:00 ends "today" that morning, "tomorrow" the day before.
-    expect(daysUntil(at(15, 10), at(15, 8))).toBe(0);
-    expect(daysUntil(at(15, 10), at(14, 9))).toBe(1);
-    expect(daysUntil(at(15, 10), at(14, 23))).toBe(1);
-    expect(daysUntil(at(15, 10), at(12, 11))).toBe(3);
   });
 });

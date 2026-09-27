@@ -1,14 +1,15 @@
 /**
- * Chrome.alarms wrapper. Never use setTimeout/setInterval for work
- * that must survive a service-worker restart — alarms are the sanctioned
- * mechanism (30s minimum period, Chrome 120+). Short timers *within* one
- * activation (debounce, UI delays) are fine; anything meant to outlive the
- * activation is not.
+ * chrome.alarms with one handler per alarm name. Work that must survive a
+ * service-worker restart belongs on an alarm, never on setTimeout or
+ * setInterval (the worker sleeps after about 30 seconds idle). Short timers
+ * inside one activation, like a debounce, are fine. The minimum period is
+ * 30 seconds (Chrome 120 and later).
  *
- *   defineAlarm("sync-entitlements", { periodInMinutes: 30 }, async () => { ... });
+ *   defineAlarm("sync-settings", { periodInMinutes: 30 }, async () => { ... });
  *
- * The onAlarm listener registers synchronously; alarm creation is idempotent
- * and re-verified on every worker start.
+ * The onAlarm listener registers synchronously, so call defineAlarm at the
+ * top level of the service worker. On every worker start it creates the
+ * alarm only if it does not exist yet, so a restart never reschedules it.
  */
 import { assertSyncRegistration } from "./registration";
 
@@ -45,7 +46,9 @@ export function defineAlarm(
     schedule.periodInMinutes !== undefined &&
     schedule.periodInMinutes < MIN_PERIOD_MINUTES
   ) {
-    throw new Error(`[core-ext] alarm "${name}": Chrome enforces a ${MIN_PERIOD_MINUTES}min (30s) minimum period`);
+    throw new Error(
+      `[core-ext] alarm "${name}": Chrome enforces a ${MIN_PERIOD_MINUTES} minute (30 second) minimum period`,
+    );
   }
 
   assertSyncRegistration(`alarm "${name}"`);
@@ -55,7 +58,6 @@ export function defineAlarm(
   handlers.set(name, handler);
   ensureRootListener();
 
-  // Safe on every worker start: an existing alarm keeps its schedule.
   chrome.alarms.get(name, (existing) => {
     if (!existing) void chrome.alarms.create(name, schedule as chrome.alarms.AlarmCreateInfo);
   });

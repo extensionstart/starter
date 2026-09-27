@@ -1,8 +1,8 @@
 /**
  * Calls to the backend's billing and credits routes. They run in the
  * background, so a flow survives the popup closing when the provider's tab
- * opens: UI surfaces send the `billingCheckout`/`billingPortal` messages and
- * never fetch directly.
+ * opens. UI surfaces send the `billingCheckout` and `billingPortal` messages
+ * and never fetch directly.
  */
 
 import { normalizeCatalogPrice } from "./prices";
@@ -15,7 +15,7 @@ interface BillingApi {
   idToken: string;
 }
 
-/** POST with the user's token; the JSON body is `{}` when the response has none. */
+/** POSTs with the user's token. `payload` is `{}` when the response has no JSON body. */
 async function post<T>(api: BillingApi, path: string, body?: unknown) {
   const response = await fetch(`${api.apiUrl}${path}`, {
     method: "POST",
@@ -36,21 +36,22 @@ async function postForUrl(api: BillingApi, path: string, body?: unknown): Promis
   return payload.url;
 }
 
-/** → the provider's checkout URL for the price with this lookup key. */
+/**
+ * Returns the provider's checkout URL for the price with this lookup key.
+ * The server resolves the price; the extension never sends a price id or amount.
+ */
 export function createCheckoutSession(api: BillingApi, lookupKey: string): Promise<string> {
   return postForUrl(api, "/billing/checkout", { lookupKey });
 }
 
-/** → the provider's customer portal URL; rejects until a checkout created the customer. */
+/** Returns the provider's customer portal URL. Rejects until a checkout has created the customer. */
 export function createPortalSession(api: BillingApi): Promise<string> {
   return postForUrl(api, "/billing/portal");
 }
 
-/** Outcome of a server-side credit consume. */
 interface CreditsConsumeResult {
   ok: boolean;
-  /** Balance after the consume (or the current balance when exhausted);
-   * null when credits are not in use for this account. */
+  /** The balance after the consume (the current one when exhausted); null when the account has no credits. */
   balance: number | null;
   allowance: number | null;
   /** Set when ok is false. */
@@ -58,10 +59,10 @@ interface CreditsConsumeResult {
 }
 
 /**
- * POST /credits/consume: a transactional server-side decrement. 402
- * (exhausted, including an account that never had credits) is a NORMAL
- * outcome, not an error; the idempotencyKey makes network retries
- * replay-safe. Anything else non-OK throws.
+ * POST /credits/consume, a transactional decrement on the server. A 402
+ * (exhausted, including an account that never had credits) is a normal
+ * outcome, returned as `ok: false`. Any other failure throws. The
+ * idempotencyKey makes a network retry safe to replay.
  */
 export async function consumeCredits(
   api: BillingApi,
@@ -79,9 +80,9 @@ export async function consumeCredits(
 }
 
 /**
- * GET /billing/prices: the purchasable catalog by lookup key. Public (no
- * token: it is what checkout shows anyone); the background caches it in
- * storage.local.prices and the plan picker renders from there.
+ * GET /billing/prices, the purchasable catalog by lookup key. It needs no
+ * token (it is what checkout shows anyone). Rows that fail validation are
+ * dropped.
  */
 export async function fetchPrices(apiUrl: string): Promise<CatalogPrice[]> {
   const response = await fetch(`${apiUrl}/billing/prices`);

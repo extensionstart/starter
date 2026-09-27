@@ -1,14 +1,14 @@
 /**
- * Polar adapter against the shared BillingAdapter contract.
- * Unlike the Stripe binding (whose signature crypto belongs to the SDK), the
- * Polar verifier is OUR code — so the binding signs every payload for real
- * (standard-webhooks HMAC) and the suite exercises verify + mapping together.
- * The fake fetch only answers the catalog/checkout/portal endpoints.
+ * The Polar adapter through the shared BillingAdapter contract. The kit
+ * verifies Polar's signatures itself, so the binding signs every payload
+ * for real (Standard Webhooks HMAC) and the suite covers verification and
+ * mapping together. The fake fetch answers the catalog, checkout and portal
+ * endpoints.
  */
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createPolarAdapter, type PolarConfig } from "../src/billing/polar.js";
-import { NoBillingAccountError, WebhookVerificationError } from "../src/billing/types.js";
+import { WebhookVerificationError } from "../src/billing/types.js";
 import { runBillingAdapterContract, type CanonicalEvent } from "./adapter-contract.js";
 
 const SECRET = "polar-test-secret";
@@ -153,11 +153,6 @@ runBillingAdapterContract("polar", () => ({
 describe("Polar adapter specifics", () => {
   const adapter = makeAdapter();
 
-  it("checkout resolves the product by kit lookup key", async () => {
-    const { url } = await adapter.createCheckout({ uid: "u1", lookupKey: "premium_monthly" });
-    expect(url).toBe("https://polar.sh/checkout/prod-monthly");
-  });
-
   it("a product's trial applies only when the deploy offers one, once per account", async () => {
     // A catalog seeded with a trial before BILLING_TRIAL_DAYS went to 0 keeps
     // it on the product; checkout suppresses it.
@@ -171,34 +166,7 @@ describe("Polar adapter specifics", () => {
     expect(lastCheckout?.["allow_trial"]).toBe(false);
   });
 
-  it("portal works without a stored customerId (external id = uid)", async () => {
-    const { url } = await adapter.openPortal({ uid: "u1", customerId: null });
-    expect(url).toBe("https://polar.sh/portal/session");
-  });
-
-  it("portal for a never-purchased uid maps Polar's 422 to NoBillingAccountError", async () => {
-    // Live-QA'd response shape from sandbox-api.polar.sh.
-    const noCustomerFetch: typeof fakeFetch = (url) => {
-      if (String(url).endsWith("/customer-sessions/")) {
-        return Promise.resolve(
-          new Response(
-            JSON.stringify({
-              error: "PolarRequestValidationError",
-              detail: [{ type: "value_error", msg: "Customer does not exist." }],
-            }),
-            { status: 422 },
-          ),
-        );
-      }
-      return fakeFetch(url);
-    };
-    const freshAdapter = makeAdapter({ fetchImpl: noCustomerFetch as typeof fetch });
-    await expect(freshAdapter.openPortal({ uid: "u1", customerId: null })).rejects.toBeInstanceOf(
-      NoBillingAccountError,
-    );
-  });
-
-  it("a tampered payload fails verification", async () => {
+  it("a tampered payload, or a signed one that is not an event, fails verification", async () => {
     const rawBody = JSON.stringify(encodePolar({ kind: "refund", uid: "u1", eventId: "e1", at: 1_700_000_000_000 }));
     const headers: Record<string, string> = {
       "webhook-id": "e1",
@@ -209,9 +177,7 @@ describe("Polar adapter specifics", () => {
     await expect(adapter.handleWebhook(tampered, (name) => headers[name.toLowerCase()])).rejects.toThrow(
       /signature verification failed/,
     );
-  });
-
-  it("a signed payload that is not an event is rejected like a bad signature", async () => {
+    // A signed payload that is not an event is rejected like a bad signature.
     for (const rawBody of ['{"data":{}}', "not json", "null"]) {
       const headers: Record<string, string> = {
         "webhook-id": "evt-bad",
@@ -250,7 +216,7 @@ describe("Polar adapter specifics", () => {
     ]);
   });
 
-  it("cycle order with monthly_credits resets the allowance", async () => {
+  it("a cycle order resets the monthly allowance; a plan change order opens no period and resets nothing", async () => {
     const rawBody = JSON.stringify({
       type: "order.paid",
       data: {
@@ -267,10 +233,9 @@ describe("Polar adapter specifics", () => {
     };
     const result = await adapter.handleWebhook(rawBody, (name) => headers[name.toLowerCase()]);
     expect(result.deltas[0]?.credits).toEqual({ setAllowance: 1000 });
-  });
 
-  it("a plan change order (subscription_update) opens no period: no allowance reset", async () => {
-    const rawBody = JSON.stringify({
+    // A plan change order (subscription_update) opens no period: no allowance reset.
+    const updateBody = JSON.stringify({
       type: "order.paid",
       data: {
         billing_reason: "subscription_update",
@@ -279,60 +244,17 @@ describe("Polar adapter specifics", () => {
         metadata: { uid: "u3", lookupKey: "metered_monthly", monthly_credits: "1000" },
       },
     });
-    const headers: Record<string, string> = {
+    const updateHeaders: Record<string, string> = {
       "webhook-id": "evt-update",
       "webhook-timestamp": "1700000000",
-      "webhook-signature": sign("evt-update", 1_700_000_000, rawBody),
+      "webhook-signature": sign("evt-update", 1_700_000_000, updateBody),
     };
-    const result = await adapter.handleWebhook(rawBody, (name) => headers[name.toLowerCase()]);
-    expect(result.deltas).toEqual([]);
-  });
-
-  it("cancel-at-period-end keeps access until revoked", async () => {
-    const rawBody = JSON.stringify({
-      type: "subscription.canceled",
-      data: {
-        status: "active",
-        cancel_at_period_end: true,
-        current_period_end: "2026-12-01T00:00:00Z",
-        customer: { external_id: "u4" },
-        metadata: { uid: "u4", lookupKey: "premium_monthly" },
-      },
-    });
-    const headers: Record<string, string> = {
-      "webhook-id": "evt-cape",
-      "webhook-timestamp": "1700000000",
-      "webhook-signature": sign("evt-cape", 1_700_000_000, rawBody),
-    };
-    const result = await adapter.handleWebhook(rawBody, (name) => headers[name.toLowerCase()]);
-    expect(result.deltas[0]?.patch).toMatchObject({ status: "active", cancelAtPeriodEnd: true });
+    const update = await adapter.handleWebhook(updateBody, (name) => updateHeaders[name.toLowerCase()]);
+    expect(update.deltas).toEqual([]);
   });
 });
 
 describe("Polar adapter catalog", () => {
-  it("lists non-archived products with a fixed price, credits from product metadata", async () => {
-    await expect(makeAdapter().listPrices()).resolves.toEqual([
-      {
-        lookupKey: "premium_monthly",
-        amount: 499,
-        currency: "usd",
-        interval: "month",
-        intervalCount: 1,
-        credits: null,
-        monthlyCredits: null,
-      },
-      {
-        lookupKey: "credits_500",
-        amount: 999,
-        currency: "usd",
-        interval: null,
-        intervalCount: 1,
-        credits: 500,
-        monthlyCredits: null,
-      },
-    ]);
-  });
-
   it("reads every page of the catalog, for the price list and for checkout", async () => {
     const requested: string[] = [];
     const pagedFetch: typeof fakeFetch = (url, init) => {

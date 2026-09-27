@@ -13,8 +13,8 @@ import { execFileSync } from "node:child_process";
 import process from "node:process";
 
 function git(...args) {
-  // stderr piped (not inherited) so expected failures — e.g. `git describe`
-  // on a repo with no tags yet — don't print noise.
+  // stderr is piped, not inherited, so an expected failure (`git describe`
+  // in a repo with no tags yet) prints nothing.
   return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
 
@@ -26,7 +26,7 @@ let previousTag = "";
 try {
   previousTag = git("describe", "--tags", "--abbrev=0", `${endRef}^`);
 } catch {
-  // First release: no earlier tag — include full history.
+  // The first release: no earlier tag, so the whole history is included.
 }
 
 const range = previousTag ? `${previousTag}..${endRef}` : endRef;

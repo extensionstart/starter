@@ -1,11 +1,11 @@
 /**
- * Zero-remote-code audit — scans the BUILT output for the patterns
- * that get extensions rejected (or worse, compromised): dynamic code
- * execution and remotely loaded scripts. Runs in CI after every build;
- * `pnpm audit:remote-code` locally.
+ * The remote-code audit: scans the built output for what gets an extension
+ * rejected by the stores (or compromised): dynamic code execution and
+ * remotely loaded scripts. CI runs it after every build; locally, run
+ * `pnpm audit:remote-code`.
  *
- * Deliberately build-output-based: it catches what DEPENDENCIES ship, not
- * just first-party source (the lint layer covers that).
+ * It reads the build output on purpose, so it also catches what your
+ * dependencies ship. Lint covers your own source.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -13,12 +13,11 @@ import process from "node:process";
 
 const OUTPUT_DIR = ".output";
 
-/** [name, regex, why] — calls only; bare identifier references (feature
- *  detection like Firebase's `typeof importScripts`) are fine. */
+/** [name, regex, why]. Calls only: a bare reference (an SDK's `typeof importScripts` check) is fine. */
 const BANNED_JS = [
-  ["eval()", /\beval\s*\(/, "dynamic code execution — CWS remote-code class"],
+  ["eval()", /\beval\s*\(/, "dynamic code execution, which the Chrome Web Store treats as remote code"],
   ["new Function()", /\bnew\s+Function\s*\(/, "dynamic code execution"],
-  ["importScripts() ", /\bimportScripts\s*\(/, "worker script loading — must not exist in MV3 output"],
+  ["importScripts()", /\bimportScripts\s*\(/, "worker script loading, which must not exist in MV3 output"],
   ["document.write()", /\bdocument\.write\s*\(/, "script injection sink"],
   ["setTimeout(string)", /\bsetTimeout\s*\(\s*["'`]/, "implied eval"],
 ];
@@ -51,7 +50,7 @@ for (const file of walk(OUTPUT_DIR)) {
   if (isJs || isHtml) {
     for (const [name, regex, why] of isJs ? BANNED_JS : BANNED_HTML) {
       const match = regex.exec(content);
-      if (match) failures.push(`${file}:${lineOf(content, match.index)} — ${name} (${why})`);
+      if (match) failures.push(`${file}:${lineOf(content, match.index)}: ${name} (${why})`);
     }
   }
 
@@ -59,16 +58,16 @@ for (const file of walk(OUTPUT_DIR)) {
     const manifest = JSON.parse(content);
     const csp = JSON.stringify(manifest.content_security_policy ?? {});
     if (csp.includes("unsafe-eval")) {
-      failures.push(`${file} — CSP allows 'unsafe-eval'`);
+      failures.push(`${file}: the CSP allows 'unsafe-eval'`);
     }
     if (/script-src[^"]*https?:\/\//.test(csp)) {
-      failures.push(`${file} — CSP script-src allows a remote host`);
+      failures.push(`${file}: the CSP script-src allows a remote host`);
     }
   }
 }
 
 if (scanned === 0) {
-  console.error(`No build output found under ${OUTPUT_DIR}/ — run \`pnpm build\` first.`);
+  console.error(`No build output found under ${OUTPUT_DIR}/: run \`pnpm build\` first.`);
   process.exit(1);
 }
 

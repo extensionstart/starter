@@ -1,18 +1,26 @@
 /**
- * E2e against the built extension — the flows that need no external
- * services. The live legs (real Google link, real Stripe checkout) are
- * covered by `pnpm test:lifecycle` (backend) and the manual QA checklist;
- * here the auth/billing boundary is simulated by seeding the same
- * storage.local keys the background writes, which exercises the entire
- * UI pipeline (storage → sources → hooks → surfaces) for real.
+ * End-to-end tests against the built extension, for the flows that need no
+ * external service. The backend is simulated by seeding the storage.local
+ * keys the background writes, so the whole UI pipeline (storage, hooks,
+ * surfaces) runs for real. A real Google sign-in needs a real account, so it
+ * is left to manual QA.
+ *
+ * The suite builds with the checked-in placeholder config, so the background
+ * boots unconfigured and the Account tab shows the connect-your-project
+ * notice. The e2e script (package.json) pins the placeholders, so your real
+ * .env cannot change that (shell env beats .env files in Vite).
  */
+// module:billing:start
+// A real payment runs in the backend's `pnpm test:lifecycle` (a Stripe test clock).
+// module:billing:end
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { backgroundWorker, expect, readStorage, seedStorage, stopServiceWorkers, test } from "./fixtures";
 
-/** The "Connect your … project" notice the unconfigured build shows, on either backend stack. */
-const CONNECT_NOTICE = /connect your (firebase|supabase) project/i;
+/** The "Connect your … project" notice the unconfigured build shows, on every backend stack. */
+const CONNECT_NOTICE = /connect your \w+ project/i;
 
+// module:billing:start
 /** The demo feature's premium button (components/YourFeature.tsx, the status card). */
 const PREMIUM_BUTTON = /try a premium feature/i;
 
@@ -20,10 +28,10 @@ const PREMIUM_BUTTON = /try a premium feature/i;
 const MAYBE_LATER = /maybe later/i;
 
 /**
- * Closes the wall covering the page with "Maybe later": its backdrop
- * swallows clicks. `expected` waits for one (the paid-only recipe opens a
- * fresh profile on the first-run prompt); otherwise it is a no-op while no
- * wall is up.
+ * Closes the wall covering the page with "Maybe later" (its backdrop
+ * swallows clicks). With `expected` it waits for one: the paid-only recipe
+ * opens a fresh profile on the first-run prompt. Otherwise it does nothing
+ * while no wall is up.
  */
 async function dismissWall(page: import("@playwright/test").Page, expected = false): Promise<void> {
   const later = page.getByRole("button", { name: MAYBE_LATER });
@@ -31,6 +39,7 @@ async function dismissWall(page: import("@playwright/test").Page, expected = fal
   await later.click();
   await expect(later).toBeHidden();
 }
+// module:billing:end
 
 const PAID_USER = {
   user: {
@@ -60,10 +69,9 @@ const PAID_USER = {
 const PLAN_PICKER = /choose your plan/i;
 
 /**
- * storage.local.prices as the background caches it from GET /billing/prices:
- * seeded so the picker shows amounts without a backend (the suite builds
- * against placeholders). fetchedAt is now, so the picker's refresh finds it
- * fresh and asks the network for nothing.
+ * storage.local.prices as the background caches it from GET /billing/prices,
+ * so the picker shows amounts without a backend. fetchedAt is now, so the
+ * picker's refresh finds it fresh and fetches nothing.
  */
 const CATALOG = {
   fetchedAt: Date.now(),
@@ -102,21 +110,20 @@ const CATALOG = {
 const SIGN_IN_WALL = /sign in/i;
 // module:billing:end
 
-test("popup renders the signed-out account surface", async ({ context, extensionId, paywallRecipe, signInFirst }) => {
+test("popup renders the signed-out account surface", async ({
+  context,
+  extensionId,
+  paywallRecipe, // module:billing
+  signInFirst,
+}) => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
-  await dismissWall(page, paywallRecipe === "first-run");
-  // The suite builds with the checked-in PASTE_YOUR_… Firebase placeholders,
-  // which pins the no-crash guarantee: the background boots unconfigured and
-  // the account surface shows the connect-your-project state (with the setup
-  // guide link) instead of a sign-in form that could only fail. The e2e
-  // script re-pins WXT_FIREBASE_API_KEY to the placeholder so a developer's
-  // real .env can't flip this surface (shell env beats .env files in Vite).
-  // Home opens first: the product, usable without an account.
+  await dismissWall(page, paywallRecipe === "first-run"); // module:billing
   await expect(page.getByRole("button", { name: PREMIUM_BUTTON })).toBeVisible(); // module:billing
-  // "when-needed" (the default): the hub opens on Home with its tabs, and the
-  // account surface is one click away instead of being the whole surface.
-  // "first-screen": that surface is the page, with the product below it.
+  // Home, the product, opens first and works without an account.
+  // "when-needed" (the default) shows the tabs, the account surface one click
+  // away; "first-screen" makes that surface the page, with the product below
+  // it. Unconfigured, that surface is the notice, not a sign-in form.
   if (!signInFirst) {
     await expect(page.getByRole("tab", { name: /settings/i })).toBeVisible();
     await page.getByRole("tab", { name: /account/i }).click();
@@ -139,7 +146,6 @@ test("paywall: a Pro feature chains to sign-in, dismiss hides it, the badge mark
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await dismissWall(page);
 
-  // The LockBadge reads the same access snapshot the engine publishes.
   const button = page.getByRole("button", { name: PREMIUM_BUTTON });
   await expect(button.getByText(/^pro$/i)).toBeVisible();
 
@@ -149,8 +155,7 @@ test("paywall: a Pro feature chains to sign-in, dismiss hides it, the badge mark
 
   await wall.getByRole("button", { name: MAYBE_LATER }).click();
   await expect(wall).toBeHidden();
-  // The dismissal is recorded in the engine's persisted state under the
-  // paywall it stood in front of.
+  // The dismissal is stored in the engine's state under the paywall it stood in front of.
   await expect
     .poll(async () => {
       const state = (await readStorage(context, "paywallState")) as
@@ -161,10 +166,9 @@ test("paywall: a Pro feature chains to sign-in, dismiss hides it, the badge mark
 });
 
 /**
- * The demo actions' state for the recipe in paywall.config.ts: the count
- * and progress line inside "Free action" and the lock glyph both read the
- * engine's snapshot, so a recipe swap (wizard or hand edit) can never leave
- * a stale state on either card.
+ * The demo actions' state for the recipe in paywall.config.ts: the count and
+ * progress line inside "Free action" and the lock both read the engine's
+ * snapshot, so a recipe change can never leave either card stale.
  */
 async function expectDemoActions(page: import("@playwright/test").Page, paywallRecipe: string): Promise<void> {
   const core = page.getByRole("button", { name: /free action/i });
@@ -240,7 +244,7 @@ test("a signed-in user's paywall is the plan picker, the same dialog Account's U
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await dismissWall(page, paywallRecipe === "first-run");
-  // Seed only after the background settled signed-out (see the entitlement flip spec).
+  // Seed only after the background settles signed out (see seedSignedIn).
   if (!signInFirst) await page.getByRole("tab", { name: /account/i }).click();
   await expect(page.getByRole("heading", { name: CONNECT_NOTICE })).toBeVisible();
   await seedStorage(context, { user: PAID_USER.user, prices: CATALOG });
@@ -286,7 +290,6 @@ test("walls render on the sidepanel surface too (same decision everywhere)", asy
   await expect(sidepanel.getByRole("dialog", { name: SIGN_IN_WALL })).toBeVisible();
 });
 // module:sidepanel:end
-// module:billing:end
 
 test("entitlement flip: paid state unlocks the open UI live", async ({
   context,
@@ -297,31 +300,26 @@ test("entitlement flip: paid state unlocks the open UI live", async ({
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await dismissWall(page, paywallRecipe === "first-run");
-  // Wait for auth to settle signed-out first — the background's initial
-  // onAuthStateChanged(null) clears the user/entitlements keys, so seeding
-  // before it would be wiped (exactly what happens on a real SW start). The
-  // Account tab shows the connect-your-project state until then.
+  // Let auth settle signed out first (see seedSignedIn).
   if (!signInFirst) await page.getByRole("tab", { name: /account/i }).click();
   await expect(page.getByRole("heading", { name: CONNECT_NOTICE })).toBeVisible();
 
-  // Simulate what sign-in + a paid webhook produce; the OPEN popup must
-  // flip without any reload (storage watch → hooks → UI).
+  // What a sign-in and a paid webhook produce: the open popup flips with no reload.
   await seedStorage(context, PAID_USER);
 
   await page.getByRole("tab", { name: /account/i }).click();
   await expect(page.getByText("E2E User")).toBeVisible();
-  // The plan row: Pro, its status chip, and the renewal date.
+  // The plan row: its status chip and the renewal date.
   await expect(page.getByText("Active", { exact: true })).toBeVisible();
   await expect(page.getByText(/^Renews /)).toBeVisible();
   await expect(page.getByRole("button", { name: /manage billing/i })).toBeVisible();
 
-  // Paid users never see a wall from the demo feature (back on Home).
+  // A paid user never sees a wall from the demo feature (back on Home).
   await page.getByRole("tab").first().click();
   await page.getByRole("button", { name: PREMIUM_BUTTON }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
-// module:billing:start
 test("the plans close by themselves once checkout turns the plan paid (a trial counts)", async ({
   context,
   extensionId,
@@ -361,7 +359,7 @@ test("SW kill: paywall engine rehydrates and state survives", async ({ context, 
   type EngineState = { installedAt?: number; dismissedAt?: Record<string, number> } | undefined;
   const engineState = async () => (await readStorage(context, "paywallState")) as EngineState;
 
-  // Raise + dismiss a wall so there is persisted engine state.
+  // Raise and dismiss a wall, so the engine has stored state.
   await page.getByRole("button", { name: PREMIUM_BUTTON }).click();
   await page.getByRole("button", { name: MAYBE_LATER }).click();
   await expect.poll(async () => typeof (await engineState())?.dismissedAt?.["pro"]).toBe("number");
@@ -369,11 +367,9 @@ test("SW kill: paywall engine rehydrates and state survives", async ({ context, 
 
   await stopServiceWorkers(context);
 
-  // The next message revives the worker; listeners were registered
-  // synchronously, storage-backed state hydrates inside the handlers. A
-  // locked click always walls again (intent is never capped). An engine
-  // that lost its state would stamp a new installedAt and keep only the
-  // new dismissal time.
+  // The next message starts the worker again, and the engine reloads its
+  // state from storage. A locked click always raises the wall again. An
+  // engine that lost its state would stamp a new installedAt.
   await page.getByRole("button", { name: PREMIUM_BUTTON }).click();
   const wall = page.getByRole("dialog", { name: SIGN_IN_WALL });
   await expect(wall).toBeVisible();
@@ -388,19 +384,18 @@ test("SW kill: paywall engine rehydrates and state survives", async ({ context, 
 test("theme via the Settings tab: dark applies across surfaces and survives SW death", async ({
   context,
   extensionId,
-  paywallRecipe,
+  paywallRecipe, // module:billing
   signInFirst,
 }) => {
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-  await dismissWall(popup, paywallRecipe === "first-run");
-  // Wait for auth to settle (the Account tab shows the connect-your-project
-  // state until then), then seed a signed-in user so the tabs exist in
-  // every sign-in mode.
+  await dismissWall(popup, paywallRecipe === "first-run"); // module:billing
+  // Let auth settle signed out (its first callback would wipe an earlier
+  // seed), then sign a user in, so the tabs exist in every sign-in mode.
   if (!signInFirst) await popup.getByRole("tab", { name: /account/i }).click();
   await expect(popup.getByRole("heading", { name: CONNECT_NOTICE })).toBeVisible();
   await seedStorage(context, { user: PAID_USER.user });
-  await dismissWall(popup);
+  await dismissWall(popup); // module:billing
 
   await popup.getByRole("tab", { name: /settings/i }).click();
   await popup.getByRole("radio", { name: /dark/i }).click();
@@ -415,9 +410,9 @@ test("theme via the Settings tab: dark applies across surfaces and survives SW d
   // module:sidepanel:end
 
   // module:billing:start
-  // The on-page card too: its shadow wrapper carries `.dark`, and the color
-  // roles must take their dark values there, not the light ones resolved on
-  // the shadow host. The card's background, drawn to a canvas pixel, is dark.
+  // The on-page card too: the color roles must take their dark values on the
+  // shadow wrapper, not the light ones resolved on the host. The card's
+  // background, drawn to a canvas pixel, is dark.
   const web = await context.newPage();
   await web.route("https://themed.example/**", (route) =>
     route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Themed</title><p>A page.</p>" }),
@@ -439,11 +434,16 @@ test("theme via the Settings tab: dark applies across surfaces and survives SW d
 });
 
 // module:sidepanel:start
-test("sidepanel surface renders", async ({ context, extensionId, paywallRecipe, signInFirst }) => {
+test("sidepanel surface renders", async ({
+  context,
+  extensionId,
+  paywallRecipe, // module:billing
+  signInFirst,
+}) => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/sidepanel.html`);
-  await dismissWall(page, paywallRecipe === "first-run");
-  // The same hub as the popup: Home first, the account surface one tab away.
+  await dismissWall(page, paywallRecipe === "first-run"); // module:billing
+  // The same hub as the popup.
   if (!signInFirst) await page.getByRole("tab", { name: /account/i }).click();
   await expect(page.getByRole("heading", { name: CONNECT_NOTICE })).toBeVisible();
 });
@@ -455,9 +455,8 @@ test("background schema version is stamped on install", async ({ context }) => {
 });
 
 test("first-run: install opens the website's welcome page, and no page without one", async ({ context }) => {
-  // onInstalled fires when the unpacked extension loads. The welcome page
-  // lives on your website (siteConfig.urls.welcome, with ?v=&b=); while the
-  // field is empty, the extension opens no page of its own.
+  // onInstalled fires when the unpacked extension loads. While
+  // siteConfig.urls.welcome is empty, the extension opens no page at all.
   const site =
     /welcome:\s*"([^"]*)"/.exec(
       readFileSync(fileURLToPath(new URL("../site.config.ts", import.meta.url)), "utf8"),
@@ -490,7 +489,7 @@ test("broadcast banner: renders, dismisses, and stays dismissed", async ({ conte
 
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
-  await dismissWall(page);
+  await dismissWall(page); // module:billing
   const banner = page.getByRole("status");
   await expect(banner).toContainText("Scheduled maintenance tonight");
   await expect(banner.getByRole("link")).toHaveAttribute("href", "https://extensionstart.com/status");
@@ -499,7 +498,7 @@ test("broadcast banner: renders, dismisses, and stays dismissed", async ({ conte
   await expect(banner).toBeHidden();
 
   // module:sidepanel:start
-  // Per-message dismissal is persisted — a fresh surface stays clean.
+  // The dismissal is stored: a fresh surface stays clean.
   const again = await context.newPage();
   await again.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await expect(again.getByRole("status")).toBeHidden();
@@ -522,18 +521,17 @@ test("shadow UI on a hostile page: the status card keeps its size and can be hid
   );
   await page.goto("https://hostile.example/");
 
-  // Shadow UI mounts; the wrapper's font-size stays 16px despite the host
-  // page's 32px root (the rem-leak defense).
   const host = page.locator("extensionstart-ui");
   await expect(host).toBeAttached();
 
-  // A layer the page adds after the mount, pinned at the maximum z-index:
-  // it would win a z-index tie on DOM order. The host is in the top layer.
+  // A layer the page adds after the mount, at the maximum z-index, would win
+  // a z-index tie on DOM order; the host sits in the top layer instead.
   await page.evaluate(() => {
     const cover = document.createElement("div");
     cover.id = "cover";
     document.body.append(cover);
   });
+  // The wrapper stays at 16px despite the page's 32px root font size.
   await expect
     .poll(() =>
       host.evaluate((el) => {
@@ -542,20 +540,19 @@ test("shadow UI on a hostile page: the status card keeps its size and can be hid
       }),
     )
     .toBe("16px");
-  // Tailwind's @property/@font-face rules are hoisted to the top document
-  // by WXT's shadow CSS split: they can't register inside shadow.
+  // WXT hoists Tailwind's @property and @font-face rules to the document:
+  // they cannot register inside a shadow root.
   await expect(page.locator("style[wxt-shadow-root-document-styles]")).toBeAttached();
 
   // module:billing:start
-  // The status card's action is an M3 button (label-large, text-sm) and must
-  // compute to 14px, not 28px: rem is converted to px at build, so the
-  // host's 32px root font-size can't scale our utilities.
+  // The status card's button (text-sm) computes to 14px, not 28px: rem is
+  // converted to px at build, so the page's root font size cannot scale it.
   const action = page.getByRole("button", { name: /free action/i });
   await expect(action).toBeVisible();
   expect(await action.evaluate((el) => getComputedStyle(el).fontSize)).toBe("14px");
 
-  // The card is the topmost thing at its own center despite the cover, so
-  // the hit test lands on the host and the click below reaches the button.
+  // Despite the cover, the card is the topmost thing at its own center, so
+  // the click below reaches the button.
   const hideLabel = "Hide status card";
   const topmost = await page.evaluate((label) => {
     const el = document.querySelector("extensionstart-ui");
@@ -567,8 +564,8 @@ test("shadow UI on a hostile page: the status card keeps its size and can be hid
   }, hideLabel);
   expect(topmost).toBe("extensionstart-ui");
 
-  // The close control hides the card for this page view. (A recipe whose
-  // prompt fires on first run may have a wall up already; it is dismissible.)
+  // The close control hides the card for this page view. (A first-run
+  // prompt may already be up; it closes first.)
   await dismissWall(page);
   await page.getByRole("button", { name: hideLabel }).click();
   await expect(action).toBeHidden();
@@ -588,8 +585,8 @@ test("walls stay where they were raised: hub walls never reach a page, page wall
   await page.goto("https://anywhere.example/");
   await expect(page.locator("extensionstart-ui")).toBeAttached();
 
-  // A wall raised in the popup (origin: hub) renders there and never on the
-  // page, whether the popup is still open or already closed.
+  // A wall raised in the popup renders there and never on the page, whether
+  // the popup is open or closed.
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await dismissWall(popup);
@@ -601,9 +598,9 @@ test("walls stay where they were raised: hub walls never reach a page, page wall
   await page.waitForTimeout(500);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // A wall raised on the page (origin: this tab) renders on the page: the
-  // use that spends the status card's allowance runs and the wall follows
-  // it, chained to sign-in. The nine uses before it raise nothing.
+  // A wall raised on the page renders on the page: the use that spends the
+  // allowance runs and the sign-in wall follows it. The nine uses before it
+  // raise nothing.
   const action = page.getByRole("button", { name: /free action/i });
   for (let i = 0; i < 9; i += 1) await action.click();
   await expect(action).toContainText("1/10");
@@ -621,8 +618,8 @@ test("walls stay where they were raised: hub walls never reach a page, page wall
   await expect(page.getByRole("dialog", { name: SIGN_IN_WALL })).toBeVisible();
   // module:sidepanel:end
 
-  // A page's wall leaves with its tab. Closing the tab wakes nothing, so the
-  // wall is still stored; the next popup never shows it and drops it.
+  // A page's wall leaves with its tab. Closing the tab starts nothing, so the
+  // wall is still stored; the next popup never shows it, and drops it.
   await page.close();
   await new Promise((resolve) => setTimeout(resolve, 500));
   expect(await readStorage(context, "paywall")).toMatchObject({ origin: { kind: "tab" } });
@@ -648,9 +645,8 @@ test('closing the popup is "Maybe later" for the wall it showed: the next open h
   await popup.getByRole("button", { name: PREMIUM_BUTTON }).click();
   await expect(popup.getByRole("dialog", { name: SIGN_IN_WALL })).toBeVisible();
 
-  // The popup closes with the wall up (no click on it): the background sees
-  // the last hub port go, dismisses the wall under the paywall it stood in
-  // front of, and clears it.
+  // The popup closes with the wall up: the background sees the last hub port
+  // go, and dismisses and clears the wall.
   await popup.close();
   await expect
     .poll(async () => {
@@ -678,14 +674,14 @@ test("a stopped background stays stopped while the user browses", async ({ conte
   // module:billing:start
   // module:sidepanel:start
   // An open side panel lets the worker stop: it does not reconnect where the
-  // browser reports side panel closes itself (sidePanel.onClosed, Chrome 142).
+  // browser reports side panel closes (sidePanel.onClosed, Chrome 142).
   const sidepanel = await context.newPage();
   await sidepanel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await expect(sidepanel.getByRole("button", { name: PREMIUM_BUTTON })).toBeVisible();
   // module:sidepanel:end
   // module:billing:end
 
-  // The worker's state as Chrome reports it (Playwright reports no restart).
+  // The worker's state as Chrome reports it (Playwright does not report a restart).
   const cdp = await context.newCDPSession(page);
   const states: string[] = [];
   cdp.on("ServiceWorker.workerVersionUpdated", ({ versions }) => {
@@ -697,7 +693,7 @@ test("a stopped background stays stopped while the user browses", async ({ conte
   await expect.poll(() => states.at(-1)).toBe("stopped");
 
   // Page loads, a reload, in-page navigation and closing a tab match none of
-  // the extension's listeners, so nothing starts the worker.
+  // the extension's listeners, so none of them starts the worker.
   await page.goto("https://anywhere.example/articles");
   await page.reload();
   await page.goto("https://anywhere.example/articles#comments");
@@ -715,10 +711,8 @@ test("a stopped background stays stopped while the user browses", async ({ conte
 });
 
 test("content script stays off the extension's own sign-in and billing pages", async ({ context }) => {
-  // The exclusions the content entrypoint declares reach the built manifest
-  // (a wall rendering over Google's account chooser or Stripe Checkout
-  // blocks the user mid-flow; the Hosting origin joins the list once
-  // WXT_FIREBASE_HOSTING_URL is set).
+  // The content script's excludes reach the built manifest. (The stack's
+  // hosted pages join the list once their origin is set.)
   const manifest = JSON.parse(
     readFileSync(fileURLToPath(new URL("../.output/chrome-mv3/manifest.json", import.meta.url)), "utf8"),
   ) as { content_scripts: Array<{ exclude_matches?: string[] }> };
@@ -732,9 +726,8 @@ test("content script stays off the extension's own sign-in and billing pages", a
     expect(excluded).toContain(pattern);
   }
 
-  // Chrome applies the patterns by URL, so a stubbed response is enough: the
-  // same page mounts the shadow host on an ordinary origin (the control) and
-  // nothing on Google's sign-in origin.
+  // Chrome matches by URL, so a stubbed response is enough: the same page
+  // mounts the shadow host on an ordinary origin and nothing on Google's.
   const stub = "<!doctype html><title>stub</title><main><p>stub page</p></main>";
   const page = await context.newPage();
   for (const origin of ["https://anywhere.example", "https://accounts.google.com"]) {
@@ -745,18 +738,18 @@ test("content script stays off the extension's own sign-in and billing pages", a
 
   await page.goto("https://accounts.google.com/");
   await page.waitForLoadState("load");
-  // Injection at document_idle lands right after load; a short settle makes
-  // the negative assertion meaningful.
+  // Injection at document_idle lands right after load; the short wait gives
+  // the negative assertion meaning.
   await page.waitForTimeout(500);
   await expect(page.locator("extensionstart-ui")).toHaveCount(0);
 });
 
 // module:billing:start
 /**
- * Signed in on the free plan, with prices cached, back on Home. Seeds only
- * after the background settled signed-out (the connect-your-project notice):
- * its first auth callback removes `user`, and a seed written before it would
- * be wiped, which is exactly what happens on a real worker start.
+ * Signed in on the free plan, with prices cached, back on Home. It seeds only
+ * after the background settled signed out (the connect-your-project notice
+ * shows): its first auth callback removes `user`, so a seed written earlier
+ * would be wiped, as on a real worker start.
  */
 async function seedSignedIn(
   page: import("@playwright/test").Page,
@@ -783,8 +776,7 @@ test("a11y: the plan picker holds focus, closes on Escape, and its plans are key
   await dismissWall(page, paywallRecipe === "first-run");
   if (!signInFirst) await page.getByRole("tab", { name: /account/i }).click();
   await expect(page.getByRole("heading", { name: CONNECT_NOTICE })).toBeVisible();
-  // Signed-in + free → the Account tab's plan row offers Upgrade, which opens
-  // the plan picker (every paywall a signed-in user meets is the same dialog).
+  // Signed in on the free plan, the Account tab's plan row offers Upgrade.
   await seedStorage(context, { user: PAID_USER.user, prices: CATALOG });
   await dismissWall(page);
   await page.getByRole("tab", { name: /account/i }).click();
@@ -809,7 +801,7 @@ test("a11y: the plan picker holds focus, closes on Escape, and its plans are key
   await expect(monthly).toBeChecked();
   await expect(page.getByRole("radiogroup", { name: /plans/i })).toBeVisible();
 
-  // Keyboard-only: arrow keys move the selection through the radio group.
+  // Arrow keys move the selection through the radio group.
   await monthly.focus();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("radio", { name: /annual/i })).toBeChecked();
@@ -831,10 +823,10 @@ test("popup: a dialog taller than the popup sizes the document so the popup grow
   await dismissWall(page, paywallRecipe === "first-run");
   await seedSignedIn(page, context, signInFirst);
 
-  // Chrome sizes the popup window to its document, which a fixed overlay
-  // never counts toward; a tab does not, so the viewport stands in for the
-  // popup at the document's natural height (the Home tab, shorter than the
-  // plan list).
+  // Chrome sizes a popup window to its document, which a fixed overlay does
+  // not count toward. A tab does not resize, so the viewport stands in for
+  // the popup at the document's natural height (the Home tab, shorter than
+  // the plan list).
   const natural = await page.evaluate(() => Math.ceil(document.getElementById("root")!.getBoundingClientRect().height));
   await page.setViewportSize({ width: 360, height: natural });
   await page.getByRole("tab", { name: /account/i }).click();
@@ -842,9 +834,9 @@ test("popup: a dialog taller than the popup sizes the document so the popup grow
   const picker = page.getByRole("dialog", { name: PLAN_PICKER });
   await expect(picker).toBeVisible();
 
-  // The dialog gives <html> its box's height (plus the overlay padding) as
-  // a min-height, capped at the popup's 600px: what the browser grows the
-  // popup to.
+  // The dialog gives <html> its box's height (plus the overlay padding) as a
+  // min-height, capped at the popup's 600px: the height the browser grows
+  // the popup to.
   const box = await picker.locator(":scope > div").first().boundingBox();
   expect(box).not.toBeNull();
   const minHeight = await page.evaluate(() => parseInt(document.documentElement.style.minHeight, 10));
@@ -873,8 +865,8 @@ test("popup: a dialog that grows refits the popup without a ResizeObserver loop"
   signInFirst,
 }) => {
   const page = await context.newPage();
-  // The browser reports the loop as an error event on the window, never as a
-  // page error, so a listener from before the page loads collects it.
+  // The browser reports the loop as an error event on the window, not as a
+  // page error, so a listener added before the page loads collects it.
   await page.addInitScript(() => {
     const errors: string[] = [];
     Object.assign(window, { __errors: errors });
@@ -902,9 +894,9 @@ test("popup: a dialog that grows refits the popup without a ResizeObserver loop"
   );
   await page.setViewportSize({ width: 360, height: fitted });
   // ...when the dialog grows past it. A block whose height follows its width
-  // stands in for any new content: the refit makes the document taller than
-  // the viewport, a scrollbar narrows the box, the box gets shorter, and a
-  // second resize in the frame of the first is the loop the browser reports.
+  // stands in for new content: the refit makes the document taller than the
+  // viewport, a scrollbar narrows the box, the box gets shorter, and a second
+  // resize in the same frame is the loop the browser reports.
   await picker
     .locator(":scope > div")
     .first()

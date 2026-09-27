@@ -1,4 +1,6 @@
-// Avoid a build step by using the CDN, here check the latest version at:
+// The page the offscreen sign-in fallback frames. It loads Firebase from
+// Google's CDN to avoid a build step: this is a hosted web page, not
+// extension code, so the remote-code rule does not apply. Newer versions:
 // https://firebase.google.com/docs/web/learn-more#libraries-cdn
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js";
@@ -8,12 +10,11 @@ import {
   GoogleAuthProvider,
 } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js";
 
-// TODO: Replace with YOUR Firebase project config before sign-in will work.
-// (The offscreen sign-in fallback loads THIS page from YOUR Firebase
-// Hosting — paste the same web config you put in
-// apps/extension/utils/firebase.ts, then deploy from backend/firebase-hosting:
+// TODO: Paste your Firebase web config here, the same one as in
+// apps/extension/utils/firebase.ts (the wizard's Firebase step does it for
+// you), then deploy from backend/firebase-hosting:
 //   firebase use <your-project-id> && firebase deploy --only hosting
-// If you skip this, the sign-in popup opens and closes silently.)
+// Until then the sign-in popup opens and closes without signing in.
 const firebaseConfig = {
   apiKey: "PASTE_YOUR_FIREBASE_API_KEY",
   authDomain: "PASTE_YOUR_PROJECT.firebaseapp.com",
@@ -27,7 +28,7 @@ initializeApp(firebaseConfig);
 const auth = getAuth();
 
 const PROVIDER = new GoogleAuthProvider();
-// Always prompt the user to select an account
+// Always ask which account to use.
 PROVIDER.setCustomParameters({
   prompt: "select_account",
 });

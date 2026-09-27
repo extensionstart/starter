@@ -7,7 +7,10 @@ order: 2
 ## Do I need an account?
 
 <!-- If the extension asks for an account on its first screen (auth.signIn: "first-screen"), rewrite this answer. -->
-No. You can use the extension without signing in. It asks you to sign in when a feature needs an account, and before you buy a plan, so the purchase belongs to you on every device where you sign in.
+No. You can use the extension without signing in. It asks you to sign in when a feature needs an account.
+<!-- module:billing:start -->
+It also asks before you buy a plan, so the purchase belongs to you on every device where you sign in.
+<!-- module:billing:end -->
 
 ## Sign in
 

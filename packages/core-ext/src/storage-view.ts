@@ -1,21 +1,17 @@
 /**
- * The one idiom for reading background-single-writer state.
+ * A read-only view of one storage key the background writes (`user`,
+ * `broadcasts`, and so on). Every surface (extension pages, content-script
+ * shadow roots) reads those keys through a view: one initial read, one
+ * `storage.onChanged` subscription, and a normalize step. A change event that
+ * lands before the initial read resolves wins over it.
  *
- * The background is the only writer of keys like `user`, `entitlements`,
- * `access`, `broadcasts`; every surface (popup, side panel, content-script
- * shadow roots) reads them through a storage view:
- * one initial read + one `storage.onChanged` subscription + a normalize
- * step, with a guard so a change event that lands before the initial read
- * resolves is never clobbered by it.
- *
- * The returned shape is `useSyncExternalStore`-compatible, so React layers
- * stay thin:
+ * The shape plugs straight into React:
  *
  *   const view = defineStorageView("user", normalizeUser);
  *   useSyncExternalStore(view.subscribe, view.getSnapshot);
  *
  * Nothing touches chrome.storage until the first `subscribe`, so defining a
- * view at module scope is free.
+ * view at module scope costs nothing.
  */
 
 import type { StorageAreaName } from "./store";
@@ -29,16 +25,16 @@ export interface StorageViewOptions<V> {
   /** Storage area holding the key (default "local"). */
   area?: StorageAreaName;
   /**
-   * Value served before the first read resolves — lets a view distinguish
+   * The value served until the first read resolves, so a view can tell
    * "still loading" from "nothing stored". Defaults to `normalize(undefined)`.
    */
   initial?: V;
 }
 
 /**
- * A read-only view over one background-written storage key. `normalize`
- * receives the raw stored value (`undefined` when the key is absent or
- * removed) and must return the view value — never throw on junk input.
+ * A read-only view of one background-written storage key. `normalize` gets
+ * the raw stored value (`undefined` when the key is absent or removed) and
+ * returns the view value. It must not throw on junk input.
  */
 export function defineStorageView<V>(
   key: string,
@@ -67,7 +63,7 @@ export function defineStorageView<V>(
       update(change.newValue);
     });
     chrome.storage[area].get(key, (items) => {
-      // An onChanged event may have arrived first — don't clobber it.
+      // An onChanged event that arrived first is newer than this read.
       if (settled) return;
       update(items[key]);
     });

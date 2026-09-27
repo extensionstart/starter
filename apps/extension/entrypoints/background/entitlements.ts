@@ -1,11 +1,11 @@
 /**
- * Mirrors the signed-in user's entitlements, written only by the billing
- * webhook, into storage.local.entitlements, where every surface reads them.
- * One watcher per user (the stack's `watchEntitlements`), restarted on
- * every worker wake.
+ * Mirrors the signed-in user's entitlements into storage.local.entitlements,
+ * where every surface reads them. Only the billing webhook writes them on the
+ * server; this runs one watcher per user (the stack's `watchEntitlements`),
+ * started again on every worker start.
  *
- * Claims mirror: when `paid` flips, the token is force-refreshed so API
- * calls carry the new claim at once rather than after it expires.
+ * When `paid` flips, the token is force-refreshed, so API calls carry the new
+ * claim right away instead of after the old token expires.
  */
 import { ENTITLEMENTS_STORAGE_KEY } from "@extensionstart/core-billing";
 import { backend } from "#backend";

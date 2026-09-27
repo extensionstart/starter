@@ -1,18 +1,17 @@
 rules_version = '2';
 
-// Client access is read-own entitlements + public broadcasts, nothing
-// else. All billing writes come from the Functions webhook via the Admin SDK,
-// which bypasses rules — hence `write: if false` everywhere (entitlements
-// are never client-writable).
+// A client may read its own entitlements and the public broadcasts, nothing
+// else. Every billing write comes from the function through the Admin SDK,
+// which bypasses these rules, so no client write is allowed anywhere.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Entitlements: each user reads their own doc; webhook-only writes.
+    // Entitlements: each user reads their own doc; only the webhook writes.
     match /customers/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if false;
 
-      // Credit ledger: server-only audit/idempotency entries —
-      // the balance itself is on the parent doc, which IS readable.
+      // The credit ledger's idempotency entries are server-only; the
+      // balance is on the parent doc, which its owner can read.
       match /credit_ledger/{entryId} {
         allow read, write: if false;
       }
@@ -23,12 +22,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Usage counters (paywall mirror): written by POST /gate/events via Admin SDK.
+    // Usage counters, written by POST /gate/events through the Admin SDK.
     match /usage/{uid} {
       allow read, write: if false;
     }
 
-    // Broadcasts (BroadcastBanner): public read, console-written.
+    // Broadcasts: anyone reads them; you write them in the console.
     match /broadcasts/{id} {
       allow read: if true;
       allow write: if false;

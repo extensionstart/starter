@@ -1,13 +1,8 @@
-/**
- * The doctor's decisions as pure functions over file contents and env
- * values, so they are unit-tested (test/doctor-checks.test.ts) without a
- * project, a deploy, or the network. scripts/doctor.mjs does the I/O and
- * the printing.
- */
+/** The doctor's decisions, as pure functions over file contents and env values. doctor.mjs does the I/O. */
 import { parseTrialDays } from "../../payments/deploy-env.mjs";
 
 /**
- * Days of the trial apps/extension/paywall.config.ts offers at checkout:
+ * The days of the trial apps/extension/paywall.config.ts offers at checkout:
  * the `days` of `trial: { days, card: true }`. A no-card trial (it runs on
  * the device from install) and `trial: false` are 0. Comments are dropped
  * first, so an example in a doc comment never counts.
@@ -22,10 +17,10 @@ export function cardTrialDays(source) {
 }
 
 /**
- * BILLING_TRIAL_DAYS against the paywall: checkout starts the trial for
- * every eligible buyer (Stripe per session; a provider that keeps trials on
- * the product, through the products its seed creates), so it must be
- * exactly the trial the paywall offers, or 0 when it offers none.
+ * BILLING_TRIAL_DAYS against the paywall. Checkout starts that trial for
+ * every eligible buyer (Stripe per session, other providers through the
+ * products their seed creates), so it must be exactly the trial the paywall
+ * offers, or 0 when it offers none.
  * @param {Record<string, string | undefined>} env backend/functions/.env
  * @param {string} paywallSource apps/extension/paywall.config.ts
  * @param {string} provider
@@ -64,7 +59,7 @@ export function checkTrialDays(env, paywallSource, provider) {
   };
 }
 
-/** The return pages each provider's checkout or portal uses, with the Hosting page src/index.ts falls back to. */
+/** The return pages each provider uses, with the Hosting page src/index.ts falls back to. */
 const RETURN_URLS = {
   stripe: [
     ["BILLING_SUCCESS_URL", "/success"],
@@ -82,8 +77,8 @@ const RETURN_URLS = {
 
 /**
  * The BILLING_*_URL values the provider reads. Unset is fine: the function
- * falls back to the project's own Hosting pages. A value still holding the
- * .env.example placeholder, or not a URL at all, sends buyers nowhere.
+ * falls back to the project's own Hosting pages. A value that still holds
+ * the .env.example placeholder, or is not a URL, sends buyers nowhere.
  * @param {Record<string, string | undefined>} env
  * @param {string} provider
  * @param {string | null} projectId
@@ -112,10 +107,9 @@ export function checkReturnUrls(env, provider, projectId) {
 }
 
 /**
- * True while the extension still carries the placeholder web config: the
- * same test utils/firebase.ts makes (`apiKey` starts with PASTE_), with the
- * WXT_FIREBASE_API_KEY override from apps/extension/.env taken into account.
- * A file this cannot read is not reported.
+ * True while the extension still has the placeholder web config: the test
+ * utils/firebase.ts makes (`apiKey` starts with PASTE_), with the
+ * WXT_FIREBASE_API_KEY override from apps/extension/.env applied.
  * @param {string} firebaseTs apps/extension/utils/firebase.ts
  * @param {Record<string, string | undefined>} extensionEnv apps/extension/.env
  */
@@ -134,7 +128,7 @@ export function missingWebhookEvents(enabled, required) {
   return enabled.includes("*") ? [] : required.filter((event) => !enabled.includes(event));
 }
 
-/** Where each provider's plans are created: the fix for a plan nothing sells. */
+/** The command that creates each provider's plans: the fix for a plan nothing sells. */
 const SEEDS = {
   stripe: "pnpm seed:stripe",
   polar: "pnpm seed:polar", // module:payments-polar
@@ -145,8 +139,8 @@ const SEEDS = {
  * The plans the picker sells (site.config.ts lookup keys) against the
  * catalog the extension reads, GET /billing/prices. A key it does not list
  * has nothing purchasable behind it (never seeded, or its price or product
- * archived), and the picker shows the plan as unavailable. A credits or
- * metered plan without a credit amount would sell as something else.
+ * archived), and the picker shows it as unavailable. A credits or metered
+ * plan without a credit amount would sell as something else.
  * @param {string[]} keys
  * @param {Array<{ lookupKey: string, credits: number | null, monthlyCredits: number | null }>} prices
  * @param {string} provider

@@ -1,4 +1,4 @@
-/** Clean user shape exposed to app code — never the raw Firebase internals. */
+/** The user as app code sees it on every stack, never a backend SDK's raw user object. */
 export interface AuthUser {
   uid: string;
   email: string | null;
@@ -10,19 +10,28 @@ export interface AuthUser {
 }
 
 /**
- * The one auth surface app code talks to — implemented by the Firebase
- * strategy (strategy.ts) and the Supabase strategy (supabase/strategy.ts),
- * so the wizard can swap backends without touching UI or background code.
+ * The one auth surface app code talks to. Each stack implements it, so the
+ * wizard can swap backends without touching UI or background code.
  */
 export interface AuthStrategy {
-  /** Interactive sign-in via the configured provider flow. */
+  /**
+   * Interactive sign-in (Google, in the kit). An anonymous user is linked in
+   * place and keeps the uid; when the Google account already has an account
+   * of its own, this signs into that account instead.
+   */
   signIn(): Promise<AuthUser>;
   signInAnonymously(): Promise<AuthUser>;
+  /** Ends the session in this browser only. Logout everywhere is the backend's POST /auth/revoke. */
   signOut(): Promise<void>;
   getUser(): Promise<AuthUser | null>;
+  /**
+   * The token for backend calls, or null when signed out. Background only:
+   * UI code calls the backend through background messages. `forceRefresh`
+   * mints a new token, which picks up changed claims (the paid flag).
+   */
   getToken(forceRefresh?: boolean): Promise<string | null>;
   onAuthStateChanged(listener: (user: AuthUser | null) => void): () => void;
-  /** Resolves once the backend has rehydrated persisted state. */
+  /** Resolves once the SDK has restored the persisted session after a worker wake. */
   ready(): Promise<void>;
 }
 
@@ -51,7 +60,7 @@ export class AuthError extends Error {
   }
 }
 
-/** The provider's own error code (Firebase `auth/…`, Supabase snake_case), or "" when there is none. */
+/** The SDK's own error code (Firebase's `auth/...` or GoTrue's snake_case), or "" when there is none. */
 export function errorCode(error: unknown): string {
   return typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
 }

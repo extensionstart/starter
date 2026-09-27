@@ -1,20 +1,18 @@
 /**
- * Paywall recipe picker: rewrites apps/extension/paywall.config.ts. Pure
- * string transforms (unit tested in test/recipes.test.js); the wizard
- * reads/writes the file.
+ * The paywall recipes, as rewrites of apps/extension/paywall.config.ts.
  *
- * A recipe is the same three-section config with the sections filled in:
- * `trial` and `prompt` are single-line values in the config file (keep them
- * on one line: the wizard swaps whole lines), `paidOnly` is added or
- * removed, and the two demo features ("your-free-action", "premium-demo")
- * take the values the recipe is about, each with a comment that says what
- * that value does (so a switched config never reads "10 free uses" next to
- * a daily allowance).
+ * A recipe is the same three-section config with the sections filled in.
+ * `trial` and `prompt` are one-line values (keep them on one line: the
+ * wizard swaps whole lines), `paidOnly` is added or removed, and the two
+ * demo features ("your-free-action", "premium-demo") take the values the
+ * recipe is about, each with a comment that says what the value does, so a
+ * switched config never reads "10 free uses" next to a daily allowance.
  */
 
 const TRIAL = "{ days: 14, notice: 3 }";
 // The payments step copies a card trial's days to the backend
-// (BILLING_TRIAL_DAYS): the server enforces it, the config only times the UI.
+// (BILLING_TRIAL_DAYS): the server enforces the trial, and the config only
+// times the UI.
 const CARD_TRIAL = "{ days: 7, card: true }";
 const LIFETIME_ALLOWANCE = '{ free: 10, per: "ever" }';
 const PRO_NOTE = "Pro only: the wall appears on click";
@@ -87,8 +85,8 @@ export const PAID_DISCLOSURE =
   "This extension requires a paid subscription after the free trial. Core features are not available on a free plan.";
 
 /**
- * Best-effort read of the recipe a config file currently expresses; null
- * when it matches none of the named ones (a mixed or hand-edited config).
+ * The recipe a config file matches, or null for a mixed or hand-edited
+ * config.
  * @param {string} source content of apps/extension/paywall.config.ts
  */
 export function detectRecipe(source) {
@@ -117,8 +115,8 @@ export function detectRecipe(source) {
  * @param {string} name key of RECIPES
  * @returns {{ output: string, changed: boolean, previous: string | null, missing: string[] }}
  *   missing: the demo features with no one-line entry to rewrite (renamed
- *   or removed): the buyer's own features keep their values, and the
- *   wizard says so
+ *   or removed). The buyer's own features keep their values, and the
+ *   wizard says so.
  */
 export function applyRecipe(source, name) {
   const recipe = RECIPES[name];
@@ -140,7 +138,7 @@ export function applyRecipe(source, name) {
     .replace(/^(\s*)prompt:\s*.+?,(\s*\/\/.*)?$/m, `$1prompt: ${recipe.prompt},$2`)
     .replace(demoFree, `$1$2${recipe.demoFree}, // ${recipe.demoFreeNote}`)
     .replace(demoPro, `$1$2${recipe.demoPro}, // ${recipe.demoProNote}`);
-  // paidOnly: exactly one line, right after prompt, or none.
+  // paidOnly is one line right after prompt, or none.
   output = output.replace(/^\s*paidOnly:\s*true,.*\n/m, "");
   if (recipe.paidOnly) {
     output = output.replace(
@@ -152,8 +150,8 @@ export function applyRecipe(source, name) {
 }
 
 /**
- * Set (or clear) the listing disclosure in site.config.ts: the `store:
- * { paidDisclosure: "…" }` entry prep-store-submission prints.
+ * Set or clear the listing disclosure in site.config.ts, the
+ * `store: { paidDisclosure: "…" }` entry prep-store-submission prints.
  * @param {string} siteSource content of apps/extension/site.config.ts
  * @param {string} text disclosure sentence, "" to clear
  */

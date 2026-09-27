@@ -1,6 +1,6 @@
-// @extensionstart/paywall: three questions, one file: what is free, what is on trial, when to ask.
-// The app uses definePaywall in the background and the React pieces
-// (@extensionstart/paywall/react) everywhere else; the evaluator stays internal.
+// @extensionstart/paywall: what is free, what is on trial, and when to ask.
+// The background runs definePaywall; every other surface uses the React
+// pieces from @extensionstart/paywall/react. The evaluator stays internal.
 export { cardTrialDays, type PaywallConfig } from "./config";
 export type { Verdict, Wall, WallOrigin } from "./evaluator";
 export { paywallCopy } from "./copy";

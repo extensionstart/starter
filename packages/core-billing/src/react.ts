@@ -1,10 +1,9 @@
 /**
- * React views of the two snapshots the background writes to
- * storage.local: the entitlements (background/entitlements.ts) and the
- * plan picker's prices (background/prices.ts, which says how they are
- * cached). No component talks to the backend or the billing API directly.
- * `loading` is true until the first storage read resolves; while offline
- * the stored snapshot stays, which is the offline grace.
+ * React views of the two snapshots the background writes to storage.local:
+ * the entitlements (background/entitlements.ts) and the plan picker's prices
+ * (background/prices.ts). No component talks to the backend directly.
+ * `loading` is true until the first storage read resolves. While offline,
+ * the stored snapshot stays in place.
  */
 import { useSyncExternalStore } from "react";
 import { defineStorageView } from "@extensionstart/core-ext";
@@ -41,7 +40,7 @@ export function useEntitlement(key: "paid" = "paid"): { entitled: boolean; loadi
   return { entitled: snapshot[key], loading };
 }
 
-/** The states-matrix key (free/trial/active/past_due/cancel_pending/lifetime). */
+/** The billing state every billing surface renders from: free, trial, active, past_due, cancel_pending or lifetime. */
 export function useBillingState(): { state: BillingState; loading: boolean } {
   const { loading, snapshot } = useEntitlements();
   return { state: deriveBillingState(snapshot), loading };

@@ -1,10 +1,7 @@
 /**
- * Firestore security-rules unit tests. Runs against the Firestore
- * emulator — not part of the normal `pnpm test` run:
- *
- *   pnpm test:rules     (wraps `firebase emulators:exec`, needs Java)
- *
- * CI runs this in the dedicated `rules` job.
+ * The Firestore security rules against the emulator, outside the normal
+ * `pnpm test` run: `pnpm test:rules` (it wraps `firebase emulators:exec`
+ * and needs Java). CI runs it in the `rules` job.
  */
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
@@ -59,7 +56,7 @@ describe("customers/{uid}", () => {
     await assertFails(getDoc(doc(anon(), "customers/alice")));
   });
 
-  it("no client write — not even the owner granting themselves paid", async () => {
+  it("no client write, not even the owner granting themselves paid", async () => {
     await assertFails(setDoc(doc(alice(), "customers/alice"), { paid: true }));
     await assertFails(deleteDoc(doc(alice(), "customers/alice")));
   });

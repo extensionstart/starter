@@ -1,17 +1,17 @@
 /**
- * The plan picker's prices: the provider catalog (GET /billing/prices),
- * cached by the background in storage.local.prices (usePrices reads it).
- * Nothing in the extension holds an amount: site.config.ts names the plans
- * (lookup key, display name), the provider says what they cost, and the
- * picker renders the cache while the background refreshes it when it is
- * older than PRICES_MAX_AGE_MS (stale-while-revalidate).
+ * The plan picker's prices: the provider catalog from GET /billing/prices,
+ * cached by the background in storage.local.prices and read by usePrices.
+ * No amount lives in the extension: site.config.ts names the plans (lookup
+ * key and display name), and the provider says what they cost. The picker
+ * renders the cache while the background refreshes it once it is older than
+ * an hour.
  */
 import type { CatalogPrice } from "./types";
 
 export const PRICES_STORAGE_KEY = "prices";
 
-/** Refetched on the picker's open past this age; a price change reaches every install within it. */
-export const PRICES_MAX_AGE_MS = 60 * 60 * 1000;
+/** A price change reaches every install within this age: the picker's open refetches an older cache. */
+const PRICES_MAX_AGE_MS = 60 * 60 * 1000;
 
 export interface PricesCache {
   /** Epoch ms of the fetch that produced `prices`. */
@@ -21,7 +21,7 @@ export interface PricesCache {
 
 const INTERVALS: ReadonlySet<string> = new Set(["day", "week", "month", "year"]);
 
-/** Defensive parse of one stored or fetched row; null drops it. */
+/** Validates one stored or fetched row; null drops it. */
 export function normalizeCatalogPrice(raw: unknown): CatalogPrice | null {
   if (typeof raw !== "object" || raw === null) return null;
   const source = raw as Record<string, unknown>;
@@ -66,10 +66,7 @@ export function isPricesCacheStale(cache: PricesCache | null, now: number = Date
   return cache === null || now - cache.fetchedAt > PRICES_MAX_AGE_MS;
 }
 
-/**
- * Minor-unit digits of a currency per Intl (2 for usd, 0 for jpy, 3 for
- * kwd): every provider stores amounts in that unit.
- */
+/** The currency's minor-unit digits per Intl (2 for usd, 0 for jpy, 3 for kwd), the unit providers store amounts in. */
 function fractionDigits(currency: string, locale: string | undefined): number {
   try {
     return new Intl.NumberFormat(locale, { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
@@ -78,8 +75,8 @@ function fractionDigits(currency: string, locale: string | undefined): number {
   }
 }
 
-/** 499 + "usd" → "$4.99" in the viewer's locale; whole amounts drop the cents ("$99"). */
-export function formatAmount(amount: number, currency: string, locale?: string): string {
+/** 499 + "usd" is "$4.99" in the viewer's locale; a whole amount drops the cents ("$99"). */
+function formatAmount(amount: number, currency: string, locale?: string): string {
   const code = currency.toUpperCase();
   const digits = fractionDigits(code, locale);
   const major = amount / 10 ** digits;
@@ -109,7 +106,7 @@ interface PlanCopy {
 const CADENCE = { day: "/day", week: "/wk", month: "/mo", year: "/yr" } as const;
 const ADVERB = { day: "daily", week: "weekly", month: "monthly", year: "yearly" } as const;
 
-/** The picker's copy for one price, derived so it cannot drift from the amount. */
+/** The picker's words for one price, derived from it so they cannot drift from the amount. */
 export function planCopy(price: CatalogPrice, locale?: string): PlanCopy {
   const money = (amount: number) => formatAmount(amount, price.currency, locale);
   const count = (n: number) => new Intl.NumberFormat(locale).format(n);

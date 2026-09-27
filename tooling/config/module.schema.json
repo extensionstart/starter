@@ -18,12 +18,12 @@
     "removable": {
       "type": "boolean",
       "default": true,
-      "description": "false = the wizard never offers to prune it; it goes only with a backend stack it depends on."
+      "description": "false: the wizard never offers to prune it, and it goes only with a backend stack it depends on."
     },
     "internal": {
       "type": "boolean",
       "default": false,
-      "description": "true = seller-internal module (e.g. sales tooling): the CLI never offers it and ALWAYS prunes it from buyer clones."
+      "description": "true: a seller-internal module (sales tooling, for example). The wizard never offers it and always prunes it from buyer clones."
     },
     "files": {
       "type": "array",
@@ -33,17 +33,17 @@
     "dependsOn": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "Ids of modules this module requires; the resolver refuses to prune a dependency of a kept module."
+      "description": "Ids of the modules this module needs. The wizard never prunes a dependency of a kept module."
     },
     "wiring": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "Repo-root-relative SHARED files that contain `module:<id>` marker comments for this module. The pruner strips marked lines (`// module:<id>` suffix) and marked blocks (`// module:<id>:start` … `// module:<id>:end`) from exactly these files when the module is dropped — pruning must leave typecheck+lint green."
+      "description": "Repo-root-relative shared files that carry `module:<id>` marker comments for this module. When the module is dropped, the pruner strips the marked lines (`// module:<id>` suffix) and blocks (`// module:<id>:start` … `// module:<id>:end`) from exactly these files, and the pruned tree must still typecheck and lint."
     },
     "npmDependencies": {
       "type": "object",
       "additionalProperties": { "type": "string" },
-      "description": "npm deps (name -> semver) that exist ONLY because of this module; removed from the target package.json when pruned."
+      "description": "npm dependencies (name to semver range) that exist only because of this module. Pruning removes them from every workspace package.json."
     },
     "env": {
       "type": "array",
@@ -61,7 +61,7 @@
     "permissions": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "chrome.* manifest permissions this module needs (WXT merges them; pruning a module shrinks the generated manifest — faster CWS review)."
+      "description": "chrome.* manifest permissions this module needs. Pruning the module removes the ones no kept module lists, so the generated manifest asks for less."
     },
     "hostPermissions": {
       "type": "array",

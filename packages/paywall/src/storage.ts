@@ -1,17 +1,14 @@
 /**
- * UI-side sources. The background is the single writer of two storage keys:
+ * The UI's views of the two storage.local keys the background writes:
  *
- * - `access`: the Access snapshot (plan, trial, per-feature allowed /
- *   remaining / resetsAt, credits), recomputed on every auth, entitlement or
- *   usage change. Every hook and component reads it here.
- * - `paywall`: the active wall (set when one fires, removed on dismiss or
- *   when it no longer applies). It carries where it was raised (`origin`):
- *   the popup and side panel render every wall; a page renders only walls
- *   raised on its own tab or by the engine, and none while a popup or side
- *   panel is open.
- *
- * Defining the views at module scope is free: nothing touches chrome.storage
- * until first subscribe.
+ * - `access`: the Access snapshot (plan, trial, per-feature allowed,
+ *   remaining and resetsAt, credits), recomputed on every auth, entitlement
+ *   or usage change. Every hook and component reads it here.
+ * - `paywall`: the active wall, set when one fires and removed when it is
+ *   dismissed or no longer applies. It carries where it was raised
+ *   (`origin`): the popup and side panel render every wall; a page renders
+ *   only walls raised on its own tab or by the engine, and none while a
+ *   popup or side panel is open.
  */
 import { defineStorageView } from "@extensionstart/core-ext";
 import type { Access, Wall, WallReason } from "./evaluator";
@@ -36,7 +33,7 @@ const WALL_REASONS: ReadonlySet<unknown> = new Set<WallReason>([
   "trialEnded",
 ]);
 
-/** A wall with a reason this version does not know (an older or newer build's) is no wall. */
+/** A wall with a reason this build does not know (written by an older or newer one) is no wall. */
 function normalizeWall(raw: unknown): Wall | null {
   if (typeof raw !== "object" || raw === null) return null;
   return WALL_REASONS.has((raw as Record<string, unknown>)["reason"]) ? (raw as Wall) : null;

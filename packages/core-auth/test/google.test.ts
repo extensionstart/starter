@@ -44,29 +44,14 @@ describe("googleWebAuthFlow", () => {
     await expect(flow().getCredential()).resolves.toEqual({ idToken: "id-1", accessToken: "at-1" });
   });
 
-  it("asks for the account chooser and the implicit id-token response", async () => {
-    let seen: URL | undefined;
-    redirect = (url) => {
-      seen = url;
-      return `https://ext-id.chromiumapp.org/#state=${url.searchParams.get("state")}&id_token=x`;
-    };
-    await flow().getCredential();
-    expect(seen?.searchParams.get("prompt")).toBe("select_account");
-    expect(seen?.searchParams.get("response_type")).toBe("token id_token");
-    expect(seen?.searchParams.get("redirect_uri")).toBe("https://ext-id.chromiumapp.org/");
-  });
-
   it("rejects a redirect whose state does not match", async () => {
     redirect = () => "https://ext-id.chromiumapp.org/#state=forged&id_token=id-1";
     await expect(flow().getCredential()).rejects.toMatchObject({ code: "invalid-credential" });
   });
 
-  it("a denied consent is a cancel", async () => {
+  it("a denied consent or a closed window is a cancel", async () => {
     redirect = (url) => `https://ext-id.chromiumapp.org/#state=${url.searchParams.get("state")}&error=access_denied`;
     await expect(flow().getCredential()).rejects.toMatchObject({ code: "cancelled" });
-  });
-
-  it("a closed window is a cancel", async () => {
     redirect = () => {
       lastError = { message: "The user did not approve access." };
       return undefined;

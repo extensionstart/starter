@@ -1,10 +1,10 @@
-// Offscreen document for the Google sign-in fallback
-// (background/firebase/offscreen-signin.ts): frames the signInWithPopup page on your
-// Firebase Hosting and relays its answer to the background.
+// The offscreen document for the Google sign-in fallback
+// (background/firebase/offscreen-signin.ts): it frames the signInWithPopup
+// page on your Firebase Hosting and relays its answer to the background.
 import { onMessage, type OffscreenAuthResult } from "@/utils/messaging";
-
 // The background checks it is set before it creates this document.
-const HOSTING_URL = import.meta.env.WXT_FIREBASE_HOSTING_URL as string;
+import { FIREBASE_HOSTING_URL as HOSTING_URL } from "@/utils/urls";
+
 const HOSTING_ORIGIN = new URL(HOSTING_URL).origin;
 
 // The page lives at /auth: the Hosting root is the website (apps/site).

@@ -1,8 +1,8 @@
 {
-  // The wizard is plain JavaScript with JSDoc types: tsc checks the code
-  // that ships (index.js, lib) without emitting anything. Not strict yet
-  // (implicit any is allowed). The tests' fakes implement only what each
-  // test calls, so they run rather than typecheck.
+  // The wizard is plain JavaScript with JSDoc types. tsc checks the code that
+  // ships (index.js, lib) and emits nothing. It is not strict: implicit any
+  // is allowed. The tests are left out because their fakes implement only
+  // what each test calls.
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,

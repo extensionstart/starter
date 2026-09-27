@@ -1,14 +1,13 @@
-// The site's entire JavaScript budget: theme init + theme toggle.
-// Loaded as a blocking script in <head> so the correct theme class is on
-// <html> before first paint (no flash). Preference persists in localStorage;
-// with no stored preference the OS setting (prefers-color-scheme) wins.
+// The theme and its toggle. Loaded as a blocking script in <head>, so the
+// theme class is on <html> before the first paint. A choice stored in
+// localStorage wins; without one, the OS setting (prefers-color-scheme) does.
 (() => {
   const root = document.documentElement;
   let stored = null;
   try {
     stored = localStorage.getItem("theme");
   } catch {
-    /* storage blocked — fall back to the OS preference */
+    // Storage is blocked: the OS preference applies.
   }
   const dark = stored ? stored === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   root.classList.toggle("dark", dark);
@@ -21,7 +20,7 @@
     try {
       localStorage.setItem("theme", nowDark ? "dark" : "light");
     } catch {
-      /* non-persistent is fine */
+      // Storage is blocked: the choice applies to this page only.
     }
   });
 })();

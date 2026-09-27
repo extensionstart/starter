@@ -1,8 +1,7 @@
 /**
  * What the cloud steps (firebase-setup.js, supabase-setup.js,
- * payments-setup.js) share: an HTTP call that never throws, one retry
- * loop, the dotenv writer, and the lines and prompts two steps print the
- * same way.
+ * payments-setup.js) share: an HTTP call that never throws, a retry loop,
+ * the dotenv writer, and the prompts two steps ask the same way.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,14 +14,14 @@ import { color } from "./prompts.js";
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * @typedef {{ ok: boolean, status: number, data: any }} Answer data: the
+ * @typedef {{ ok: boolean, status: number, data: any }} Answer data is the
  *   parsed JSON body, else its text, else null. Status 0 is a network
- *   error, its message in data.
+ *   error, with its message in data.
  */
 
 /**
- * One HTTP call that never throws. A plain object body goes out as JSON; a
- * string or FormData goes as it is. The token is only ever a header.
+ * One HTTP call that never throws. A plain object body goes out as JSON, a
+ * string or FormData as it is. The token only ever goes in a header.
  * @param {string} url
  * @param {{ method?: string, token?: string, body?: unknown, headers?: Record<string, string>, fetchImpl?: typeof fetch }} [opts]
  * @returns {Promise<Answer>}
@@ -66,8 +65,8 @@ export function apiErrorMessage({ status, data }) {
 }
 
 /**
- * Call `attempt` until `done` accepts what it returns, pausing `waits[i]`
- * before try i + 2. Returns the last result, accepted or not.
+ * Call `attempt` until `done` accepts its result, pausing `waits[i]` before
+ * try i + 2. Returns the last result, accepted or not.
  * @template T
  * @param {() => Promise<T>} attempt
  * @param {{ done: (result: T) => boolean, waits: readonly number[], sleep?: (ms: number) => Promise<void> }} opts
@@ -84,8 +83,8 @@ export async function retry(attempt, { done, waits, sleep = wait }) {
 }
 
 /**
- * Change a dotenv file: its current content, else its `.example` template.
- * Returns whether the file was there before.
+ * Change a dotenv file, starting from its `.example` template when the file
+ * does not exist yet. Returns whether it existed.
  * @param {string} root repo root
  * @param {string} rel e.g. apps/extension/.env
  * @param {Record<string, string | null | undefined> | ((source: string) => string)} change
@@ -100,8 +99,8 @@ export function writeEnvFile(root, rel, change) {
 }
 
 /**
- * A Google OAuth client id (`<id>.apps.googleusercontent.com`). Returns an
- * error message or null.
+ * A Google OAuth client id (`<id>.apps.googleusercontent.com`). Returns
+ * what is wrong, or null.
  * @param {string} id
  */
 export function validateOauthClientId(id) {
@@ -111,7 +110,7 @@ export function validateOauthClientId(id) {
 
 /**
  * The Google OAuth client id, pasted. null when skipped, or when it does
- * not look like one (said so).
+ * not look like one (after saying so).
  * @param {{ ask: Function }} prompter
  * @param {string} rerun the command that adds it later
  * @param {(line: string) => void} log
@@ -128,9 +127,8 @@ export async function askOauthClientId(prompter, rerun, log) {
 }
 
 /**
- * The extension ID the committed public key fixes (extension-key.js),
- * creating the key on the first run, which says so. null when the file
- * is not a key.
+ * The extension ID the committed public key fixes (extension-key.js). The
+ * first run creates the key and says so. null when the file is not a key.
  * @param {string} root repo root
  * @param {(line: string) => void} log
  */

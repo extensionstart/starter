@@ -1,8 +1,7 @@
 /**
  * chrome.identity.launchWebAuthFlow as a promise, with user-cancel detection
- * mapped to the kit's typed error. Shared by the Google-direct flow
- * (google.ts) and the Supabase OAuth flow (supabase/strategy.ts) — neither
- * side's SDK leaks into the other's bundle through this file.
+ * mapped to the kit's typed error. Shared by every stack's Google sign-in;
+ * no SDK reaches another stack's bundle through this file.
  */
 import { AuthError } from "./types";
 

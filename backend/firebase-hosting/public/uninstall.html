@@ -6,18 +6,17 @@
     <meta name="robots" content="noindex" />
     <title>Uninstalled</title>
     <!--
-      Uninstall survey. Opened by the browser via runtime.setUninstallURL
-      (see apps/extension/entrypoints/background/uninstall.ts). Anonymous by
-      design: the query string carries version/browser/days/plan only, never
-      a uid or email. Answers POST once to the /uninstall route.
+      The uninstall survey, which the browser opens through
+      runtime.setUninstallURL (apps/extension/entrypoints/background/uninstall.ts).
+      Anonymous by design: the query string carries the version, browser,
+      days installed and plan, never a uid or email. The answer is POSTed
+      once to the API's /uninstall route.
 
-      No third-party scripts, no ads, no sign-in — keep it that way; pages
-      that load trackers at uninstall time are the reason this API has a bad
-      reputation.
+      Keep it free of third-party scripts, ads and sign-in: pages that load
+      trackers at uninstall time are why this API has a bad reputation.
 
-      The look is page.css, the checkout return pages' stylesheet; the form
-      and its colors are below. A value marked palette names its token (see
-      page.css).
+      The look comes from page.css; the form and its colors are below, with
+      palette marks as in page.css.
     -->
     <link rel="stylesheet" href="/page.css" />
     <style>
@@ -234,8 +233,8 @@
       var send = document.getElementById("send");
       var details = document.getElementById("details");
 
-      // Reinstall links appear only when the extension passed its listing URL
-      // (an https store page — never render arbitrary schemes).
+      // Reinstall links appear only when the extension passed its listing URL,
+      // and only for https (never an arbitrary scheme).
       var store = params.get("s") || "";
       if (store.indexOf("https://") === 0) {
         ["", "done-"].forEach(function (prefix) {
@@ -244,7 +243,7 @@
         });
       }
 
-      // Paying (or trialing) users need to know uninstall !== cancel.
+      // Paying and trialing users need to know that uninstalling does not cancel.
       if (params.get("p") === "paid" || params.get("p") === "trial") {
         document.getElementById("billing-note").hidden = false;
       }
@@ -274,6 +273,8 @@
             daysInstalled: params.get("d") === null ? undefined : Number(params.get("d")),
           }),
         })
+          // The extension is gone and there is nothing to retry: thank the
+          // user whether or not the answer arrived.
           .catch(function () {})
           .then(function () {
             form.hidden = true;

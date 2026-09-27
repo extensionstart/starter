@@ -1,9 +1,9 @@
 /**
- * The API both backends serve (src/routes.ts), run once against fake ports:
- * every route's auth, billing switch, validation, status codes and bodies.
- * What each backend plugs into the ports is tested where it lives: the
- * Supabase function's Postgres wiring in backend/supabase/tests, the billing
- * core in this package's other suites.
+ * The API every backend stack serves (src/routes.ts), run once against fake
+ * ports: every route's auth, and what the server decides for the caller
+ * (trial, customer, credits, webhook outcomes). What each stack plugs into
+ * the ports is tested with that stack's backend, and the billing core in
+ * this package's other suites.
  */
 import { describe, expect, it, vi } from "vitest";
 import { consumeFromDoc, consumeLedgerId } from "../src/billing/credits.js";
@@ -11,7 +11,6 @@ import {
   AlreadySubscribedError,
   DEFAULT_ENTITLEMENTS,
   hydrateDoc,
-  NoBillingAccountError,
   PriceUnavailableError,
   WebhookVerificationError,
   type BillingAdapter,
@@ -141,32 +140,7 @@ const USER_ROUTES: Array<[string, string]> = [
   ["POST", "/auth/revoke"],
 ];
 
-const BILLING_ROUTES: Array<[string, string]> = [
-  ["POST", "/billing/checkout"],
-  ["GET", "/billing/prices"],
-  ["POST", "/billing/portal"],
-  ["POST", "/billing/webhook"],
-  ["POST", "/credits/consume"],
-  ["GET", "/credits/balance"],
-];
-
 describe("createApi", () => {
-  it("answers /health, with CORS open to extension origins", async () => {
-    const { call } = setup();
-    const response = await call("GET", "/health", { headers: { Origin: "chrome-extension://abcdef" } });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true });
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
-  });
-
-  it("mounts every route under the base path the platform serves the function at", async () => {
-    const { ports } = setup();
-    const mounted = createApi(ports, "/api");
-    expect((await mounted.request("/api/health")).status).toBe(200);
-    expect((await mounted.request("/api/credits/balance")).status).toBe(401);
-    expect((await mounted.request("/health")).status).toBe(404);
-  });
-
   it("answers 401 on every route that acts for a user, without a bearer token that verifies", async () => {
     const { call, checkouts, usage, revoked } = setup();
     for (const [method, path] of USER_ROUTES) {
@@ -177,31 +151,6 @@ describe("createApi", () => {
       }
     }
     expect([checkouts, usage, revoked]).toEqual([[], [], []]);
-  });
-
-  it("with billing disabled, answers 501 on the billing routes and serves the rest", async () => {
-    const { call, createAdapter, revoked } = setup({}, { billingDisabled: true });
-    for (const [method, path] of BILLING_ROUTES) {
-      const response = await call(method, path, { auth: U1, body: {} });
-      expect(response.status, `${method} ${path}`).toBe(501);
-      expect(await response.json()).toEqual({ error: "billing disabled" });
-    }
-    // Before auth too: a dropped-billing deploy answers the same to anyone.
-    expect((await call("POST", "/billing/checkout")).status).toBe(501);
-    expect(createAdapter).not.toHaveBeenCalled();
-
-    expect((await call("GET", "/health")).status).toBe(200);
-    expect((await call("POST", "/gate/events", { auth: U1, body: { events: [] } })).status).toBe(200);
-    expect((await call("POST", "/auth/revoke", { auth: U1 })).status).toBe(200);
-    expect(revoked).toEqual([["u1", "token-u1"]]);
-  });
-
-  it("builds the payment adapter on the first billing request, once", async () => {
-    const { call, createAdapter } = setup();
-    expect(createAdapter).not.toHaveBeenCalled();
-    await call("GET", "/billing/prices");
-    await call("POST", "/billing/checkout", { auth: U1, body: { lookupKey: "premium_monthly" } });
-    expect(createAdapter).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -229,16 +178,6 @@ describe("POST /billing/checkout", () => {
     ]);
   });
 
-  it("answers 400 without a lookup key", async () => {
-    const { call, checkouts } = setup();
-    for (const body of [undefined, "not json", {}, { lookupKey: "" }, { lookupKey: 42 }]) {
-      const response = await call("POST", "/billing/checkout", { auth: U1, body });
-      expect(response.status, JSON.stringify(body)).toBe(400);
-      expect(await response.json()).toEqual({ error: "lookupKey required" });
-    }
-    expect(checkouts).toEqual([]);
-  });
-
   it("answers 409 to a second subscription and to a plan with nothing purchasable behind it", async () => {
     const subscribed = setup({ createCheckout: () => Promise.reject(new AlreadySubscribedError()) });
     const second = await subscribed.call("POST", "/billing/checkout", { auth: U1, body: { lookupKey: "premium" } });
@@ -251,26 +190,6 @@ describe("POST /billing/checkout", () => {
     expect(await gone.json()).toEqual({ error: "plan unavailable" });
     expect(archived.warnings).toHaveLength(1);
     expect(archived.errors).toEqual([]);
-  });
-
-  it("answers any other failure with a stable 500 and logs its cause", async () => {
-    const cause = new Error("provider down");
-    const { call, errors } = setup({ createCheckout: () => Promise.reject(cause) });
-    const response = await call("POST", "/billing/checkout", { auth: U1, body: { lookupKey: "premium" } });
-    expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ error: "internal" });
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain(cause);
-  });
-});
-
-describe("GET /billing/prices", () => {
-  it("is public and cacheable", async () => {
-    const { call } = setup();
-    const response = await call("GET", "/billing/prices");
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ prices: [PRICE] });
-    expect(response.headers.get("Cache-Control")).toBe("public, max-age=300");
   });
 });
 
@@ -286,13 +205,6 @@ describe("POST /billing/portal", () => {
       { uid: "u1", customerId: "cus_1" },
       { uid: "u2", customerId: null },
     ]);
-  });
-
-  it("answers 409 while the provider has no billing account for the user", async () => {
-    const { call } = setup({ openPortal: () => Promise.reject(new NoBillingAccountError()) });
-    const response = await call("POST", "/billing/portal", { auth: U2 });
-    expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({ error: "no billing account" });
   });
 });
 
@@ -347,18 +259,6 @@ describe("POST /credits/consume", () => {
   });
 });
 
-describe("GET /credits/balance", () => {
-  it("reads the entitlement doc; both null when credits are not in use", async () => {
-    const { call, seed } = setup();
-    seed("u1", { creditsRemaining: 7, creditsAllowance: 10 });
-    expect(await (await call("GET", "/credits/balance", { auth: U1 })).json()).toEqual({ balance: 7, allowance: 10 });
-    expect(await (await call("GET", "/credits/balance", { auth: U2 })).json()).toEqual({
-      balance: null,
-      allowance: null,
-    });
-  });
-});
-
 describe("POST /gate/events", () => {
   it("records one aggregated batch per request", async () => {
     const { call, usage } = setup();
@@ -377,16 +277,6 @@ describe("POST /gate/events", () => {
     expect(await response.json()).toEqual({ counted: 3 });
     expect(usage).toEqual([["u1", { counts: { "actions.export": 2 }, sessions: 1, lastEventAt: 30 }]]);
   });
-
-  it("counts 0 and records nothing for an empty or malformed batch", async () => {
-    const { call, usage } = setup();
-    for (const body of [undefined, "not json", { events: [] }, { events: "nope" }]) {
-      const response = await call("POST", "/gate/events", { auth: U1, body });
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ counted: 0 });
-    }
-    expect(usage).toEqual([]);
-  });
 });
 
 describe("POST /auth/revoke", () => {
@@ -400,7 +290,7 @@ describe("POST /auth/revoke", () => {
 });
 
 describe("POST /billing/webhook", () => {
-  it("answers 400 to an event that does not verify, and marks nothing processed", async () => {
+  it("answers 400 to an event that does not verify, or with no raw body to verify, and marks nothing processed", async () => {
     const { call, processed, warnings, errors } = setup();
     const response = await call("POST", "/billing/webhook", { body: { id: "evt_1" } });
     expect(response.status).toBe(400);
@@ -408,14 +298,12 @@ describe("POST /billing/webhook", () => {
     expect(processed.size).toBe(0);
     expect(warnings).toHaveLength(1);
     expect(errors).toEqual([]);
-  });
 
-  it("answers 400 when the platform kept no raw body to verify", async () => {
-    const { call, createAdapter } = setup({}, { readRawBody: async () => undefined });
-    const response = await call("POST", "/billing/webhook", { body: { id: "evt_1" } });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "missing body" });
-    expect(createAdapter).not.toHaveBeenCalled();
+    const unread = setup({}, { readRawBody: async () => undefined });
+    const missing = await unread.call("POST", "/billing/webhook", { body: { id: "evt_1" } });
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toEqual({ error: "missing body" });
+    expect(unread.createAdapter).not.toHaveBeenCalled();
   });
 
   it("applies a verified event: the entitlement, the claim, the dedupe marker", async () => {

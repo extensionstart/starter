@@ -27,24 +27,23 @@ const signOut = () => {
 };
 
 /**
- * The popup and side panel surface: Home | Account | Settings tabs, one
- * component for both pages. Home is `children`, the product
- * (components/YourFeature.tsx), and opens first for guests and signed-in
- * users alike, so a free feature is never behind sign-in. Account is a list:
- * identity, the plan with one action (components/account/PlanRow.tsx), then
- * the menu. Settings live here too; there is no separate options page.
+ * The hub: Home | Account | Settings tabs, one component for every page that
+ * mounts it (components/HubPage.tsx). Home is `children`, your product (components/YourFeature.tsx),
+ * and opens first for guests and signed-in users alike, so a free feature is
+ * never behind sign-in. Account is the profile, the plan, and the menu.
+ * Settings live here too; there is no separate options page.
  */
 export default function AccountHub({ children }: { children?: ReactNode }) {
   const { user, loading: authLoading, backendConfigured } = useAuth();
   const [tab, setTab] = useState<TabId>("home");
 
-  // Anonymous guests see the sign-in surface: upgrading links the account
-  // in place (same uid), so nothing is lost by signing in.
+  // An anonymous guest counts as signed out: signing in links the account in
+  // place (same uid), so nothing is lost.
   const signedIn = user !== null && !user.isAnonymous;
   const { upgrade, picker } = useUpgrade(signedIn, () => setTab("account")); // module:billing
 
-  // Skeleton until the stored auth snapshot hydrates: no SignInView flash
-  // for users who are actually signed in.
+  // A skeleton until the stored user loads, so a signed-in user never sees
+  // the sign-in form flash.
   if (authLoading) {
     return (
       <div className="flex-1 min-w-90 bg-background p-4 space-y-4">
@@ -61,7 +60,6 @@ export default function AccountHub({ children }: { children?: ReactNode }) {
     );
   }
 
-  // The tab bar over the active tab's panel: the active tab underlined.
   const hub = (panels: Record<TabId, ReactNode>) => (
     <>
       <div role="tablist" aria-label="Views" className="flex border-b border-border">
@@ -90,9 +88,8 @@ export default function AccountHub({ children }: { children?: ReactNode }) {
     </>
   );
 
-  // Home: the product. What changes how it behaves sits above it and renders
-  // nothing otherwise: the trial countdown in its notice window, the credit
-  // balance.
+  // Home: the product, with anything that changes how it behaves above it
+  // (each renders nothing when it does not apply).
   const home = (
     <div className="flex flex-1 flex-col w-full">
       {/* module:billing:start */}
@@ -103,17 +100,20 @@ export default function AccountHub({ children }: { children?: ReactNode }) {
     </div>
   );
 
-  // While the checked-in backend config is still the placeholders, a sign-in
-  // form could only fail, so the connect-your-project notice shows instead.
+  // While the backend config is still the placeholders, a sign-in form could
+  // only fail, so the connect-your-project notice shows instead.
   const signInSurface = (
     <div className="flex justify-center">{backendConfigured ? <SignInView /> : <ConnectBackend />}</div>
   );
 
-  // Signed out. `auth.signIn` in site.config.ts decides the first screen:
+  // For a signed-out user, `auth.signIn` in site.config.ts picks the first screen.
   // "first-screen" puts the sign-in form first with the product below it
-  // (tabs appear once there is an account); "when-needed" opens Home with
-  // the tabs, and the Account tab is the sign-in form. The paywall asks for
-  // an account in front of checkout and on `signin: true` features.
+  // (the tabs appear once there is an account); "when-needed" opens Home
+  // with the tabs, and the Account tab is the sign-in form.
+  // module:billing:start
+  // The paywall also asks for an account in front of checkout and on
+  // `signin: true` features.
+  // module:billing:end
   if (!signedIn || user === null) {
     if (siteConfig.auth.signIn === "first-screen") {
       return (

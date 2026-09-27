@@ -1,16 +1,16 @@
 /**
- * Storage-backed store with a hydration ready-gate (pegasus pattern,
- * owned in-house). `chrome.storage` is the source of truth; the module-level
- * cache is only a rehydratable view of it. Works in every context; changes
- * propagate cross-context through `storage.onChanged`.
+ * A read-write store backed by chrome.storage, usable in every context.
+ * Storage is the source of truth; the in-memory copy is a cache that
+ * rehydrates on start and follows other contexts' writes through
+ * `storage.onChanged`.
  *
  *   const settings = defineStore({ key: "settings", area: "local", defaults: { theme: "auto" } });
- *   await settings.ready;              // every context gates on hydration
+ *   await settings.ready;
  *   settings.get().theme;
  *   await settings.set({ theme: "dark" });
  *
- * The onChanged listener is registered synchronously at define time — call
- * defineStore at the top level of the service worker.
+ * The onChanged listener is registered when you call defineStore, so call it
+ * at the top level of the service worker.
  */
 import { assertSyncRegistration } from "./registration";
 
@@ -24,11 +24,11 @@ export interface StoreOptions<T extends object> {
 }
 
 export interface Store<T extends object> {
-  /** Resolves once the cache is hydrated from storage. Await before get(). */
+  /** Resolves once the cache is hydrated from storage. Await it before get(). */
   readonly ready: Promise<void>;
-  /** Synchronous snapshot; throws if called before `ready` resolves. */
+  /** The current value. Throws if called before `ready` resolves. */
   get(): T;
-  /** Shallow-merge a patch and persist it. Waits for hydration first. */
+  /** Shallow-merges a patch and persists it. Rejects when storage refuses the write (quota, for example). */
   set(patch: Partial<T>): Promise<void>;
   subscribe(listener: (value: T) => void): () => void;
 }
@@ -81,7 +81,7 @@ export function defineStore<T extends object>(options: StoreOptions<T>): Store<T
     ready,
     get() {
       if (!hydrated) {
-        throw new Error(`[core-ext] store "${key}" read before hydration — await store.ready first`);
+        throw new Error(`[core-ext] store "${key}" read before hydration. Await store.ready first.`);
       }
       return cache;
     },

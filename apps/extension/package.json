@@ -1,6 +1,6 @@
 {
   "name": "@extensionstart/extension",
-  "description": "ExtensionStart extension app (WXT + React 19 + Tailwind 4 + Firebase)",
+  "description": "ExtensionStart extension app (WXT + React 19 + Tailwind 4)",
   "private": true,
   "version": "0.0.0",
   "type": "module",

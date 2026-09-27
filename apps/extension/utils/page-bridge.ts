@@ -1,16 +1,16 @@
 /**
- * The sanctioned window.postMessage bridge for MAIN-world scripts.
- * postMessage is world-readable AND world-writable — every listener here
- * enforces the full checklist so features can't get it subtly wrong:
- * same-window source, same-origin, namespace marker, schema validation.
+ * The window.postMessage bridge to a MAIN-world script. Any script on the
+ * page can read and send these messages, so every listener runs the full
+ * checklist for you: same window, same origin, namespace marker, and your
+ * schema check.
  *
  *   // isolated world
  *   const stop = listenToPage(ctx, "pageState", isPageState, (data) => { … });
  *   // MAIN world (injected via injectScript)
  *   postToPage("pageState", { url: location.href });
  *
- * Payloads from the page are UNTRUSTED even after validation — treat them
- * as data (render as text, never HTML; see the security invariants in
+ * A payload from the page is untrusted even after validation: treat it as
+ * data and render it as text, never HTML (see the security invariants in
  * AGENTS.md).
  */
 import type { ContentScriptContext } from "#imports";
@@ -32,15 +32,15 @@ function isEnvelope(value: unknown): value is BridgeEnvelope {
   );
 }
 
-/** Send to the other world in THIS window/origin only. */
+/** Sends to the other world, in this window and origin only. */
 export function postToPage(type: string, data: unknown): void {
   window.postMessage({ [MARKER]: true, type, data } satisfies BridgeEnvelope, location.origin);
 }
 
 /**
- * Listen for bridge messages of one type. `validate` is required — a message
- * only reaches the handler when the payload passes it. Auto-removed on
- * context invalidation; also returns a manual stop.
+ * Listens for bridge messages of one type. A message reaches the handler only
+ * when its payload passes `validate`. The listener is removed when the
+ * extension context goes away; the returned function removes it sooner.
  */
 export function listenToPage<T>(
   ctx: ContentScriptContext,
@@ -49,10 +49,10 @@ export function listenToPage<T>(
   handler: (data: T) => void,
 ): () => void {
   const listener = (event: MessageEvent) => {
-    if (event.source !== window) return; // other frames/windows: out
-    if (event.origin !== location.origin) return; // cross-origin: out
+    if (event.source !== window) return; // another frame or window
+    if (event.origin !== location.origin) return;
     if (!isEnvelope(event.data) || event.data.type !== type) return;
-    if (!validate(event.data.data)) return; // schema mismatch: out
+    if (!validate(event.data.data)) return;
     handler(event.data.data);
   };
   window.addEventListener("message", listener);

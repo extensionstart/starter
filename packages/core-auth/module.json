@@ -8,11 +8,11 @@
   "env": [
     {
       "name": "WXT_API_URL",
-      "description": "extension env — the backend API base URL; sign-out calls its /auth/revoke (logout everywhere), so it stays when billing is dropped"
+      "description": "extension env: the backend API base URL; sign-out calls its /auth/revoke (logout everywhere), so it stays when billing is dropped"
     },
     {
       "name": "WXT_ANONYMOUS_AUTH",
-      "description": "'true' = anonymous-first: every install gets a guest uid; sign-in links in place (uid preserved)"
+      "description": "extension env: 'true' turns on anonymous-first auth. Every install gets a guest uid, and sign-in links in place (uid preserved)"
     }
   ],
   "permissions": ["identity"]

@@ -18,8 +18,7 @@ Chrome keeps new extensions behind the puzzle icon at the right of the address b
 
 Click the extension's icon to open it. The first tab is the extension itself; Account and Settings are one tab away.
 
-<!-- Delete this paragraph if you dropped the side panel module. -->
-In Chrome you can also open it in the side panel, where it stays open while you browse.
+In Chrome you can also open it in the side panel, where it stays open while you browse. <!-- module:sidepanel -->
 
 ## Make it yours
 
@@ -28,4 +27,4 @@ Theme and preferences live in the Settings tab: light, dark, or the same as your
 ## Next
 
 - [Your account](/help/account/)
-- [Plans and billing](/help/billing/)
+- [Plans and billing](/help/billing/) <!-- module:billing -->

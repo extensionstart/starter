@@ -24,10 +24,12 @@
     "apps/extension/paywall.config.ts",
     "apps/extension/entrypoints/background/paywall.ts",
     "apps/extension/entrypoints/background/usage-events.ts",
+    "apps/extension/components/BrandMark.tsx",
     "apps/extension/components/PaywallOverlay.tsx",
     "apps/extension/components/content/StatusCard.tsx",
     "apps/extension/utils/hub-presence.ts",
-    ".claude/commands/change-paywall-recipe.md"
+    ".claude/commands/change-paywall-recipe.md",
+    "apps/site/src/content/help/billing.md"
   ],
   "dependsOn": ["auth"],
   "permissions": ["webNavigation", "alarms"],
@@ -43,6 +45,7 @@
     "apps/extension/utils/messaging.ts",
     "apps/extension/components/account/AccountHub.tsx",
     "apps/extension/e2e/extension.spec.ts",
+    "apps/extension/e2e/fixtures.ts",
     "apps/extension/components/AppProviders.tsx",
     "apps/extension/components/YourFeature.tsx",
     "apps/extension/components/SettingsView.tsx",
@@ -56,52 +59,61 @@
     ".claude/commands/add-surface.md",
     ".claude/commands/add-migration.md",
     ".claude/commands/prep-store-submission.md",
-    "backend/README.md"
+    "apps/extension/env.d.ts",
+    "apps/site/src/pages/privacy.astro",
+    "apps/site/src/pages/terms.astro",
+    "apps/site/src/content/help/getting-started.md",
+    "apps/site/src/content/help/account.md",
+    "apps/site/src/content/help/privacy.md",
+    "apps/site/src/content/help/troubleshooting.md",
+    "apps/site/src/site.ts",
+    "apps/site/src/pages/index.astro",
+    "apps/site/src/layouts/Layout.astro"
   ],
   "env": [
     {
       "name": "WXT_API_URL",
-      "description": "extension env — deployed backend API base URL (…/api); the checkout/portal/webhook and /gate/events routes live under it"
+      "description": "extension env: deployed backend API base URL (ending in /api); the checkout/portal/webhook and /gate/events routes live under it"
     },
     {
       "name": "WXT_PREMIUM",
-      "description": "extension env — 'true' shows premium UI (pricing, portal, status)"
+      "description": "extension env: 'true' shows premium UI (pricing, portal, status)"
     },
     {
       "name": "PAYMENT_PROVIDER",
-      "description": "server env — payment provider for this deploy: stripe (default) or the provider of a kept payments-* module; only the active provider's secrets are needed"
+      "description": "server env: the payment provider for this deploy, stripe (default) or the provider of a kept payments-* module; only the active provider's secrets are needed"
     },
     {
       "name": "STRIPE_SECRET_KEY",
-      "description": "server secret (Functions) — Stripe API key, never in the extension env"
+      "description": "server secret (Functions): Stripe API key, never in the extension env"
     },
     {
       "name": "STRIPE_WEBHOOK_SECRET",
-      "description": "server secret (Functions) — webhook signing secret from `stripe listen` / dashboard"
+      "description": "server secret (Functions): webhook signing secret from `stripe listen` / dashboard"
     },
     {
       "name": "BILLING_SUCCESS_URL",
-      "description": "server env — checkout success return page (https)"
+      "description": "server env: checkout success return page (https)"
     },
     {
       "name": "BILLING_CANCEL_URL",
-      "description": "server env — checkout cancel return page (https)"
+      "description": "server env: checkout cancel return page (https)"
     },
     {
       "name": "BILLING_PORTAL_RETURN_URL",
-      "description": "server env — customer portal return URL"
+      "description": "server env: customer portal return URL"
     },
     {
       "name": "BILLING_TRIAL_DAYS",
-      "description": "server env — the card trial's length in days (paywall.config.ts `trial: { days, card: true }`), 0 = none"
+      "description": "server env: the card trial's length in days (paywall.config.ts `trial: { days, card: true }`), 0 = none"
     },
     {
       "name": "BILLING_AUTOMATIC_TAX",
-      "description": "server env — \"true\" enables Stripe Tax on checkout"
+      "description": "server env: \"true\" enables Stripe Tax on checkout"
     },
     {
       "name": "BILLING_ALLOW_PROMO_CODES",
-      "description": "server env — \"false\" hides the promo-code field (default on)"
+      "description": "server env: \"false\" hides the promo-code field (default on)"
     }
   ]
 }

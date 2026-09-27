@@ -1,23 +1,17 @@
 #!/usr/bin/env node
 /**
- * create-extstart: configure a clone of the ExtensionStart kit in place.
- * Zero runtime dependencies by design: the clone's copy runs before
+ * create-extstart: configures a clone of the ExtensionStart kit in place.
+ * It has no runtime dependencies, because the clone's copy runs before
  * `pnpm install`.
  *
- * Run inside your clone:   pnpm create extstart
- * Headless (CI / audits):  pnpm create extstart --yes --side-panel no
- *     (or: --name "My Ext" --billing-model free)
+ *   pnpm create extstart                                 (inside your clone)
+ *   pnpm create extstart --yes --side-panel no           (headless: CI, audits)
  *
- * Flow: the command line (lib/args.js), the questionnaire
- * (lib/questions.js), the plan, computed in full before anything is
- * written, then committed (lib/apply.js), the Firebase or Supabase project
- * step and the payments step (lib/firebase-setup.js, lib/supabase-setup.js,
- * lib/payments-setup.js; each also runs alone), and the steps still open
- * (lib/next-steps.js). The typecheck runs right after the prune, so a tree
- * that does not build stops nobody's cloud setup and the run ends on it.
- *
- * Output: one line per step (lib/output.js task); the commands behind a
- * step print only when they fail, and --verbose streams them.
+ * A full run: the questions, the plan (computed in full before anything is
+ * written), the write, the typecheck, the Firebase or Supabase project step
+ * and the payments step, then the commands still to run. Each step prints
+ * one line; a command's own output shows only when it fails, and --verbose
+ * streams it.
  */
 import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -42,11 +36,10 @@ import { formatWritten, runVerify, syncLockfile } from "./lib/verify.js";
 const { say, kv, ok, warn, step } = createOutput();
 
 /**
- * The steps that also run alone (`--firebase`, `--supabase`,
- * `--payments-setup`): each writes only config files (utils/firebase.ts,
- * .firebaserc, the gitignored .env files, the public key file), so none
- * needs the questionnaire, the prune, or a clean tree, and each is safe to
- * re-run on a configured clone.
+ * The steps that also run alone. Each writes only config files (the
+ * Firebase config, .firebaserc, the gitignored .env files, the public key),
+ * so none needs the questions, the prune or a clean tree, and each is safe
+ * to rerun on a configured clone.
  */
 const STANDALONE_STEPS = [
   { flag: "firebase", run: runFirebaseSetup },
@@ -54,7 +47,175 @@ const STANDALONE_STEPS = [
   { flag: "paymentsSetup", run: runPaymentsSetup },
 ];
 
-/* ---------------- repo location + safety ---------------- */
+/**
+ * @typedef {ReturnType<typeof parseArgs>} Args
+ * @typedef {Awaited<ReturnType<typeof askQuestions>>} Answers
+ * @typedef {ReturnType<typeof createPrompter>} Prompter
+ */
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const handedOver = handOverToClone(argv);
+  if (handedOver !== null) return handedOver;
+
+  const args = parseArgs(argv);
+  setVerbose(args.verbose);
+  if (args.help) {
+    console.log(HELP);
+    return 0;
+  }
+  const nodeProblem = nodeVersionProblem();
+  if (nodeProblem !== null) {
+    console.error(nodeProblem);
+    return 1;
+  }
+  const root = findRoot(process.cwd());
+  if (!root) {
+    console.error(
+      "This wizard configures an existing ExtensionStart clone in place.\n" +
+        "Run it from inside your clone (pnpm-workspace.yaml + apps/extension not found).",
+    );
+    return 1;
+  }
+
+  const standalone = STANDALONE_STEPS.find(
+    (s) => args[/** @type {"firebase" | "supabase" | "paymentsSetup"} */ (s.flag)],
+  );
+  if (standalone) return runStandalone(root, standalone, args);
+
+  if (!args.dryRun && !args.force && gitDirty(root)) {
+    console.error(
+      `${c.err("Uncommitted changes in your working tree.")} The wizard deletes and rewrites files;\n` +
+        "commit or stash first so the result is one git diff. (--force overrides.)",
+    );
+    return 1;
+  }
+
+  const modules = discoverModules(root);
+  const prompter = args.yes ? null : createPrompter();
+  try {
+    return await configure(root, { args, prompter, modules });
+  } finally {
+    prompter?.close();
+  }
+}
+
+/**
+ * The full run on a clone: questions, plan, write, typecheck, cloud steps,
+ * and the commands still to run. Returns the exit code.
+ * @param {string} root
+ * @param {{ args: Args, prompter: Prompter | null, modules: any[] }} input
+ */
+async function configure(root, { args, prompter, modules }) {
+  const answers = await askQuestions(root, { args, prompter, modules });
+
+  // Everything the run writes is computed before anything is written, so a
+  // transform that cannot apply stops here with the tree untouched. A dry
+  // run makes the same check.
+  const plan = buildPlan(root, modules, answers.selection.drop);
+  let changes;
+  try {
+    changes = planApply(root, {
+      dropIds: answers.selection.drop,
+      plan,
+      backend: answers.backend,
+      brand: answers.branded ? { name: answers.name, description: answers.description } : null,
+      palette: answers.palette,
+      signIn: answers.signIn,
+      billingModel: answers.billingModel,
+      recipe: answers.recipe,
+      provider: answers.providerChanged ? answers.provider : null,
+      keepMarkers: args.keepMarkers,
+    });
+  } catch (error) {
+    console.error(`\n${c.err("The plan cannot be applied:")} ${error instanceof Error ? error.message : error}`);
+    console.error("Nothing was written.");
+    return 1;
+  }
+  const listPlan = args.dryRun || !prompter || args.verbose;
+  printPlan(root, { answers, modules, plan, changes, listPlan, keepMarkers: args.keepMarkers });
+  if (args.dryRun) {
+    say(c.dim("\n--dry-run: nothing changed."));
+    return 0;
+  }
+  // A clean tree makes git the review and the undo. --force gives that up, so ask once.
+  if (prompter && args.force && !(await prompter.confirm("\nApply on a dirty tree?", false))) {
+    say(c.dim("Aborted, nothing changed."));
+    return 1;
+  }
+
+  say("");
+  if (!writeChanges(root, changes, args.force)) return 1;
+  await tidyTree(root, { plan, changes, listPlan });
+
+  // The checks, the website build and the deploys all run from node_modules
+  // and fail without saying why when it is missing, so they wait for
+  // `pnpm install` and Next lists them.
+  const installed = existsSync(join(root, "node_modules"));
+  if (!installed)
+    warn(
+      "node_modules is missing, so the checks and the cloud steps wait: run pnpm install, then the steps under Next",
+    );
+  const verified = args.skipVerify || !installed ? null : await runVerify(root, { tests: args.withTests });
+  say(c.dim("  review: git diff · undo: git checkout ."));
+
+  // A headless run leaves the cloud steps to Next.
+  const cloud =
+    prompter && installed
+      ? await runCloudSteps(root, { prompter, args, answers })
+      : { firebase: null, supabase: null, payments: null };
+
+  // The console checklist stays where the Firebase step printed it.
+  say(`\n${c.bold(`Done. ${answers.name} is configured.`)}\n`);
+  say(c.bold("Next"));
+  const steps = nextSteps(
+    {
+      installed,
+      backend: answers.backend,
+      firebaseCli: answers.firebaseCli,
+      billingKept: answers.billingKept,
+      provider: answers.provider,
+      ...cloud,
+    },
+    c,
+  );
+  steps.forEach((text, i) => step(i + 1, text));
+  if (answers.recipe)
+    say(c.dim("  Numbers (free uses, trial days, when to ask) live in apps/extension/paywall.config.ts"));
+
+  const failed = [
+    ...(verified?.typecheck === false ? ["Typecheck"] : []),
+    ...(verified?.tests === false ? ["Unit tests"] : []),
+  ];
+  if (failed.length > 0) {
+    say(`\n${c.err(`${failed.join(" and ")} failed; inspect the output above before shipping.`)}`);
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * A step run on its own (`--firebase`, `--supabase`, `--payments-setup`).
+ * @param {string} root
+ * @param {(typeof STANDALONE_STEPS)[number]} standalone
+ * @param {Args} args
+ */
+async function runStandalone(root, standalone, args) {
+  if (args.dryRun) {
+    say(
+      "--dry-run previews the prune plan only; the Firebase, Supabase and payments steps have none. Nothing changed.",
+    );
+    return 0;
+  }
+  const prompter = args.yes ? null : createPrompter();
+  try {
+    const result = await standalone.run(root, { prompter, args });
+    if ("rules" in result && result.rules === false) warn(RULES_LATER);
+    return result.ok ? 0 : 1;
+  } finally {
+    prompter?.close();
+  }
+}
 
 /** @param {string} from */
 function findRoot(from) {
@@ -83,13 +244,11 @@ function gitDirty(root) {
 }
 
 /**
- * The clone ships its own copy of this wizard (tooling/create), matched to
- * the module layout of that exact kit version. `pnpm create extstart`
- * resolves to the copy published on npm, which can be older than the
- * clone. So a copy running from OUTSIDE the clone hands over to the
- * clone's copy: the clone is authoritative, and a stale npm release can
- * never prune the wrong files. Returns the child's exit code, or null
- * when there is nothing to hand over to.
+ * `pnpm create extstart` runs the copy published on npm, which can be older
+ * than the clone. The clone's own copy (tooling/create) matches its module
+ * layout, so a copy running from outside the clone hands over to it and a
+ * stale release never prunes the wrong files. Returns the child's exit
+ * code, or null when there is nothing to hand over to.
  * @param {string[]} argv
  */
 function handOverToClone(argv) {
@@ -108,15 +267,13 @@ function handOverToClone(argv) {
   }
 }
 
-/* ---------------- the run's parts ---------------- */
-
 /**
- * What the plan keeps and drops. Interactively only what the buyer's
- * answers dropped (the other stack and the kit's own seller modules are no
- * news); a dry run, a headless run and --verbose list every file.
+ * What the plan keeps and drops. At the terminal only the modules the
+ * answers dropped (the other stack and the seller modules are no news); a
+ * dry run, a headless run and --verbose list every file.
  * @param {string} root
  * @param {{
- *   answers: Awaited<ReturnType<typeof askQuestions>>,
+ *   answers: Answers,
  *   modules: any[],
  *   plan: ReturnType<typeof buildPlan>,
  *   changes: ReturnType<typeof planApply>,
@@ -158,12 +315,71 @@ function printPlan(root, { answers, modules, plan, changes, listPlan, keepMarker
 }
 
 /**
- * The project step of the chosen stack, then payments, each offered with
- * Enter as yes. The Firebase step is offered only when the CLI is
- * installed and logged in (otherwise Next says what to install); the
- * Supabase step always (it finds the access token or asks for it).
+ * Write the plan: every file, then every deletion. Returns false after
+ * saying what failed and, when part of it was written, how to undo that.
  * @param {string} root
- * @param {{ prompter: ReturnType<typeof createPrompter>, args: ReturnType<typeof parseArgs>, answers: Awaited<ReturnType<typeof askQuestions>> }} input
+ * @param {ReturnType<typeof planApply>} changes
+ * @param {boolean} force the run started on a dirty tree
+ */
+function writeChanges(root, changes, force) {
+  try {
+    commitApply(root, changes);
+    return true;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/** @type {{ partial?: boolean }} */ (error).partial) {
+      console.error(`${c.err("Stopped partway:")} ${message}`);
+      console.error(
+        `Undo what was written: git checkout . && git clean -fd${force ? " (this also drops the uncommitted changes you ran it on)" : ""}`,
+      );
+    } else {
+      console.error(`${c.err("Could not write:")} ${message}\nNothing was written.`);
+    }
+    return false;
+  }
+}
+
+/**
+ * The prune edits package.json files, and a stripped marker can leave lines
+ * Prettier lays out differently. CI installs with a frozen lockfile and
+ * checks formatting, so the lockfile is synced and the written files
+ * formatted as part of the run.
+ * @param {string} root
+ * @param {{ plan: ReturnType<typeof buildPlan>, changes: ReturnType<typeof planApply>, listPlan: boolean }} input
+ */
+async function tidyTree(root, { plan, changes, listPlan }) {
+  const removed = plan.deletions.length;
+  const tidy = await task(
+    "Tailoring the kit to your answers",
+    async () => ({
+      lockfile: removed > 0 || plan.depRemovals.length > 0 ? await syncLockfile(root) : "skipped",
+      format: await formatWritten(
+        root,
+        changes.writes.map((write) => write.path),
+      ),
+    }),
+    { done: `Kit tailored to your answers${removed > 0 ? ` (${removed} files removed)` : ""}` },
+  );
+  // A headless or verbose run lists what each answer wrote. At the terminal
+  // only the warnings show, and git diff has the rest.
+  for (const note of changes.notes) {
+    if (note.level !== "ok") warn(note.text);
+    else if (listPlan) ok(note.text);
+  }
+  if (tidy.lockfile === "synced" && listPlan) ok("pnpm-lock.yaml synced with the pruned tree");
+  if (tidy.lockfile === "failed")
+    warn("pnpm install failed; run it before your first push (CI installs with --frozen-lockfile)");
+  if (tidy.format === "failed")
+    warn("Prettier failed; run `pnpm format` before your first push (CI checks formatting)");
+}
+
+/**
+ * The chosen stack's project step, then payments, each offered with Enter
+ * as yes. The Firebase step is offered only when its CLI is installed and
+ * logged in; otherwise Next says what to install. The Supabase step is
+ * always offered: it finds the access token or asks for it.
+ * @param {string} root
+ * @param {{ prompter: Prompter, args: Args, answers: Answers }} input
  */
 async function runCloudSteps(root, { prompter, args, answers }) {
   const { backend, billingKept, provider } = answers;
@@ -183,11 +399,10 @@ async function runCloudSteps(root, { prompter, args, answers }) {
       supabase = await runSupabaseSetup(root, { prompter, args });
   }
 
-  // Payments right away, on either stack. On Firebase the step reads the
-  // Blaze plan itself (the Firebase step's reading is stale by now: the
-  // buyer had the checklist and time in the console) and waits with the
-  // upgrade link when the plan is off. On Supabase it reuses the project
-  // step's access token.
+  // On Firebase the payments step reads the Blaze plan itself (the buyer may
+  // have upgraded while working through the checklist) and waits with the
+  // upgrade link when it is off. On Supabase it reuses the project step's
+  // access token.
   let payments = null;
   const project = backend === "supabase" ? supabase?.ok && supabase.ref : firebase?.ok && firebase.projectId;
   if (billingKept && project && provider) {
@@ -204,188 +419,6 @@ async function runCloudSteps(root, { prompter, args, answers }) {
     }
   }
   return { firebase, supabase, payments };
-}
-
-/* ---------------- main ---------------- */
-
-async function main() {
-  const argv = process.argv.slice(2);
-  const handedOver = handOverToClone(argv);
-  if (handedOver !== null) return handedOver;
-
-  const args = parseArgs(argv);
-  setVerbose(args.verbose);
-  if (args.help) {
-    console.log(HELP);
-    return 0;
-  }
-  const nodeProblem = nodeVersionProblem();
-  if (nodeProblem !== null) {
-    console.error(nodeProblem);
-    return 1;
-  }
-
-  const root = findRoot(process.cwd());
-  if (!root) {
-    console.error(
-      "This wizard configures an existing ExtensionStart clone in place.\n" +
-        "Run it from inside your clone (pnpm-workspace.yaml + apps/extension not found).",
-    );
-    return 1;
-  }
-  const standalone = STANDALONE_STEPS.find(
-    (s) => args[/** @type {"firebase" | "supabase" | "paymentsSetup"} */ (s.flag)],
-  );
-  if (standalone) {
-    if (args.dryRun) {
-      say(
-        "--dry-run previews the prune plan only; the Firebase, Supabase and payments steps have none. Nothing changed.",
-      );
-      return 0;
-    }
-    const stepPrompter = args.yes ? null : createPrompter();
-    try {
-      const result = await standalone.run(root, { prompter: stepPrompter, args });
-      if ("rules" in result && result.rules === false) warn(RULES_LATER);
-      return result.ok ? 0 : 1;
-    } finally {
-      stepPrompter?.close();
-    }
-  }
-
-  if (!args.dryRun && !args.force && gitDirty(root)) {
-    console.error(
-      `${c.err("Uncommitted changes in your working tree.")} The wizard deletes and rewrites files;\n` +
-        "commit or stash first so the result is one git diff. (--force overrides.)",
-    );
-    return 1;
-  }
-
-  const modules = discoverModules(root);
-  const prompter = args.yes ? null : createPrompter();
-
-  try {
-    /* ---- 1. questionnaire ---- */
-    const answers = await askQuestions(root, { args, prompter, modules });
-    const { name, backend, selection, billingKept, signIn, billingModel } = answers;
-
-    /* ---- 2. plan: everything the run writes, computed before anything is
-       written. A transform that cannot apply stops here with the tree
-       untouched, and --dry-run runs the same check. Interactively just
-       keep/drop: the tree is clean (or the buyer passed --force), so git is
-       the review and the undo. ---- */
-    const plan = buildPlan(root, modules, selection.drop);
-    let changes;
-    try {
-      changes = planApply(root, {
-        dropIds: selection.drop,
-        plan,
-        backend,
-        brand: answers.branded ? { name, description: answers.description } : null,
-        palette: answers.palette,
-        signIn,
-        billingModel,
-        recipe: answers.recipe,
-        provider: answers.providerChanged ? answers.provider : null,
-        keepMarkers: args.keepMarkers,
-      });
-    } catch (error) {
-      console.error(`\n${c.err("The plan cannot be applied:")} ${error instanceof Error ? error.message : error}`);
-      console.error("Nothing was written.");
-      return 1;
-    }
-    const listPlan = args.dryRun || !prompter || args.verbose;
-    printPlan(root, { answers, modules, plan, changes, listPlan, keepMarkers: args.keepMarkers });
-    if (args.dryRun) {
-      say(c.dim("\n--dry-run: nothing changed."));
-      return 0;
-    }
-    // With --force the dirty-tree guarantee is gone, so ask once.
-    if (prompter && args.force && !(await prompter.confirm("\nApply on a dirty tree?", false))) {
-      say(c.dim("Aborted, nothing changed."));
-      return 1;
-    }
-
-    /* ---- 3. apply: every file, then every deletion ---- */
-    say("");
-    try {
-      commitApply(root, changes);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (/** @type {{ partial?: boolean }} */ (error).partial) {
-        console.error(`${c.err("Stopped partway:")} ${message}`);
-        console.error(
-          `Undo what was written: git checkout . && git clean -fd${args.force ? " (this also drops the uncommitted changes you ran it on)" : ""}`,
-        );
-      } else {
-        console.error(`${c.err("Could not write:")} ${message}\nNothing was written.`);
-      }
-      return 1;
-    }
-    // The prune changed package.json files (CI installs with a frozen
-    // lockfile), and stripped markers can leave lines Prettier would join
-    // (CI checks formatting): both are part of tailoring the tree.
-    const removed = plan.deletions.length;
-    const tidy = await task(
-      "Tailoring the kit to your answers",
-      async () => ({
-        lockfile: removed > 0 || plan.depRemovals.length > 0 ? await syncLockfile(root) : "skipped",
-        format: await formatWritten(
-          root,
-          changes.writes.map((write) => write.path),
-        ),
-      }),
-      { done: `Kit tailored to your answers${removed > 0 ? ` (${removed} files removed)` : ""}` },
-    );
-    // What each answer wrote: listed for a headless or verbose run; a
-    // buyer at the terminal gets the warnings (git diff has the rest).
-    for (const note of changes.notes) {
-      if (note.level !== "ok") warn(note.text);
-      else if (listPlan) ok(note.text);
-    }
-    if (tidy.lockfile === "synced" && listPlan) ok("pnpm-lock.yaml synced with the pruned tree");
-    if (tidy.lockfile === "failed")
-      warn("pnpm install failed; run it before your first push (CI installs with --frozen-lockfile)");
-    if (tidy.format === "failed")
-      warn("Prettier failed; run `pnpm format` before your first push (CI checks formatting)");
-
-    /* ---- 4. verify: the pruned tree still typechecks ---- */
-    // The checks, the website build and the backend deploy all run from
-    // node_modules. Without it they fail in ways that do not say why, so
-    // they wait for pnpm install, and Next lists them after it.
-    const installed = existsSync(join(root, "node_modules"));
-    if (!installed)
-      warn(
-        "node_modules is missing, so the checks and the cloud steps wait: run pnpm install, then the steps under Next",
-      );
-    const verified = args.skipVerify || !installed ? { ran: false } : await runVerify(root, { tests: args.withTests });
-    say(c.dim("  review: git diff · undo: git checkout ."));
-
-    /* ---- 5. the project step and payments (headless runs name them in Next) ---- */
-    const cloud =
-      prompter && installed
-        ? await runCloudSteps(root, { prompter, args, answers })
-        : { firebase: null, supabase: null, payments: null };
-
-    /* ---- 6. next: only the commands still to run (lib/next-steps.js). The
-       console checklist stays where the Firebase step printed it. ---- */
-    say(`\n${c.bold(`Done. ${name} is configured.`)}\n`);
-    say(c.bold("Next"));
-    const steps = nextSteps(
-      { installed, backend, firebaseCli: answers.firebaseCli, billingKept, provider: answers.provider, ...cloud },
-      c,
-    );
-    steps.forEach((text, i) => step(i + 1, text));
-    if (answers.recipe)
-      say(c.dim("  Numbers (free uses, trial days, when to ask) live in apps/extension/paywall.config.ts"));
-    if (verified.ran && "typecheck" in verified && verified.typecheck === false) {
-      say(`\n${c.err("Typecheck failed; inspect the output above before shipping.")}`);
-      return 1;
-    }
-    return 0;
-  } finally {
-    prompter?.close();
-  }
 }
 
 main().then(

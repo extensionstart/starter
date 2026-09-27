@@ -1,11 +1,9 @@
 /**
- * `pnpm stripe:listen` — forward Stripe test-mode events to the LOCAL
- * functions emulator webhook. The emulator URL embeds the active Firebase
- * project id, so it is resolved from `.firebaserc` (what `firebase use`
- * wrote) instead of being hardcoded.
- *
- * Requires the Stripe CLI (`stripe`) and a running emulator (`pnpm serve`).
- * Copy the `whsec_…` it prints into backend/functions/.secret.local.
+ * `pnpm stripe:listen`: forwards Stripe test-mode events to the local
+ * functions emulator's webhook route, whose URL holds the project id from
+ * .firebaserc. Needs the Stripe CLI and a running emulator (`pnpm serve`).
+ * Copy the `whsec_…` it prints into backend/functions/.secret.local as
+ * STRIPE_WEBHOOK_SECRET.
  */
 import { spawnSync } from "node:child_process";
 import process from "node:process";
@@ -19,7 +17,7 @@ const result = spawnSync("stripe", ["listen", "--forward-to", forwardTo], {
   stdio: "inherit",
 });
 if (result.error?.code === "ENOENT") {
-  console.error("✗ Stripe CLI not found — install it: https://stripe.com/docs/stripe-cli");
+  console.error("✗ Stripe CLI not found. Install it: https://stripe.com/docs/stripe-cli");
   process.exit(1);
 }
 process.exit(result.status ?? 0);

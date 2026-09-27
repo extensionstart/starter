@@ -8,46 +8,42 @@
 @source "../../../packages/ui/src";
 @source "../../../packages/paywall/src"; /* module:billing */
 
-/* Class-based dark mode so the theme setting can override the OS —
-   utils/theme.ts toggles `.dark` on the page's <html> (or a content
+/* Class-based dark mode, so the theme setting can override the OS:
+   utils/theme.ts toggles `.dark` on the page's <html> (or on a content
    script's shadow wrapper). */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ---------------------------------------------------------------------------
- * ExtensionStart design tokens
+/* The design tokens.
  *
- * Color model: one gray scale (neutral) and one brand scale (accent), both
- * from the palette imported above, plus three semantic intents (success /
- * warning / danger) declared below. To rebrand, pick another palette, or
- * copy one and change its values. The stock Tailwind palette is off, so
- * raw palette utilities (`bg-blue-600`, `text-gray-500`, `bg-purple-400`,
- * …) do not compile — use the token scales instead.
+ * Colors: one gray scale (neutral) and one brand scale (accent), both from
+ * the palette imported above, plus three status scales (success, warning,
+ * danger) below. To rebrand, pick another palette, or copy one and change
+ * its values. The stock Tailwind palette is off, so utilities like
+ * `bg-blue-600` do not compile.
  *
- * Components use the color roles (background, foreground, muted-foreground,
- * border, primary, brand…), which flip with the theme on their own. Raw
- * steps are for illustrations only.
+ * Components color with the roles further down (background, foreground,
+ * muted-foreground, border, primary, brand, and the rest), which follow the
+ * theme on their own. The raw scale steps are for illustrations only.
  *
- * Radius convention, the Material 3 shape scale:
- *   rounded-sm   → 4px, extra-small: text fields, snackbars, menus
- *   rounded-lg   → 8px, small: chips
- *   rounded-xl   → 12px, medium: cards, option rows
- *   rounded-2xl  → 16px, large: sheets and large containers
- *   rounded-3xl  → 28px, extra-large: dialogs
- *   rounded-full → buttons, segmented buttons, pills, avatars
+ * Radius, the Material 3 shape scale:
+ *   rounded-sm    4px, extra-small: text fields, snackbars, menus
+ *   rounded-lg    8px, small: chips
+ *   rounded-xl    12px, medium: cards, option rows
+ *   rounded-2xl   16px, large: sheets and large containers
+ *   rounded-3xl   28px, extra-large: dialogs
+ *   rounded-full  buttons, segmented buttons, pills, avatars
  *
- * Fonts: @font-face lives in @extensionstart/ui/fonts.css, imported by HTML
- * surfaces only —
- * never by the content script. Shadow UI on host pages falls back to the
- * system stack by design (shipping font files to every page would need
- * web_accessible_resources and a per-page fetch).
- * ------------------------------------------------------------------------- */
+ * Fonts: the @font-face rules live in @extensionstart/ui/fonts.css, which
+ * the hub pages import and the content script never does. On-page UI falls
+ * back to the system fonts by design: shipping font files to every page
+ * would need web_accessible_resources and a fetch per page. */
 
 @theme {
   /* The palette cleared the stock colors; these join its two scales. */
   --color-white: #fff;
   --color-black: #000;
 
-  /* Semantic: success (Google Green; 950 extrapolated). Status only. */
+  /* Success (Google Green; 950 extrapolated). Status only. */
   --color-success-50: #e6f4ea;
   --color-success-100: #ceead6;
   --color-success-200: #a8dab5;
@@ -60,8 +56,8 @@
   --color-success-900: #0d652d;
   --color-success-950: #07401c;
 
-  /* Semantic: warning (Google Yellow; 950 extrapolated). Yellow never
-     passes as text before 950 — tinted chips use warning-950 ink. */
+  /* Warning (Google Yellow; 950 extrapolated). Yellow only passes as text
+     at 950, so tinted chips use warning-950 ink. */
   --color-warning-50: #fef7e0;
   --color-warning-100: #feefc3;
   --color-warning-200: #fde293;
@@ -74,7 +70,7 @@
   --color-warning-900: #e37400;
   --color-warning-950: #a04a00;
 
-  /* Semantic: danger (Google Red; 950 extrapolated). */
+  /* Danger (Google Red; 950 extrapolated). */
   --color-danger-50: #fce8e6;
   --color-danger-100: #fad2cf;
   --color-danger-200: #f6aea9;
@@ -87,17 +83,17 @@
   --color-danger-900: #a50e0e;
   --color-danger-950: #680606;
 
-  /* Typography — the Google trio, bundled in @extensionstart/ui/fonts.css; no CDN.
-     Display carries headings, Sans carries body/UI, Code carries uids,
-     shortcuts, and stats. In the content script the faces are absent and
-     these stacks resolve to the system fallbacks. */
+  /* Type: the Google trio, bundled in @extensionstart/ui/fonts.css (no CDN).
+     Display for headings, Sans for body and UI, Code for ids, shortcuts and
+     stats. In the content script the faces are absent and these stacks fall
+     back to the system fonts. */
   --font-sans:
     "Google Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display:
     "Google Sans Flex", "Google Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Google Sans Code", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
-  /* Radius scale — see convention at the top of this file. */
+  /* The radius scale (see the top of this file). */
   --radius-*: initial;
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -122,19 +118,18 @@
     }
   }
 
-  /* Spacing base unit: all spacing/sizing utilities derive from this. */
+  /* The spacing unit every spacing and sizing utility derives from. */
   --spacing: 0.25rem;
 }
 
-/* ---------------------------------------------------------------------------
- * Color roles: what components color with. Each holds the light value here
- * and the dark value in the `.dark` rule below, which redefines the same
- * variables wherever the theme class sits (<html> in extension pages, the
- * shadow wrapper on web pages), so component code never pairs a class with
- * a `dark:` twin. The names are shadcn/ui's where the meaning is the same;
+/* The color roles components use. Each holds its light value here and its
+ * dark value in the `.dark` rule below, which redefines the same variables
+ * wherever the theme class sits (<html> in extension pages, the shadow
+ * wrapper on web pages), so component code never pairs a class with a
+ * `dark:` twin. The names are shadcn/ui's where the meaning is the same;
  * `X-foreground` is the text that sits on `X`. The brand roles (primary,
- * secondary, brand) come from the palette; the rest are here and follow
- * its gray scale.
+ * secondary, brand) come from the palette; the rest are here and follow its
+ * gray scale.
  *
  *   background / foreground       the page and its text
  *   muted-foreground              secondary text, icons, captions
@@ -152,8 +147,7 @@
  *   warning / -foreground         a warning tint and its text (yellow only
  *                                 reads as text at warning-950)
  *
- * A tint's edge is its foreground at 20%: `border-success-foreground/20`.
- * ------------------------------------------------------------------------- */
+ * A tint's edge is its foreground at 20%: `border-success-foreground/20`. */
 @theme {
   --color-background: var(--color-neutral-50);
   --color-foreground: var(--color-neutral-900);
@@ -196,15 +190,15 @@
   }
 
   /* The page behind every surface is the background too: a dialog that
-     grows the popup, or a short tab in the side panel, otherwise shows the
+     grows the popup, or a tab shorter than its window, otherwise shows the
      browser's white under a dark UI. */
   html {
     background-color: var(--color-background);
     color: var(--color-foreground);
   }
 
-  /* Headings: the display face at medium weight — hierarchy comes from
-     size and tone, not extra boldness. Body stays at 400. */
+  /* Headings: the display face at medium weight. Hierarchy comes from size
+     and tone, not boldness; body text stays at 400. */
   h1,
   h2,
   h3,

@@ -1,17 +1,19 @@
 /**
  * What the provider scripts share: the deploy's settings and secrets, and
- * one way to stop. On the Firebase stack the settings live in
- * backend/functions/.env, which `firebase deploy` reads and a plain `node`
- * script does not, so the seeds load it here, and a secret the environment
- * does not hold comes from the project's Secret Manager. The Supabase stack
- * has neither: its settings and secrets arrive in the environment.
+ * one way to stop. The environment's values come first.
  */
+// module:backend-firebase:start
+// On the Firebase stack the settings also live in backend/functions/.env,
+// which `firebase deploy` reads and a plain `node` script does not, so the
+// seeds load it here, and a secret the environment does not hold comes from
+// the project's Secret Manager.
 import { execFileSync } from "node:child_process";
+// module:backend-firebase:end
 import { existsSync } from "node:fs";
 import process from "node:process";
 
 const FUNCTIONS_ENV = new URL("../functions/.env", import.meta.url);
-const PROJECT_GUARD = new URL("../functions/scripts/check-project.mjs", import.meta.url);
+const PROJECT_GUARD = new URL("../functions/scripts/check-project.mjs", import.meta.url); // module:backend-firebase
 
 /** Print the reason and exit 1. */
 export function fail(message) {
@@ -19,13 +21,13 @@ export function fail(message) {
   process.exit(1);
 }
 
-/** Load backend/functions/.env when present; a variable the environment already sets wins. */
+/** Loads backend/functions/.env when present. A variable the environment already sets wins. */
 export function loadDeployEnv() {
   if (existsSync(FUNCTIONS_ENV)) process.loadEnvFile(FUNCTIONS_ENV);
 }
 
 /**
- * BILLING_TRIAL_DAYS read the way the backend reads it
+ * BILLING_TRIAL_DAYS, read the way the backend reads it
  * (src/billing/provider.ts): unset or blank is 0 (no trial), a whole number
  * is that many days, and anything else is null, a value to fix.
  * @param {string | undefined} value
@@ -49,6 +51,7 @@ export function trialDays() {
   return days;
 }
 
+// module:backend-firebase:start
 /**
  * A secret from the selected Firebase project's Secret Manager, or null
  * when it has none (or the Firebase CLI cannot reach it).
@@ -65,23 +68,27 @@ export function firebaseSecret(name) {
     return null;
   }
 }
+// module:backend-firebase:end
 
 /**
- * A provider secret: the environment's value when set (the Supabase stack
- * and the setup wizard pass it that way), else the Firebase project's
- * Secret Manager, once the project guard says the project is yours (never
- * the checked-in placeholder).
+ * A provider secret: the environment's value when set (the setup wizard
+ * passes it that way), else the stack's secret store.
  * @param {string} name e.g. STRIPE_SECRET_KEY
  */
 export async function providerSecret(name) {
   const fromEnv = process.env[name];
   if (fromEnv !== undefined && fromEnv !== "") return fromEnv;
-  // A clone without the Firebase backend has no Secret Manager to ask.
-  if (!existsSync(PROJECT_GUARD)) fail(`${name} is not set: export it in the environment first.`);
-  const { assertBuyerProject } = await import(PROJECT_GUARD.href);
-  assertBuyerProject();
-  return (
-    firebaseSecret(name) ??
-    fail(`${name} is not set: export it in the environment, or run \`firebase functions:secrets:set ${name}\` first.`)
-  );
+  // module:backend-firebase:start
+  // The Firebase project's Secret Manager, once the guard has checked the
+  // project is yours (never the checked-in placeholder).
+  if (existsSync(PROJECT_GUARD)) {
+    const { assertBuyerProject } = await import(PROJECT_GUARD.href);
+    assertBuyerProject();
+    return (
+      firebaseSecret(name) ??
+      fail(`${name} is not set: export it in the environment, or run \`firebase functions:secrets:set ${name}\` first.`)
+    );
+  }
+  // module:backend-firebase:end
+  return fail(`${name} is not set: export it in the environment first.`);
 }

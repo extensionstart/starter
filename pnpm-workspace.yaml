@@ -17,9 +17,11 @@ minimumReleaseAge: 4320
 # install until someone decides: `pnpm approve-builds`, or an entry here.
 # None runs today: the toolchain builds, tests and packs with all of them off.
 allowBuilds:
+  # module:backend-firebase:start
   # Firebase App Hosting auto-init from FIREBASE_WEBAPP_CONFIG at install
   # time; the extension hands initializeApp its own config.
   "@firebase/util": false
+  # module:backend-firebase:end
   # Fetches the binary only when the @esbuild/<platform> package is missing,
   # then swaps the CLI shim for it; wxt, vite and astro use the JS API, which
   # loads the binary from that package.

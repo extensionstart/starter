@@ -1,9 +1,7 @@
 /**
- * The real StripeGateway — the only file that imports the Stripe SDK.
- * Kept to mechanical translation (no mapping decisions live here) so the
- * adapter's logic stays testable without Stripe. Runtime-neutral: the SDK
- * speaks fetch and verifies signatures with Web Crypto, so the same file
- * runs on Cloud Functions (Node) and Supabase Edge (Deno).
+ * The StripeGateway on the Stripe SDK, the only file that imports it. It
+ * only translates calls; every decision lives in the adapter. The SDK uses
+ * fetch and Web Crypto here, so the same file runs on Node and on Deno.
  */
 import Stripe from "stripe";
 import type { CatalogPriceInput } from "./catalog.js";
@@ -11,13 +9,12 @@ import type { StripeCheckoutParams, StripeEvent, StripeGateway } from "./stripe-
 import { WebhookVerificationError } from "./types.js";
 
 /**
- * Purchasable means the price is active AND its product is: Stripe keeps a
- * price active when its product is archived and refuses only at checkout
- * ("its product is not active"). `expand: ["data.product"]` makes the
- * product visible here.
+ * A price is purchasable only while its product is active too: Stripe keeps
+ * the price of an archived product active and refuses it only at checkout.
+ * The list calls expand the product so this can check it.
  */
 function productIsActive(product: string | Stripe.Product | Stripe.DeletedProduct): boolean {
-  if (typeof product === "string") return true; // not expanded — nothing known against it
+  if (typeof product === "string") return true; // not expanded: nothing to check
   if ("deleted" in product && product.deleted === true) return false;
   return (product as Stripe.Product).active;
 }
@@ -36,16 +33,14 @@ export function createStripeGateway(secretKey: string, webhookSecret: string, fe
       });
       const price = prices.data[0];
       if (!price || !productIsActive(price.product)) return null;
-      // metadata carries credit amounts: `credits` on packs,
-      // `monthly_credits` on metered plans — seller-set in Stripe, so it's
-      // server-side data the client can never influence.
+      // The metadata carries the credit amounts (`credits`, `monthly_credits`).
+      // You set them in Stripe, so no client can influence them.
       return { id: price.id, type: price.type, metadata: price.metadata };
     },
 
     async listPrices() {
       const rows: CatalogPriceInput[] = [];
-      // Iterating the list pages through the whole catalog; one call alone
-      // stops at 100 prices and would hide the rest.
+      // Iterates every page: one page stops at 100 prices and would hide the rest.
       for await (const price of stripe.prices.list({ active: true, limit: 100, expand: ["data.product"] })) {
         if (typeof price.lookup_key !== "string" || price.unit_amount === null) continue;
         if (!productIsActive(price.product)) continue;
@@ -96,7 +91,7 @@ export function createStripeGateway(secretKey: string, webhookSecret: string, fe
           ? { payment_intent_data: { metadata: params.paymentIntentMetadata } }
           : {}),
       });
-      if (session.url === null) throw new Error("[billing] checkout session has no url");
+      if (session.url === null) throw new Error("[stripe] the checkout session came back without a url");
       return { url: session.url };
     },
 
@@ -110,14 +105,14 @@ export function createStripeGateway(secretKey: string, webhookSecret: string, fe
 
     async verifyWebhook(rawBody, signature) {
       try {
-        // Bytes decode losslessly for a UTF-8 JSON body; constructEventAsync
-        // checks the signature with Web Crypto on both runtimes.
+        // A UTF-8 JSON body decodes losslessly, so the signature still matches.
         const payload = typeof rawBody === "string" ? rawBody : new TextDecoder().decode(rawBody);
         const event = await stripe.webhooks.constructEventAsync(payload, signature, webhookSecret);
         return event as unknown as StripeEvent;
       } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
         throw new WebhookVerificationError(
-          error instanceof Error ? error.message : "[stripe] webhook verification failed",
+          `[stripe] webhook signature verification failed (is STRIPE_WEBHOOK_SECRET this endpoint's signing secret?): ${reason}`,
         );
       }
     },

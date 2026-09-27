@@ -10,8 +10,7 @@ import { FirebaseError } from "firebase/app";
 import { GoogleAuthProvider, type AuthCredential } from "firebase/auth/web-extension";
 import { AuthError, type InteractiveCredentialProvider } from "@extensionstart/core-auth";
 import { sendMessage } from "@/utils/messaging";
-
-const HOSTING_URL = import.meta.env.WXT_FIREBASE_HOSTING_URL;
+import { FIREBASE_HOSTING_URL as HOSTING_URL } from "@/utils/urls";
 
 let creatingOffscreen: Promise<void> | null = null;
 let pendingCredential: Promise<AuthCredential> | null = null;

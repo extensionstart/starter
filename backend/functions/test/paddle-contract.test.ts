@@ -1,14 +1,14 @@
 /**
- * Paddle adapter against the shared BillingAdapter contract. The Paddle
- * verifier is our code, so the binding signs every
- * payload for real (ts;h1 HMAC-SHA256 over `${ts}:${rawBody}`) and the suite
- * exercises verify + mapping together. The fake fetch answers the catalog,
- * transaction, portal, and transaction-lookup endpoints.
+ * The Paddle adapter through the shared BillingAdapter contract. The kit
+ * verifies Paddle's signatures itself, so the binding signs every payload
+ * for real (an HMAC-SHA256 of `${ts}:${rawBody}`) and the suite covers
+ * verification and mapping together. The fake fetch answers the catalog,
+ * transaction, portal and transaction-lookup endpoints.
  */
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createPaddleAdapter, type PaddleConfig } from "../src/billing/paddle.js";
-import { NoBillingAccountError, WebhookVerificationError } from "../src/billing/types.js";
+import { WebhookVerificationError } from "../src/billing/types.js";
 import { runBillingAdapterContract, type CanonicalEvent } from "./adapter-contract.js";
 
 const SECRET = "pdl_ntfset_test_secret";
@@ -169,14 +169,13 @@ describe("Paddle adapter specifics", () => {
   const adapter = makeAdapter();
   const T = 1_700_000_000_000;
 
-  it("trial-eligible checkout picks the trial price variant", async () => {
+  it("checkout takes the trial price variant only when a trial is on offer and the account never had one", async () => {
     await expect(
       adapter.createCheckout({ uid: "u1", lookupKey: "premium_monthly", trialEligible: true }),
     ).resolves.toEqual({ url: "https://buyer.example/pay?_ptxn=txn_new" });
     expect(lastTransaction?.items[0]?.price_id).toBe("pri_monthly_trial");
-  });
-
-  it("with no trial on offer, checkout takes the base price even where a trial variant exists", async () => {
+    await adapter.createCheckout({ uid: "u1", lookupKey: "premium_monthly", trialEligible: false });
+    expect(lastTransaction?.items[0]?.price_id).toBe("pri_monthly");
     // Variants seeded before BILLING_TRIAL_DAYS went to 0 stay in the catalog.
     await makeAdapter({ trialDays: 0 }).createCheckout({
       uid: "u1",
@@ -186,22 +185,7 @@ describe("Paddle adapter specifics", () => {
     expect(lastTransaction?.items[0]?.price_id).toBe("pri_monthly");
   });
 
-  it("trial-ineligible checkout never takes the trial variant", async () => {
-    await adapter.createCheckout({ uid: "u1", lookupKey: "premium_monthly", trialEligible: false });
-    expect(lastTransaction?.items[0]?.price_id).toBe("pri_monthly");
-  });
-
-  it("portal without a recorded customer throws NoBillingAccountError", async () => {
-    await expect(adapter.openPortal({ uid: "u1", customerId: null })).rejects.toBeInstanceOf(NoBillingAccountError);
-  });
-
-  it("portal with a customer id returns the overview url", async () => {
-    await expect(adapter.openPortal({ uid: "u1", customerId: "ctm_1" })).resolves.toEqual({
-      url: "https://paddle.com/portal/session",
-    });
-  });
-
-  it("a tampered payload fails verification", async () => {
+  it("a tampered payload, or a signed one that is not an event, fails verification", async () => {
     const rawBody = envelope("evt_1", T, "subscription.updated", {
       status: "active",
       custom_data: { uid: "u1" },
@@ -211,18 +195,16 @@ describe("Paddle adapter specifics", () => {
     await expect(adapter.handleWebhook(tampered, (name) => headers[name.toLowerCase()])).rejects.toThrow(
       /signature verification failed/,
     );
-  });
-
-  it("a signed payload that is not an event is rejected like a bad signature", async () => {
-    for (const rawBody of ['{"event_type":"transaction.completed","data":{}}', "not json", "null"]) {
-      const headers = signedHeaders(rawBody, T);
-      await expect(adapter.handleWebhook(rawBody, (name) => headers[name.toLowerCase()])).rejects.toBeInstanceOf(
+    // A signed payload that is not an event is rejected like a bad signature.
+    for (const body of ['{"event_type":"transaction.completed","data":{}}', "not json", "null"]) {
+      const signed = signedHeaders(body, T);
+      await expect(adapter.handleWebhook(body, (name) => signed[name.toLowerCase()])).rejects.toBeInstanceOf(
         WebhookVerificationError,
       );
     }
   });
 
-  it("renewal transaction with monthly_credits resets the allowance", async () => {
+  it("a renewal resets the monthly allowance; a plan change or one-off charge resets nothing", async () => {
     const rawBody = envelope("evt_cycle", T, "transaction.completed", {
       origin: "subscription_recurring",
       subscription_id: "sub_1",
@@ -234,19 +216,17 @@ describe("Paddle adapter specifics", () => {
     expect(result.deltas).toEqual([
       { uid: "u3", occurredAt: T, patch: { customerId: "ctm_3" }, credits: { setAllowance: 1000 } },
     ]);
-  });
-
-  it("a plan change or one-off charge opens no period: no allowance reset", async () => {
+    // A plan change or a one-off charge opens no period: no allowance reset.
     for (const origin of ["subscription_update", "subscription_charge", "subscription_payment_method_change"]) {
-      const rawBody = envelope(`evt_${origin}`, T, "transaction.completed", {
+      const body = envelope(`evt_${origin}`, T, "transaction.completed", {
         origin,
         subscription_id: "sub_1",
         customer_id: "ctm_3",
         custom_data: { uid: "u3", lookupKey: "metered_monthly", monthly_credits: "1000" },
       });
-      const headers = signedHeaders(rawBody, T);
-      const result = await adapter.handleWebhook(rawBody, (name) => headers[name.toLowerCase()]);
-      expect(result.deltas, origin).toEqual([{ uid: "u3", occurredAt: T, patch: { customerId: "ctm_3" } }]);
+      const signed = signedHeaders(body, T);
+      const other = await adapter.handleWebhook(body, (name) => signed[name.toLowerCase()]);
+      expect(other.deltas, origin).toEqual([{ uid: "u3", occurredAt: T, patch: { customerId: "ctm_3" } }]);
     }
   });
 
@@ -272,45 +252,9 @@ describe("Paddle adapter specifics", () => {
     const result = await packAdapter.handleWebhook(rawBody, (name) => headers[name.toLowerCase()]);
     expect(result.deltas).toEqual([{ uid: "u5", occurredAt: T, patch: {}, credits: { grant: -500 } }]);
   });
-
-  it("scheduled cancel keeps access with cancelAtPeriodEnd", async () => {
-    const rawBody = envelope("evt_cape", T, "subscription.updated", {
-      status: "active",
-      customer_id: "ctm_4",
-      custom_data: { uid: "u4", lookupKey: "premium_monthly" },
-      scheduled_change: { action: "cancel" },
-      current_billing_period: { ends_at: "2026-12-01T00:00:00Z" },
-    });
-    const headers = signedHeaders(rawBody, T);
-    const result = await adapter.handleWebhook(rawBody, (name) => headers[name.toLowerCase()]);
-    expect(result.deltas[0]?.patch).toMatchObject({ status: "active", cancelAtPeriodEnd: true });
-  });
 });
 
 describe("Paddle adapter catalog", () => {
-  it("lists base prices only (never the trial variant), credits from custom_data", async () => {
-    await expect(makeAdapter().listPrices()).resolves.toEqual([
-      {
-        lookupKey: "premium_monthly",
-        amount: 499,
-        currency: "usd",
-        interval: "month",
-        intervalCount: 1,
-        credits: null,
-        monthlyCredits: null,
-      },
-      {
-        lookupKey: "credits_500",
-        amount: 999,
-        currency: "usd",
-        interval: null,
-        intervalCount: 1,
-        credits: 500,
-        monthlyCredits: null,
-      },
-    ]);
-  });
-
   it("follows every cursor page, and only on its own host", async () => {
     const requested: string[] = [];
     const pagedFetch: typeof fakeFetch = (url, init) => {

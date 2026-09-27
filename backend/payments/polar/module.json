@@ -17,7 +17,6 @@
     "backend/functions/scripts/doctor.mjs",
     "backend/functions/scripts/doctor-checks.mjs",
     "backend/functions/test/provider.test.ts",
-    "backend/functions/test/doctor-checks.test.ts",
     "apps/extension/entrypoints/content/index.tsx",
     "apps/extension/e2e/extension.spec.ts",
     "apps/extension/test/checkout-tabs.test.ts",
@@ -26,15 +25,15 @@
   "env": [
     {
       "name": "POLAR_ACCESS_TOKEN",
-      "description": "server secret — Polar organization access token (polar_oat_…), only when PAYMENT_PROVIDER=polar"
+      "description": "server secret: Polar organization access token (polar_oat_…), only when PAYMENT_PROVIDER=polar"
     },
     {
       "name": "POLAR_WEBHOOK_SECRET",
-      "description": "server secret — Polar webhook endpoint secret (standard-webhooks), only when PAYMENT_PROVIDER=polar"
+      "description": "server secret: Polar webhook endpoint secret (standard-webhooks), only when PAYMENT_PROVIDER=polar"
     },
     {
       "name": "POLAR_SANDBOX",
-      "description": "server env — \"true\" targets sandbox-api.polar.sh (separate account and token)"
+      "description": "server env: \"true\" targets sandbox-api.polar.sh (separate account and token)"
     }
   ]
 }

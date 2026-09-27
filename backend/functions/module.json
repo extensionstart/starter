@@ -14,9 +14,9 @@
     "packages/core-auth/src/google.ts",
     "packages/core-auth/src/email.ts",
     "packages/core-auth/test/auth-contract.test.ts",
-    "packages/core-auth/test/strategy.test.ts",
     "packages/core-auth/test/google.test.ts",
-    "backend/supabase/scripts/sync-core.mjs"
+    "backend/supabase/scripts/sync-core.mjs",
+    "backend/payments/stripe/create-webhook.mjs"
   ],
   "wiring": [
     "packages/core-auth/src/index.ts",
@@ -25,7 +25,19 @@
     "backend/supabase/README.md",
     "AGENTS.md",
     "README.md",
-    ".gitignore"
+    ".gitignore",
+    "apps/extension/entrypoints/content/index.tsx",
+    "apps/extension/env.d.ts",
+    "apps/extension/utils/urls.ts",
+    "apps/extension/wxt.config.ts",
+    "apps/extension/eslint.config.js",
+    "apps/extension/test/eslint-config.test.ts",
+    "apps/extension/components/account/ConnectBackend.tsx",
+    "apps/extension/.env.example",
+    "apps/site/src/pages/privacy.astro",
+    "backend/payments/deploy-env.mjs",
+    "apps/site/README.md",
+    "pnpm-workspace.yaml"
   ],
   "npmDependencies": {
     "firebase": "^12.3.0"

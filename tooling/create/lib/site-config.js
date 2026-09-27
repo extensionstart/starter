@@ -1,12 +1,10 @@
 /**
- * Field edits of the config sources the wizard rebrands:
- * apps/extension/site.config.ts (the extension's single rebrand point) and
- * apps/site/src/site.ts. Pure text transforms (unit tested in
- * test/site-config.test.js), plus one guarded read of site.config.ts for
- * the setup steps.
+ * Field edits of the two config files the wizard rebrands:
+ * apps/extension/site.config.ts (the extension's one rebrand point) and
+ * apps/site/src/site.ts.
  *
- * A field is a line-leading `key: "value"`: only the first line-leading
- * occurrence of a key counts, so inline entries such as
+ * A field is a `key: "value"` at the start of a line, and only the first
+ * such line for a key counts, so inline entries like
  * `{ lookupKey: "x", name: "Monthly" }` are never read or written.
  */
 import { readFileSync } from "node:fs";
@@ -18,8 +16,7 @@ export const SITE_CONFIG = "apps/extension/site.config.ts";
 const escape = (value) => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 
 /**
- * The value of a line-leading `key: "value"` field (escapes resolved), or
- * null.
+ * The value of a `key: "value"` field (escapes resolved), or null.
  * @param {string} source
  * @param {string} key
  */
@@ -43,8 +40,8 @@ export function readSiteField(root, key) {
 }
 
 /**
- * Set line-leading string fields. null/undefined values are skipped; a
- * key the source does not carry is skipped too.
+ * Set string fields. null and undefined values are skipped, and so is a key
+ * the source does not have.
  * @param {string} source
  * @param {Record<string, string | null | undefined>} fields
  * @returns {{ output: string, changed: string[] }} changed = keys whose value changed
@@ -64,7 +61,7 @@ export function applyStringFields(source, fields) {
   return { output, changed };
 }
 
-/** The kit's own addresses: its demo ships them, a buyer's extension must not. */
+/** The kit's own addresses: its demo uses them, and a buyer's extension must not. */
 export const KIT_ADDRESS_RE = /extensionstart\.com/;
 
 /** The first screen a signed-out user sees (`auth.signIn` in site.config.ts). */

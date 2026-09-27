@@ -18,7 +18,6 @@
     "backend/functions/scripts/doctor.mjs",
     "backend/functions/scripts/doctor-checks.mjs",
     "backend/functions/test/provider.test.ts",
-    "backend/functions/test/doctor-checks.test.ts",
     "apps/extension/entrypoints/content/index.tsx",
     "apps/extension/e2e/extension.spec.ts",
     "apps/site/src/site.ts",
@@ -27,15 +26,15 @@
   "env": [
     {
       "name": "PADDLE_API_KEY",
-      "description": "server secret — Paddle API key (pdl_…_apikey_…; keys expire, default 90 days), only when PAYMENT_PROVIDER=paddle"
+      "description": "server secret: Paddle API key (pdl_…_apikey_…; keys expire, default 90 days), only when PAYMENT_PROVIDER=paddle"
     },
     {
       "name": "PADDLE_WEBHOOK_SECRET",
-      "description": "server secret — Paddle notification destination secret (pdl_ntfset_…), only when PAYMENT_PROVIDER=paddle"
+      "description": "server secret: Paddle notification destination secret (pdl_ntfset_…), only when PAYMENT_PROVIDER=paddle"
     },
     {
       "name": "PADDLE_SANDBOX",
-      "description": "server env — \"true\" targets sandbox-api.paddle.com (separate seller account and keys)"
+      "description": "server env: \"true\" targets sandbox-api.paddle.com (separate seller account and keys)"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "name": "create-extstart",
   "version": "0.4.1",
-  "description": "ExtensionStart setup wizard \u2014 configures and prunes your clone of the kit in place. Run with `pnpm create extstart`.",
+  "description": "ExtensionStart setup wizard: configures and prunes your clone of the kit in place. Run with `pnpm create extstart`.",
   "homepage": "https://extensionstart.com",
   "license": "UNLICENSED",
   "type": "module",

@@ -46,8 +46,8 @@ interface ModalProps {
  * the `closeLabel` text button, so neither moves when a label changes.
  * Every dialog closes the same way: the X, the `closeLabel` button, and
  * Escape. The overlay is fixed in the local tree, no portal, so the same
- * markup renders in the popup, the side panel, and a content script's
- * shadow root.
+ * markup renders in an extension page and in a content script's shadow
+ * root.
  *
  * A plain fixed overlay goes wrong in an extension popup, which the browser
  * sizes to its document: a fixed element never counts toward that size, so
@@ -62,8 +62,8 @@ export function Modal({ label, mark, onClose, closeLabel, action, busy = false, 
   const box = useRef<HTMLDivElement>(null);
 
   // Focus moves into the dialog and back to where it was when it closes. On
-  // a host page it moves only when the page has nothing focused: a wall must
-  // not take the text field someone is typing in.
+  // a host page it moves only when the page has nothing focused: a dialog
+  // must not take the text field someone is typing in.
   useLayoutEffect(() => {
     const node = box.current;
     if (!node) return;

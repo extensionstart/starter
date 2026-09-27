@@ -1,20 +1,20 @@
 /**
  * Color palettes: the brand colors of the extension and its website. Each
  * is one CSS file in packages/ui/palettes/, imported on the first lines of
- * the extension's assets/tailwind.css and the website's global.css;
- * choosing one rewrites those import lines. The pages outside that build
- * (the hosted pages' page.css and the uninstall page, the Supabase copies
- * in return-pages.ts, the store asset templates) mark each palette color
- * with its token instead,
- * `--eyebrow: #dd2c00; /* palette: accent-800 *\/`, and choosing a palette
- * rewrites the marked values from the palette file. Pure; unit tested in
- * guards/palettes.test.js, which also checks every palette's contrast.
+ * the extension's assets/tailwind.css and the website's global.css, and
+ * choosing one rewrites those imports. The pages outside that build (the
+ * hosted pages' page.css and the uninstall page, their Supabase copies in
+ * return-pages.ts, the store asset templates) mark each palette color with
+ * its token instead, `--eyebrow: #dd2c00; /* palette: accent-800 *\/`, and
+ * choosing a palette rewrites the marked values from the palette file.
+ * guards/palettes.test.js checks every palette's contrast, and that the
+ * marked pages match the palette the extension imports.
  */
 
 /**
  * The palettes packages/ui/palettes/ ships, in menu order; ember is the
  * kit's own. A buyer's own palette is another file in that folder, offered
- * after these (questions.js).
+ * after these.
  */
 export const PALETTES = {
   ember: { hint: "bright orange, dark button labels, warm grays (the kit's own)" },
@@ -28,15 +28,14 @@ export const PALETTES = {
 /** Where a palette's file lives, repo-relative. */
 export const paletteFile = (/** @type {string} */ palette) => `packages/ui/palettes/${palette}.css`;
 
-/** Repo-relative stylesheets that import a palette: the extension's, then the website's (optional module). */
+/** Repo-relative stylesheets that import a palette: the extension's, then the website's. */
 export const PALETTE_FILES = ["apps/extension/assets/tailwind.css", "apps/site/src/styles/global.css"];
 
 /**
- * Repo-relative files with marked palette colors. page.css styles the
- * pages Firebase Hosting serves (backend-firebase); the uninstall page
- * adds its own colors (uninstall-feedback); return-pages.ts holds the
- * Supabase function's generated copies of the return pages, page.css
- * inlined, as JSON strings (backend-supabase). A clone keeps the ones its
+ * Repo-relative files with marked palette colors. page.css styles the pages
+ * Firebase Hosting serves, the uninstall page adds its own colors, and
+ * return-pages.ts holds the Supabase function's generated copies of the
+ * return pages as JSON strings, page.css inlined. A clone has the ones its
  * modules own.
  * @type {Array<{ path: string, embedded?: boolean }>}
  */
@@ -74,8 +73,6 @@ export function applyPalette(source, palette) {
   return { output, changed: output !== source };
 }
 
-/* ---------------- reading a palette ---------------- */
-
 /**
  * @typedef {Map<string, string>} Vars `--color-<name>` declarations, name → value
  * @typedef {{ light: Vars, dark: Vars }} Themes
@@ -110,7 +107,7 @@ export function readThemes(css) {
   return { light, dark: new Map([...light, ...read(source.slice(open, close))]) };
 }
 
-/** Split on the commas at the top level of a function's arguments. */
+/** Split a function's arguments on their top-level commas. */
 function args(/** @type {string} */ inner) {
   /** @type {string[]} */
   const parts = [];
@@ -218,8 +215,9 @@ export const hex = (lab) =>
 /**
  * Stylesheets stacked the way the cascade stacks them: a palette, then the
  * kit's roles (apps/extension/assets/tailwind.css). Light is every sheet's
- * light values in order; dark adds every sheet's dark values on top. The
- * seller site's palette scene and the contrast test read palettes this way.
+ * light values in order, and dark adds every sheet's dark values on top.
+ * The contrast guard and the seller site's palette scene read palettes
+ * this way.
  * @param {...Themes} sheets
  * @returns {Themes}
  */
@@ -227,8 +225,6 @@ export function stackThemes(...sheets) {
   const light = new Map(sheets.flatMap((sheet) => [...sheet.light]));
   return { light, dark: new Map([...light, ...sheets.flatMap((sheet) => [...sheet.dark])]) };
 }
-
-/* ---------------- marked colors ---------------- */
 
 /** `prop: value; /* palette[ dark]: token[ / N%] *\/`, several to a line allowed. */
 const MARKED =
@@ -245,7 +241,7 @@ const MARKED =
  * @returns {{ output: string, changed: boolean }}
  */
 export function recolor(source, themes) {
-  // Every mark must be one the pattern reads: a mark it skipped would keep its old color unnoticed.
+  // Every mark must be one the pattern reads, or a skipped mark would keep its old color unnoticed.
   const unread = source
     .split("\n")
     .find((line) => (line.match(/\/\*[ \t]*palette\b/g) ?? []).length !== [...line.matchAll(MARKED)].length);

@@ -1,25 +1,20 @@
 // module:backend-supabase
 /**
- * The Supabase client for the WXT_BACKEND=supabase build, the counterpart
- * of utils/firebase.ts. Config comes from env (the anon key is public by
- * design, like a Firebase web config): set WXT_SUPABASE_URL and
- * WXT_SUPABASE_ANON_KEY in apps/extension/.env.
+ * The Supabase client, background only. Set WXT_SUPABASE_URL and
+ * WXT_SUPABASE_ANON_KEY in apps/extension/.env; the anon key is public by
+ * design, and row security is the authority. Until both are set, nothing
+ * touches the network: the background checks `supabaseConfigured` first.
  *
- * Boots safely on placeholders: nothing touches the network until an auth
- * or data operation runs, and the background modules guard those on
- * `supabaseConfigured`.
- *
- * The client options are the MV3-correct ones:
- * - Sessions persist in the extension origin's IndexedDB (a service worker
- *   has no localStorage, and module globals die with the worker). Not
- *   chrome.storage.local: content scripts can read that area, and a session
- *   holds a refresh token. Firebase's web-extension persistence keeps its
- *   session the same way.
- * - autoRefreshToken is off: supabase-js refreshes on a setInterval, which
- *   breaks the no-timers-in-the-background rule and stops when the worker
- *   sleeps. getSession() refreshes an expired session when it is read.
+ * The client options suit an MV3 service worker:
+ * - Sessions persist in the extension origin's IndexedDB. A worker has no
+ *   localStorage, and module globals die with it. Not chrome.storage.local
+ *   either: content scripts can read that area, and a session holds a
+ *   refresh token.
+ * - autoRefreshToken is off: supabase-js refreshes on a setInterval, and a
+ *   background timer dies with the worker. getSession() refreshes an
+ *   expired session when it is read.
  * - PKCE: sign-in runs through chrome.identity.launchWebAuthFlow and
- *   exchanges the code with the verifier this storage persisted.
+ *   exchanges the code with the verifier this storage kept.
  * - detectSessionInUrl is off: a worker has no page URL.
  */
 import { createClient } from "@supabase/supabase-js";
@@ -29,9 +24,9 @@ const url = env.WXT_SUPABASE_URL as string | undefined;
 const anonKey = env.WXT_SUPABASE_ANON_KEY as string | undefined;
 
 /**
- * False until both env values are set. Background modules skip network
- * work (anonymous sign-in, watchers, token ops) and the UI shows the
- * "connect your backend" state until this flips true.
+ * False until both env values are set. The background skips everything that
+ * would reach the network, and the UI shows the "Connect your Supabase
+ * project" notice until this is true.
  */
 export const supabaseConfigured = Boolean(url && anonKey);
 

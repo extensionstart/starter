@@ -1,13 +1,13 @@
-/* The kit's typefaces for HTML pages: the extension's popup and side panel
+/* The kit's typefaces for HTML pages: the extension's hub pages
  * (components/HubPage.tsx) and the website template (apps/site global.css).
  *
- * Deliberately NOT imported by the content script: shadow UI would hoist
- * @font-face to the host document, where the chrome-extension:// URLs are
- * unreadable without web_accessible_resources. On-page UI uses the system
- * fallbacks from the font tokens instead.
+ * The content script does not import this file on purpose: shadow UI would
+ * hoist @font-face to the host document, where the chrome-extension:// URLs
+ * are unreadable without web_accessible_resources. On-page UI uses the
+ * system fallbacks from the font tokens instead.
  *
- * Google Sans + Google Sans Flex + Google Sans Code are SIL OFL 1.1
- * (Fontsource variable builds, latin + latin-ext). Using the typefaces is
+ * Google Sans, Google Sans Flex and Google Sans Code are SIL OFL 1.1
+ * (Fontsource variable builds, latin and latin-ext). Using the typefaces is
  * licensed; implying Google affiliation is not. */
 @font-face {
   font-family: "Google Sans";

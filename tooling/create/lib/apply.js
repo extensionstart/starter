@@ -1,13 +1,13 @@
 /**
- * The apply phase, all or nothing: every file the wizard writes and every
+ * The apply phase, all or nothing. Every file the wizard writes and every
  * path it deletes is computed first, in a draft of the tree, and only then
  * committed. A transform that throws (an unterminated marker block, a
  * config line that moved) stops the run with the tree untouched, and
  * `--dry-run` runs the same planning, so it catches that too.
  *
- * The draft chains transforms: a file the wiring strip rewrote is read
- * back from the draft by the next transform that edits it, never from the
- * disk, and a deleted path reads as missing.
+ * Transforms chain through the draft: a file one step rewrote is read back
+ * from the draft by the next step that edits it, and a deleted path reads
+ * as missing.
  */
 import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, sep } from "node:path";
@@ -51,11 +51,122 @@ const SUPABASE_PROVIDER_NOTE = `# Payment provider the payments step sets up on 
  * @typedef {{ path: string, isDir: boolean }} Deletion
  * @typedef {{ path: string, content: string, reason: string }} Write
  * @typedef {{ level: "ok" | "warn", text: string }} Note
+ * @typedef {{
+ *   deletions: Deletion[],
+ *   wiringFiles: string[],
+ *   depRemovals: string[],
+ *   permissionRemovals: string[],
+ *   envRemovals: string[],
+ * }} PrunePlan what buildPlan (lib/modules.js) returns
  */
 
 /**
- * A draft of the tree. Reads see pending writes; a deleted path reads as
- * missing; nothing touches the disk.
+ * @typedef {{
+ *   dropIds: string[],
+ *   plan: PrunePlan,
+ *   backend: "firebase" | "supabase",
+ *   brand: { name: string, description: string } | null,
+ *   palette: string | null,
+ *   signIn: string | null,
+ *   billingModel: string | null,
+ *   recipe: string | null,
+ *   provider: string | null,
+ *   keepMarkers: boolean,
+ * }} ApplyInput
+ *   brand, palette, signIn, billingModel, recipe, provider: the new value,
+ *   null to leave it as it is.
+ */
+
+/**
+ * Compute everything the apply phase writes and deletes. Each step reads
+ * what the steps before it staged. Reads the disk, writes nothing, and
+ * throws when a transform cannot apply.
+ * @param {string} root repo root
+ * @param {ApplyInput} input
+ * @returns {{ writes: Write[], deletions: Deletion[], notes: Note[] }}
+ */
+export function planApply(root, input) {
+  const draft = createDraft(input.plan.deletions);
+  /** @type {Note[]} */
+  const notes = [];
+  /** @type {Stage} */
+  const stage = {
+    root,
+    at: (path) => join(root, path),
+    draft,
+    need: reader(root, draft),
+    ok: (text) => notes.push({ level: "ok", text }),
+    warn: (text) => notes.push({ level: "warn", text }),
+  };
+
+  prune(root, draft, input);
+  const envTemplate = stageEnvTemplate(stage, input);
+  stageSiteConfig(stage, input);
+  if (input.brand !== null) stageSiteTemplate(stage, input.brand);
+  if (input.palette !== null) stagePalette(stage, input.palette);
+  if (input.backend === "firebase" && input.provider !== null) stageBackendProvider(stage, input.provider);
+  if (input.recipe !== null) stageRecipe(stage, input.recipe);
+  // The wiring markers have done their job once the prune ran, so the kept
+  // files lose them too (--keep-markers keeps them for a later prune; git
+  // history keeps every module restorable either way).
+  sweep(root, draft, { markers: !input.keepMarkers });
+  stageEnvFile(stage, envTemplate);
+  stageExtensionKey(stage);
+
+  return { writes: draft.writes(), deletions: input.plan.deletions, notes };
+}
+
+/**
+ * The prune alone, every other module's markers kept: what the seller's
+ * buyer export (tooling/sales/export-buyer-tree.mjs) applies to drop the
+ * seller-internal modules. It runs the same transforms as planApply, so the
+ * export and a buyer's wizard never disagree about what a module owns, and
+ * none of the buyer's answers. Reads the disk, writes nothing.
+ * @param {string} root repo root
+ * @param {{ dropIds: string[], plan: PrunePlan }} input
+ * @returns {{ writes: Write[], deletions: Deletion[] }}
+ */
+export function planPrune(root, { dropIds, plan }) {
+  const draft = createDraft(plan.deletions);
+  prune(root, draft, { dropIds, plan });
+  sweep(root, draft, { markers: false });
+  return { writes: draft.writes(), deletions: plan.deletions };
+}
+
+/**
+ * Write the plan to disk: every file, then every deletion, then the folders
+ * the deletions left empty (up to, never including, `root`). A failure
+ * partway throws with `partial: true` when something was already written.
+ * @param {string} root repo root
+ * @param {{ writes: Write[], deletions: Deletion[] }} changes
+ */
+export function commitApply(root, { writes, deletions }) {
+  let done = 0;
+  try {
+    for (const { path, content } of writes) {
+      writeFileSync(path, content);
+      done++;
+    }
+    for (const d of deletions) {
+      rmSync(d.path, { recursive: d.isDir, force: true });
+      done++;
+    }
+    for (const d of deletions) {
+      for (
+        let dir = dirname(d.path);
+        dir.startsWith(root + sep) && existsSync(dir) && readdirSync(dir).length === 0;
+        dir = dirname(dir)
+      )
+        rmdirSync(dir);
+    }
+  } catch (error) {
+    throw Object.assign(new Error(error instanceof Error ? error.message : String(error)), { partial: done > 0 });
+  }
+}
+
+/**
+ * A draft of the tree. Reads see pending writes, a deleted path reads as
+ * missing, and nothing touches the disk.
  * @param {Deletion[]} deletions
  */
 export function createDraft(deletions = []) {
@@ -79,8 +190,8 @@ export function createDraft(deletions = []) {
     /** @param {string} path */
     exists: (path) => read(path) !== null,
     /**
-     * Stage new content; returns whether it differs from what is there.
-     * The first reason a file was touched is the one the plan prints.
+     * Stage new content and return whether it differs from what is there.
+     * The plan prints the first reason a file was touched.
      * @param {string} path @param {string} content @param {string} reason
      */
     write(path, content, reason) {
@@ -94,13 +205,254 @@ export function createDraft(deletions = []) {
   };
 }
 
-/* ---------------- the final sweep ---------------- */
+/** @typedef {ReturnType<typeof createDraft>} Draft */
 
-// Buyer-facing source trees the final sweep reads. tooling/ is deliberately
-// excluded: the wizard's own code and tests mention markers as data, not residue.
-// .github/workflows carries `# module:<id>` markers on the stack CI steps;
-// the agent recipes in .claude/commands, the Markdown ones.
+/**
+ * What each planApply step works with. `need` reads a file through the
+ * draft and treats a missing one as a plan error.
+ * @typedef {{
+ *   root: string,
+ *   at: (path: string) => string,
+ *   draft: Draft,
+ *   need: (path: string) => string,
+ *   ok: (text: string) => void,
+ *   warn: (text: string) => void,
+ * }} Stage
+ */
+
+/** @param {string} root @param {string} path */
+const repoPath = (root, path) => relative(root, path).split(sep).join("/");
+
+/**
+ * @param {string} root repo root
+ * @param {Draft} draft
+ */
+const reader = (root, draft) => (/** @type {string} */ path) => {
+  const source = draft.read(path);
+  if (source === null) throw new Error(`${repoPath(root, path)} is missing`);
+  return source;
+};
+
+/**
+ * The dropped modules' part of a run: their wiring markers, their npm
+ * dependencies in every workspace package, the package exports and scripts
+ * whose files they took, their manifest permissions, and their env slots.
+ * @param {string} root repo root
+ * @param {Draft} draft
+ * @param {{ dropIds: string[], plan: PrunePlan }} input
+ */
+function prune(root, draft, { dropIds, plan }) {
+  const need = reader(root, draft);
+  for (const file of plan.wiringFiles) {
+    if (draft.isDeleted(file)) continue;
+    draft.write(file, stripMarkers(need(file), dropIds, repoPath(root, file)).output, "wiring markers");
+  }
+  for (const pkg of workspacePackages(root)) {
+    if (draft.isDeleted(pkg)) continue;
+    const isGone = (/** @type {string} */ target) => draft.isDeleted(join(dirname(pkg), target));
+    draft.write(pkg, prunePackageJson(need(pkg), { names: plan.depRemovals, isGone }), "dependencies and exports");
+  }
+  if (plan.permissionRemovals.length > 0) {
+    const wxt = join(root, APPLY_PATHS.wxtConfig);
+    draft.write(wxt, removePermissions(need(wxt), plan.permissionRemovals), "permissions");
+  }
+  if (plan.envRemovals.length > 0) {
+    const envExample = join(root, APPLY_PATHS.envExample);
+    draft.write(envExample, pruneEnvExample(need(envExample), plan.envRemovals), "env template");
+  }
+}
+
+/**
+ * The extension env template, after the prune took the dropped modules'
+ * slots out of it. Returns the template the new .env is written from.
+ * @param {Stage} stage
+ * @param {ApplyInput} input
+ */
+function stageEnvTemplate({ at, draft, need, ok }, { backend, provider, keepMarkers }) {
+  const envExample = at(APPLY_PATHS.envExample);
+  // The template's own markers (a comment line per stack) have done their
+  // job once the prune ran, and the .env written from it carries none.
+  let template = keepMarkers ? need(envExample) : stripAllMarkers(need(envExample), { hashComments: true }).output;
+  // The template defaults to firebase. A Supabase tree must default to its
+  // own stack, or the build resolves the deleted firebase folder.
+  if (backend === "supabase") template = setEnv(template, { WXT_BACKEND: "supabase" });
+  // A function secret cannot be read back, so a Supabase clone records its
+  // provider here, where the payments step reads it.
+  if (backend === "supabase" && provider !== null) {
+    template = hasEnv(template, "PAYMENT_PROVIDER")
+      ? setEnv(template, { PAYMENT_PROVIDER: provider })
+      : `${template.replace(/\n*$/, "\n")}\n${SUPABASE_PROVIDER_NOTE}\nPAYMENT_PROVIDER=${provider}\n`;
+    ok(`${APPLY_PATHS.envExample}: PAYMENT_PROVIDER=${provider}`);
+  }
+  draft.write(envExample, template, "env template");
+  return template;
+}
+
+/**
+ * site.config.ts: the name and description, sign-in, the plans, and the
+ * paid-only store disclosure.
+ * @param {Stage} stage
+ * @param {ApplyInput} input
+ */
+function stageSiteConfig({ at, draft, need, ok }, { brand, signIn, billingModel, recipe }) {
+  const siteConfig = at(APPLY_PATHS.siteConfig);
+  let site = need(siteConfig);
+  /** @type {string[]} */
+  const changed = [];
+  if (brand !== null) {
+    const result = applyStringFields(site, brand);
+    if (result.changed.length > 0) {
+      site = result.output;
+      changed.push(`name "${brand.name}"`);
+    }
+  }
+  if (signIn !== null) {
+    const result = applySignInPolicy(site, signIn);
+    if (result.changed) {
+      site = result.output;
+      changed.push(`sign-in → ${signIn}`);
+    }
+  }
+  if (billingModel !== null) {
+    const result = applyBillingModel(site, billingModel);
+    if (result.changed) {
+      site = result.output;
+      changed.push(`plans → ${billingModel}`);
+    }
+  }
+  // A paid-only listing must say so (CWS "Accepting Payment" policy):
+  // seed the sentence prep-store-submission prints.
+  if (recipe !== null) {
+    const result = applyPaidDisclosure(site, recipe === "paid-only" ? PAID_DISCLOSURE : "");
+    if (result.changed) {
+      site = result.output;
+      changed.push(`store disclosure ${recipe === "paid-only" ? "set" : "cleared"}`);
+    }
+  }
+  if (draft.write(siteConfig, site, "site config") && changed.length > 0) ok(`site.config.ts: ${changed.join(", ")}`);
+}
+
+/**
+ * The website template carries the same name. Its URL comes from the
+ * Firebase step (the Hosting site), and the support address is the
+ * buyer's to set.
+ * @param {Stage} stage
+ * @param {{ name: string, description: string }} brand
+ */
+function stageSiteTemplate({ at, draft, ok }, brand) {
+  const siteTemplate = at(APPLY_PATHS.siteTemplate);
+  const source = draft.read(siteTemplate);
+  if (source === null) return;
+  const result = applyStringFields(source, { name: brand.name, tagline: brand.description });
+  if (result.changed.length > 0) {
+    draft.write(siteTemplate, result.output, "branding");
+    ok(`${APPLY_PATHS.siteTemplate}: ${result.changed.join(", ")}`);
+  }
+}
+
+/**
+ * The color palette. The extension's stylesheet and the website's (when the
+ * site is kept) import the palette file; the pages that cannot import it
+ * get its colors written into their marked values.
+ * @param {Stage} stage
+ * @param {string} palette
+ */
+function stagePalette({ at, draft, need, ok }, palette) {
+  /** @param {string} file @param {() => string} transform */
+  const inFile = (file, transform) => {
+    try {
+      return transform();
+    } catch (error) {
+      throw new Error(`${file}: ${error instanceof Error ? error.message : error}`);
+    }
+  };
+  for (const file of PALETTE_FILES) {
+    const path = at(file);
+    const source = file === APPLY_PATHS.extensionCss ? need(path) : draft.read(path);
+    if (source === null) continue;
+    const output = inFile(file, () => applyPalette(source, palette).output);
+    if (draft.write(path, output, "color palette")) ok(`${file}: palette → ${palette}`);
+  }
+  const themes = readThemes(need(at(paletteFile(palette))));
+  /** @type {string[]} */
+  const recolored = [];
+  for (const page of PALETTE_PAGES) {
+    const path = at(page.path);
+    const source = draft.read(path);
+    if (source === null) continue;
+    const output = inFile(page.path, () => (page.embedded ? recolorEmbedded : recolor)(source, themes).output);
+    if (draft.write(path, output, "color palette")) recolored.push(page.path);
+  }
+  if (recolored.length > 0) ok(`recolored for ${palette}: ${recolored.join(", ")}`);
+}
+
+/**
+ * The Firebase stack's provider, in the backend env template that
+ * `cp .env.example .env` carries into deploys.
+ * @param {Stage} stage
+ * @param {string} provider
+ */
+function stageBackendProvider({ at, draft, ok }, provider) {
+  const path = at(APPLY_PATHS.backendEnvExample);
+  const source = draft.read(path);
+  if (source === null) return;
+  if (draft.write(path, setEnv(source, { PAYMENT_PROVIDER: provider }), "payment provider"))
+    ok(`${APPLY_PATHS.backendEnvExample}: PAYMENT_PROVIDER=${provider}`);
+}
+
+/**
+ * The paywall recipe in paywall.config.ts.
+ * @param {Stage} stage
+ * @param {string} recipe
+ */
+function stageRecipe({ at, draft, need, ok, warn }, recipe) {
+  const paywallConfig = at(APPLY_PATHS.paywallConfig);
+  const result = applyRecipe(need(paywallConfig), recipe);
+  if (draft.write(paywallConfig, result.output, "paywall recipe"))
+    ok(`paywall.config.ts: ${result.previous ?? "custom"} → ${recipe}`);
+  // The recipe rewrites the two demo features by name. Features the buyer
+  // renamed or added keep their values, so say which part changed.
+  if (result.missing.length > 0) {
+    const gone = result.missing.map((id) => `"${id}"`).join(" and ");
+    warn(
+      `paywall.config.ts: ${recipe} set trial and prompt; your own features keep their values ` +
+        `(${gone} ${result.missing.length > 1 ? "are" : "is"} gone), so set those by hand: ${DOCS}/guides/paywall/#the-recipes`,
+    );
+  }
+}
+
+/**
+ * apps/extension/.env from the pruned template, when there is none. Its
+ * TODO values come from the backend setup, so the wizard does not ask.
+ * @param {Stage} stage
+ * @param {string} template
+ */
+function stageEnvFile({ at, draft, ok }, template) {
+  const env = at(APPLY_PATHS.env);
+  if (draft.read(env) !== null) return;
+  draft.write(env, template, "new");
+  ok("apps/extension/.env written");
+}
+
+/**
+ * A committed public key fixes the extension ID, so the Google redirect URI
+ * is known now instead of after the first load in Chrome.
+ * @param {Stage} stage
+ */
+function stageExtensionKey({ root, draft, ok, warn }) {
+  const key = ensureExtensionKey(root, { writeFile: (path, content) => draft.write(path, content, "new") });
+  if (key.id !== null) {
+    if (key.created) ok(KEY_WRITTEN);
+  } else if (key.reason === "invalid") {
+    warn(`${KEY_FILE} is not a public key; fix it, or delete it and rerun for a new one`);
+  }
+}
+
+// The final sweep reads the buyer-facing trees and the root files that carry
+// markers. tooling/ is left out: the wizard's own code and tests mention
+// markers as data.
 const SWEEP_ROOTS = ["apps", "packages", "backend", ".github/workflows", ".claude/commands"];
+const SWEEP_FILES = ["AGENTS.md", "README.md", ".gitignore", ".prettierignore", "pnpm-workspace.yaml"];
 const SWEEP_EXTS = new Set([
   ".ts",
   ".tsx",
@@ -115,25 +467,22 @@ const SWEEP_EXTS = new Set([
   ".yaml",
   ".md",
 ]);
-/** The root files that carry markers: the agent instructions, the README, the ignore and workspace files. */
-const SWEEP_FILES = ["AGENTS.md", "README.md", ".gitignore", ".prettierignore", "pnpm-workspace.yaml"];
-/** File types whose comments start with `#`. */
+/** Files whose comments start with `#`, by extension and by name. */
 const HASH_COMMENT_EXTS = new Set([".yml", ".yaml"]);
-/** Files whose comments start with `#`, by name (no extension to go by). */
 const HASH_COMMENT_FILES = new Set([".gitignore", ".prettierignore"]);
 
 /**
- * The header of a generated copy: `// GENERATED by <generator> — …`, the
- * `// Source of truth: …` line under it, and the blank line after.
+ * The header of a generated copy: the `// GENERATED by <generator> …` line,
+ * the `// Source of truth: …` line under it, and the blank line after.
  */
 const GENERATED_HEADER = /^\/\/ GENERATED by (\S+).*\n(?:\/\/ Source of truth:.*\n)?(?:\n)?/;
 
 /**
- * Drop the header of a generated copy whose generator is gone: the copy is
- * plain source from now on, and "do not edit, the source of truth is …"
+ * Drop the header of a generated copy whose generator is gone. The copy is
+ * plain source from now on, and "do not edit, edit the source of truth"
  * would send the buyer to files the clone no longer has.
  * @param {string} source
- * @param {(generator: string) => boolean} isGone the generator's repo-relative path
+ * @param {(generator: string) => boolean} isGone gets the generator's repo-relative path
  */
 export function stripOrphanedHeader(source, isGone) {
   const match = GENERATED_HEADER.exec(source);
@@ -142,12 +491,12 @@ export function stripOrphanedHeader(source, isGone) {
 
 /**
  * The last pass over every kept source file: generated copies of deleted
- * generators lose their header, and (unless --keep-markers) every
- * remaining `module:*` marker comment goes, code kept. module.json
- * manifests stay: they are small and self-describing.
+ * generators lose their header, and with `markers` every remaining
+ * `module:*` marker comment goes, its code kept. module.json manifests stay:
+ * they are small and describe themselves.
  * @param {string} root
- * @param {ReturnType<typeof createDraft>} draft
- * @param {{ markers: boolean }} options markers: strip the marker comments
+ * @param {Draft} draft
+ * @param {{ markers: boolean }} options
  */
 function sweep(root, draft, { markers }) {
   const isGone = (/** @type {string} */ generator) => draft.isDeleted(join(root, generator));
@@ -181,312 +530,5 @@ function sweep(root, draft, { markers }) {
   for (const file of SWEEP_FILES) {
     const abs = join(root, file);
     if (existsSync(abs) && !draft.isDeleted(abs)) sweepFile(abs);
-  }
-}
-
-/* ---------------- the prune ---------------- */
-
-/**
- * @typedef {{
- *   deletions: Deletion[],
- *   wiringFiles: string[],
- *   depRemovals: string[],
- *   permissionRemovals: string[],
- *   envRemovals: string[],
- * }} PrunePlan what buildPlan (lib/modules.js) returns
- */
-
-/** @param {string} root @param {string} path */
-const repoPath = (root, path) => relative(root, path).split(sep).join("/");
-
-/**
- * Reads a file the plan is about to edit, through the draft; a missing one
- * is a plan error.
- * @param {string} root repo root
- * @param {ReturnType<typeof createDraft>} draft
- */
-const reader = (root, draft) => (/** @type {string} */ path) => {
-  const source = draft.read(path);
-  if (source === null) throw new Error(`${repoPath(root, path)} is missing`);
-  return source;
-};
-
-/**
- * The dropped modules' part of a run, staged in `draft`: their wiring
- * markers, their npm dependencies in every workspace package, the package
- * exports and scripts whose files they took, their manifest permissions,
- * and their env slots.
- * @param {string} root repo root
- * @param {ReturnType<typeof createDraft>} draft
- * @param {{ dropIds: string[], plan: PrunePlan }} input
- */
-function prune(root, draft, { dropIds, plan }) {
-  const at = (/** @type {string} */ path) => join(root, path);
-  const need = reader(root, draft);
-  for (const file of plan.wiringFiles) {
-    if (draft.isDeleted(file)) continue;
-    draft.write(file, stripMarkers(need(file), dropIds, repoPath(root, file)).output, "wiring markers");
-  }
-  for (const pkg of workspacePackages(root)) {
-    if (draft.isDeleted(pkg)) continue;
-    const isGone = (/** @type {string} */ target) => draft.isDeleted(join(dirname(pkg), target));
-    draft.write(pkg, prunePackageJson(need(pkg), { names: plan.depRemovals, isGone }), "dependencies and exports");
-  }
-  if (plan.permissionRemovals.length > 0) {
-    const wxt = at(APPLY_PATHS.wxtConfig);
-    draft.write(wxt, removePermissions(need(wxt), plan.permissionRemovals), "permissions");
-  }
-  if (plan.envRemovals.length > 0) {
-    const envExample = at(APPLY_PATHS.envExample);
-    draft.write(envExample, pruneEnvExample(need(envExample), plan.envRemovals), "env template");
-  }
-}
-
-/**
- * The prune alone, every other module's markers kept: what the seller's
- * buyer export (tooling/sales/export-buyer-tree.mjs) applies to drop the
- * seller-internal modules. It runs the same transforms as planApply, so
- * the export and a buyer's wizard can never disagree about what a module
- * owns, and none of the buyer's answers (name, recipe, plans, sign-in,
- * .env, the extension key). Reads the disk, writes nothing.
- * @param {string} root repo root
- * @param {{ dropIds: string[], plan: PrunePlan }} input
- * @returns {{ writes: Write[], deletions: Deletion[] }}
- */
-export function planPrune(root, { dropIds, plan }) {
-  const draft = createDraft(plan.deletions);
-  prune(root, draft, { dropIds, plan });
-  sweep(root, draft, { markers: false });
-  return { writes: draft.writes(), deletions: plan.deletions };
-}
-
-/* ---------------- the plan ---------------- */
-
-/**
- * @typedef {{
- *   dropIds: string[],
- *   plan: PrunePlan,
- *   backend: "firebase" | "supabase",
- *   brand: { name: string, description: string } | null,
- *   palette: string | null,
- *   signIn: string | null,
- *   billingModel: string | null,
- *   recipe: string | null,
- *   provider: string | null,
- *   keepMarkers: boolean,
- * }} ApplyInput
- *   brand: the new name and description, null when unchanged; palette,
- *   signIn, billingModel, recipe, provider: the new value, null to leave it
- *   as is.
- */
-
-/**
- * Compute everything the apply phase writes and deletes. Reads the disk,
- * writes nothing; throws when a transform cannot apply.
- * @param {string} root repo root
- * @param {ApplyInput} input
- * @returns {{ writes: Write[], deletions: Deletion[], notes: Note[] }}
- */
-export function planApply(root, input) {
-  const { dropIds, plan, backend } = input;
-  const at = (/** @type {string} */ path) => join(root, path);
-  const rel = (/** @type {string} */ path) => repoPath(root, path);
-  const draft = createDraft(plan.deletions);
-  /** @type {Note[]} */
-  const notes = [];
-  const ok = (/** @type {string} */ text) => notes.push({ level: "ok", text });
-  const need = reader(root, draft);
-
-  /* ---- the dropped modules: wiring first, then the files that list them ---- */
-  prune(root, draft, { dropIds, plan });
-
-  /* ---- the extension env template (the prune already took the dropped
-     modules' slots out of it) ---- */
-  const envExample = at(APPLY_PATHS.envExample);
-  let envTemplate = need(envExample);
-  // The template default is firebase; a supabase tree must default to its
-  // own stack or the build resolves the deleted firebase barrel.
-  if (backend === "supabase") envTemplate = setEnv(envTemplate, { WXT_BACKEND: "supabase" });
-  // A Supabase clone records its provider here (a function secret cannot
-  // be read back), where the payments step reads it.
-  if (backend === "supabase" && input.provider !== null) {
-    envTemplate = hasEnv(envTemplate, "PAYMENT_PROVIDER")
-      ? setEnv(envTemplate, { PAYMENT_PROVIDER: input.provider })
-      : `${envTemplate.replace(/\n*$/, "\n")}\n${SUPABASE_PROVIDER_NOTE}\nPAYMENT_PROVIDER=${input.provider}\n`;
-    ok(`${APPLY_PATHS.envExample}: PAYMENT_PROVIDER=${input.provider}`);
-  }
-  draft.write(envExample, envTemplate, "env template");
-
-  /* ---- site.config.ts ---- */
-  const siteConfig = at(APPLY_PATHS.siteConfig);
-  let site = need(siteConfig);
-  /** @type {string[]} */
-  const siteNotes = [];
-  if (input.brand !== null) {
-    const brand = applyStringFields(site, input.brand);
-    if (brand.changed.length > 0) {
-      site = brand.output;
-      siteNotes.push(`name "${input.brand.name}"`);
-    }
-  }
-  if (input.signIn !== null) {
-    const signIn = applySignInPolicy(site, input.signIn);
-    if (signIn.changed) {
-      site = signIn.output;
-      siteNotes.push(`sign-in → ${input.signIn}`);
-    }
-  }
-  if (input.billingModel !== null) {
-    const model = applyBillingModel(site, input.billingModel);
-    if (model.changed) {
-      site = model.output;
-      siteNotes.push(`plans → ${input.billingModel}`);
-    }
-  }
-  // paid-only: the listing must say so (CWS Accepting Payment policy);
-  // seed the disclosure sentence prep-store-submission prints.
-  if (input.recipe !== null) {
-    const disclosure = applyPaidDisclosure(site, input.recipe === "paid-only" ? PAID_DISCLOSURE : "");
-    if (disclosure.changed) {
-      site = disclosure.output;
-      siteNotes.push(`store disclosure ${input.recipe === "paid-only" ? "set" : "cleared"}`);
-    }
-  }
-  if (draft.write(siteConfig, site, "site config") && siteNotes.length > 0)
-    ok(`site.config.ts: ${siteNotes.join(", ")}`);
-
-  /* ---- the site template carries the same name. Its URL is the Firebase
-     step's (the Hosting site); the support address is the buyer's to set. ---- */
-  const siteTemplate = at(APPLY_PATHS.siteTemplate);
-  const siteSource = draft.read(siteTemplate);
-  if (siteSource !== null) {
-    const brand = input.brand;
-    const result = applyStringFields(siteSource, { name: brand?.name, tagline: brand?.description });
-    if (result.changed.length > 0) {
-      draft.write(siteTemplate, result.output, "branding");
-      ok(`${rel(siteTemplate)}: ${result.changed.join(", ")}`);
-    }
-  }
-
-  /* ---- the color palette: the extension's stylesheet and the website's
-     (when the site module is kept) import the same file; the pages that
-     cannot import it get its colors written into their marked values ---- */
-  if (input.palette !== null) {
-    const palette = input.palette;
-    /** @param {string} file @param {() => string} transform */
-    const attempt = (file, transform) => {
-      try {
-        return transform();
-      } catch (error) {
-        throw new Error(`${file}: ${error instanceof Error ? error.message : error}`);
-      }
-    };
-    for (const file of PALETTE_FILES) {
-      const path = at(file);
-      const source = file === APPLY_PATHS.extensionCss ? need(path) : draft.read(path);
-      if (source === null) continue;
-      const output = attempt(file, () => applyPalette(source, palette).output);
-      if (draft.write(path, output, "color palette")) ok(`${file}: palette → ${palette}`);
-    }
-    const themes = readThemes(need(at(paletteFile(palette))));
-    /** @type {string[]} */
-    const recolored = [];
-    for (const page of PALETTE_PAGES) {
-      const path = at(page.path);
-      const source = draft.read(path);
-      if (source === null) continue;
-      const output = attempt(page.path, () => (page.embedded ? recolorEmbedded : recolor)(source, themes).output);
-      if (draft.write(path, output, "color palette")) recolored.push(page.path);
-    }
-    if (recolored.length > 0) ok(`recolored for ${palette}: ${recolored.join(", ")}`);
-  }
-
-  /* ---- the Firebase stack's provider: `cp .env.example .env` carries it
-     into deploys ---- */
-  const backendEnvExample = at(APPLY_PATHS.backendEnvExample);
-  const backendEnv = backend === "firebase" && input.provider !== null ? draft.read(backendEnvExample) : null;
-  if (backendEnv !== null && input.provider !== null) {
-    if (draft.write(backendEnvExample, setEnv(backendEnv, { PAYMENT_PROVIDER: input.provider }), "payment provider"))
-      ok(`${APPLY_PATHS.backendEnvExample}: PAYMENT_PROVIDER=${input.provider}`);
-  }
-
-  /* ---- the paywall recipe ---- */
-  if (input.recipe !== null) {
-    const paywallConfig = at(APPLY_PATHS.paywallConfig);
-    const result = applyRecipe(need(paywallConfig), input.recipe);
-    if (draft.write(paywallConfig, result.output, "paywall recipe"))
-      ok(`paywall.config.ts: ${result.previous ?? "custom"} → ${input.recipe}`);
-    // The recipe rewrites the two demo features by name; features the
-    // buyer renamed or added keep their values, so say which part changed.
-    if (result.missing.length > 0) {
-      const gone = result.missing.map((id) => `"${id}"`).join(" and ");
-      notes.push({
-        level: "warn",
-        text:
-          `paywall.config.ts: ${input.recipe} set trial and prompt; your own features keep their values ` +
-          `(${gone} ${result.missing.length > 1 ? "are" : "is"} gone), so set those by hand: ${DOCS}/guides/paywall/#the-recipes`,
-      });
-    }
-  }
-
-  // Final sweep: the pruner's wiring markers have done their job; strip
-  // the leftover comments so the configured tree carries zero residue.
-  // (--keep-markers preserves them so the wizard can prune again later;
-  // either way git history keeps every module restorable.)
-  sweep(root, draft, { markers: !input.keepMarkers });
-
-  /* ---- .env from the pruned template. The TODO values are unknowable here
-     (they come from the backend setup), so no interview; the file is
-     editable any time. ---- */
-  const env = at(APPLY_PATHS.env);
-  if (draft.read(env) === null) {
-    draft.write(env, envTemplate, "new");
-    ok("apps/extension/.env written");
-  }
-  // A committed public key fixes the extension ID, so the Google redirect
-  // URI is known now instead of after the first load in Chrome (the
-  // Firebase step prints it where it is needed).
-  const extKey = ensureExtensionKey(root, { writeFile: (path, content) => draft.write(path, content, "new") });
-  if (extKey.id !== null) {
-    if (extKey.created) ok(KEY_WRITTEN);
-  } else if (extKey.reason === "invalid") {
-    notes.push({
-      level: "warn",
-      text: `${KEY_FILE} is not a public key; fix it, or delete it and rerun for a new one`,
-    });
-  }
-
-  return { writes: draft.writes(), deletions: plan.deletions, notes };
-}
-
-/**
- * Write the plan to disk: every file, then every deletion, then the
- * folders the deletions left empty (up to, never including, `root`). A
- * failure partway throws with `partial: true` when something was already
- * written.
- * @param {string} root repo root
- * @param {{ writes: Write[], deletions: Deletion[] }} changes
- */
-export function commitApply(root, { writes, deletions }) {
-  let done = 0;
-  try {
-    for (const { path, content } of writes) {
-      writeFileSync(path, content);
-      done++;
-    }
-    for (const d of deletions) {
-      rmSync(d.path, { recursive: d.isDir, force: true });
-      done++;
-    }
-    for (const d of deletions) {
-      for (
-        let dir = dirname(d.path);
-        dir.startsWith(root + sep) && existsSync(dir) && readdirSync(dir).length === 0;
-        dir = dirname(dir)
-      )
-        rmdirSync(dir);
-    }
-  } catch (error) {
-    throw Object.assign(new Error(error instanceof Error ? error.message : String(error)), { partial: done > 0 });
   }
 }

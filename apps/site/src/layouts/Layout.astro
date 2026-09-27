@@ -7,10 +7,9 @@ import sansFont from "../../../../packages/ui/fonts/google-sans-latin-wght.woff2
 import displayFont from "../../../../packages/ui/fonts/google-sans-flex-latin-wght.woff2?url";
 
 /**
- * The one shared layout: <head> meta, header (name, section links, theme
- * toggle, install button), footer (product / support / legal links). Page
- * copy lives in src/pages/*; branding lives in src/site.ts — you should
- * rarely need to edit this file.
+ * The shared layout: <head> meta, the header (name, section links, theme
+ * toggle, install button) and the footer. Its copy comes from src/site.ts,
+ * so you rarely edit this file. Add your analytics snippet to <head> here.
  */
 interface Props {
   /** Page title; the site name is appended automatically. */
@@ -35,7 +34,7 @@ const year = new Date().getFullYear();
 // Landing sections the header links to; a section with no content has no link.
 const sections = [
   { label: "Features", href: "/#features", shown: siteConfig.features.items.length > 0 },
-  { label: "Pricing", href: "/#pricing", shown: siteConfig.pricing.plans.length > 0 },
+  { label: "Pricing", href: "/#pricing", shown: siteConfig.pricing.plans.length > 0 }, // module:billing
   { label: "FAQ", href: "/#faq", shown: siteConfig.faq.length > 0 },
 ].filter((section) => section.shown);
 
@@ -71,8 +70,8 @@ const footerColumns = [
     <link rel="preload" href={displayFont} as="font" type="font/woff2" crossorigin />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141210" />
-    <!-- The site's entire JS budget, both blocking so nothing flashes:
-         theme init + toggle, and the install button's browser pick. -->
+    <!-- The theme and the install button's browser pick. Both block
+         rendering, so the first paint already has the right theme and label. -->
     <script is:inline src="/theme.js"></script>
     <script is:inline src="/install.js"></script>
     <title>{fullTitle}</title>

@@ -1,20 +1,19 @@
 /**
- * Store submission wrapper around `publish-browser-extension`.
+ * Submits the store zips with `publish-browser-extension`.
  *
- * Resolves the zip paths produced by `wxt zip` (their filenames embed the
- * manifest version, e.g. `extensionstartextension-1.0.0-chrome.zip`) and
- * runs the `publish-browser-extension` CLI with one target per store whose
- * credentials are present in the environment:
+ * Finds the zips `wxt zip` produced (their names carry the manifest version,
+ * e.g. `extensionstartextension-1.0.0-chrome.zip`) and runs the CLI with one
+ * target per store whose credentials are in the environment:
  *
  *   Chrome  → CHROME_EXTENSION_ID   (+ API v2 service account or v1.1 OAuth)
  *   Firefox → FIREFOX_EXTENSION_ID  (+ FIREFOX_JWT_ISSUER / FIREFOX_JWT_SECRET)
  *   Edge    → EDGE_PRODUCT_ID       (+ EDGE_CLIENT_ID / EDGE_API_KEY)
  *
- * All credential env var names are publish-browser-extension's own
- * (`pnpm exec publish-extension --help`) — this script only picks targets
- * and zip paths; the CLI reads everything else from the env. The CLI is a
- * devDependency locked in pnpm-lock.yaml, never a fresh npx download: this
- * process holds the store credentials.
+ * The credential variable names are the CLI's own
+ * (`pnpm exec publish-extension --help`); this script only picks the targets
+ * and zip paths, and the CLI reads the rest from the environment. The CLI is
+ * a devDependency locked in pnpm-lock.yaml, never a fresh npx download,
+ * because this process holds the store credentials.
  *
  *   pnpm submit:dry   # validates credentials, uploads nothing
  *   pnpm submit       # real submission (CI runs this from release.yml)
@@ -39,8 +38,8 @@ function findZip(suffix) {
     return null;
   }
   if (zips.length === 0) return null;
-  // Multiple versions can accumulate locally — take the lexicographically
-  // last (highest version). CI always starts from a clean .output.
+  // Several versions can pile up locally: take the last by name (the highest
+  // version). CI always starts from a clean .output.
   zips.sort();
   return join(OUTPUT_DIR, zips[zips.length - 1]);
 }
@@ -68,7 +67,7 @@ const targets = [
       // AMO requires the sources zip (wxt zip -b firefox emits both).
       const sources = findZip("sources");
       if (!sources) {
-        console.error("✖ Firefox target needs the sources zip — run `pnpm zip:firefox` (emits both zips).");
+        console.error("✖ The Firefox target needs the sources zip: run `pnpm zip:firefox` (it writes both zips).");
         process.exit(1);
       }
       return ["--firefox-zip", zip, "--firefox-sources-zip", sources];
@@ -93,7 +92,7 @@ for (const target of targets) {
   const zip = findZip(target.zipSuffix);
   if (!zip) {
     console.error(
-      `✖ ${target.store}: ${target.enabledBy} is set but no *-${target.zipSuffix}.zip in .output — run \`${target.zipScript}\` first.`,
+      `✖ ${target.store}: ${target.enabledBy} is set but .output has no *-${target.zipSuffix}.zip: run \`${target.zipScript}\` first.`,
     );
     process.exit(1);
   }
@@ -111,8 +110,8 @@ if (enabled.length === 0) {
 }
 if (dryRun) cliArgs.push("--dry-run");
 
-// GitHub Actions passes unset secrets as "" — publish-browser-extension
-// treats "" as a provided value, so scrub empties before spawning.
+// GitHub Actions passes unset secrets as "", which publish-browser-extension
+// treats as a value, so empty ones are removed before it starts.
 for (const [key, value] of Object.entries(process.env)) {
   if (/^(CHROME|FIREFOX|EDGE|OPERA)_/.test(key) && value?.trim() === "") {
     delete process.env[key];

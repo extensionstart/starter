@@ -1,8 +1,7 @@
 /**
- * The wizard's command line: one table of options, from which come the
- * --help text and the parser. Every enumerated value is checked here, so a
- * typo stops the run before any question or file is touched. Pure; unit
- * tested in test/args.test.js.
+ * The wizard's command line: one table of options, which both --help and
+ * the parser read. Every enumerated value is checked here, so a typo stops
+ * the run before any question is asked or any file touched.
  */
 import { BILLING_MODELS, FREE } from "./monetization.js";
 import { DOCS } from "./next-steps.js";
@@ -24,9 +23,9 @@ import { SIGN_IN_POLICIES } from "./site-config.js";
  */
 
 /**
- * Every option: the Args key it sets, its flag (and short form), the value
- * it takes (none for a switch), the values it accepts when they are a
- * fixed list, and its line in --help.
+ * Every option: the Args key it sets, its flag and short form, the value it
+ * takes (none for a switch), the values it accepts when they are a fixed
+ * list, and its line in --help.
  * @type {Array<{ key: keyof Args, flag: string, short?: string, value?: string, choices?: string[], help: string }>}
  */
 const OPTIONS = [
@@ -130,8 +129,8 @@ export const HELP = [
 ].join("\n");
 
 /**
- * Parse and check the command line. Throws on an unknown option, a
- * missing value, or a value an enumerated option does not take.
+ * Throws on an unknown option, a missing value, or a value an enumerated
+ * option does not take.
  * @param {string[]} argv
  * @returns {Args}
  */
@@ -153,7 +152,7 @@ export function parseArgs(argv) {
     }
     /** @type {Record<string, unknown>} */ (args)[option.key] = value;
   }
-  // The palettes are files in the clone, so the questionnaire checks the name against them.
+  // The palettes are files in the clone, so the questions check the name against them.
   if (args.palette !== null && !PALETTE_NAME.test(args.palette)) {
     throw new Error(`Unknown --palette "${args.palette}": a palette is a file name in packages/ui/palettes/`);
   }

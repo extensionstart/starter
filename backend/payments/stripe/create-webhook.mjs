@@ -1,28 +1,19 @@
 /**
- * One-command Stripe webhook setup for the Firebase stack (`pnpm stripe:webhook`
- * from backend/functions):
- *
- *   1. reads STRIPE_SECRET_KEY from the environment, else Firebase Secret
- *      Manager (`firebase functions:secrets:set STRIPE_SECRET_KEY`)
- *   2. creates the webhook endpoint with exactly the events the backend
- *      handles (webhook.mjs; idempotent — skips if the URL is already
- *      registered). The function URL is computed deterministically from the
- *      project id, so this works BEFORE the first deploy — run it before
- *      `pnpm firebase:deploy` and a single deploy picks up both secrets.
- *   3. stores the returned signing secret as STRIPE_WEBHOOK_SECRET
- *
- * Secrets never touch the terminal output. On the Supabase stack the wizard's
- * payments step does the same through webhook.mjs and the Management API.
+ * `pnpm stripe:webhook` (from backend/functions): the Firebase stack's
+ * Stripe webhook setup. It reads STRIPE_SECRET_KEY from the environment or
+ * Secret Manager, registers the endpoint with the events the backend
+ * handles (skipped when it exists), and stores the signing secret as
+ * STRIPE_WEBHOOK_SECRET. The function's URL follows from the project id, so
+ * this works before the first deploy, and one deploy then picks up both
+ * secrets. No secret is printed.
  */
 import { execFileSync } from "node:child_process";
 import process from "node:process";
 import { fail, providerSecret } from "../deploy-env.mjs";
 import { createWebhookEndpoint, EVENTS } from "./webhook.mjs";
 
-// The webhook URL is the selected project's, so this script is Firebase
-// only, and the project guard runs first: registering YOUR Stripe webhook
-// against a project that isn't yours would send its events nowhere.
-// (Imported lazily: a Supabase clone has no Firebase backend.)
+// The webhook URL is the selected project's, so the guard runs first: a
+// project that is not yours would send your Stripe events nowhere.
 const { assertBuyerProject } = await import("../../functions/scripts/check-project.mjs");
 const projectId = assertBuyerProject();
 const secretKey = await providerSecret("STRIPE_SECRET_KEY");
@@ -37,7 +28,7 @@ try {
 }
 
 if (result.status === "exists") {
-  console.log(`✓ Webhook already registered for ${webhookUrl} — nothing to do.`);
+  console.log(`✓ Webhook already registered for ${webhookUrl}: nothing to do.`);
   console.log("  (To rotate its secret: delete it in the Stripe dashboard and rerun.)");
   process.exit(0);
 }
