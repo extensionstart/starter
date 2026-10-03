@@ -14,7 +14,7 @@ import { basename, dirname, extname, join, relative, sep } from "node:path";
 
 import { hasEnv, setEnv } from "./env-file.js";
 import { ensureExtensionKey, KEY_FILE, KEY_WRITTEN } from "./extension-key.js";
-import { walkable, workspacePackages } from "./modules.js";
+import { discoverModules, walkable, workspacePackages } from "./modules.js";
 import { applyBillingModel } from "./monetization.js";
 import { DOCS } from "./next-steps.js";
 import {
@@ -236,7 +236,9 @@ const reader = (root, draft) => (/** @type {string} */ path) => {
 /**
  * The dropped modules' part of a run: their wiring markers, their npm
  * dependencies in every workspace package, the package exports and scripts
- * whose files they took, their manifest permissions, and their env slots.
+ * whose files they took (and their env variables set inline in a script),
+ * their manifest permissions, their env slots, and the kept manifests'
+ * entries for files they took.
  * @param {string} root repo root
  * @param {Draft} draft
  * @param {{ dropIds: string[], plan: PrunePlan }} input
@@ -250,7 +252,11 @@ function prune(root, draft, { dropIds, plan }) {
   for (const pkg of workspacePackages(root)) {
     if (draft.isDeleted(pkg)) continue;
     const isGone = (/** @type {string} */ target) => draft.isDeleted(join(dirname(pkg), target));
-    draft.write(pkg, prunePackageJson(need(pkg), { names: plan.depRemovals, isGone }), "dependencies and exports");
+    draft.write(
+      pkg,
+      prunePackageJson(need(pkg), { names: plan.depRemovals, isGone, env: plan.envRemovals }),
+      "dependencies and exports",
+    );
   }
   if (plan.permissionRemovals.length > 0) {
     const wxt = join(root, APPLY_PATHS.wxtConfig);
@@ -259,6 +265,40 @@ function prune(root, draft, { dropIds, plan }) {
   if (plan.envRemovals.length > 0) {
     const envExample = join(root, APPLY_PATHS.envExample);
     draft.write(envExample, pruneEnvExample(need(envExample), plan.envRemovals), "env template");
+  }
+  pruneManifestPaths(root, draft);
+}
+
+/**
+ * A kept module can list a file a dropped module took with it (billing's
+ * Supabase entitlement watcher, once the Supabase stack goes). Those entries
+ * leave the kept manifests, so every path a clone's manifests name exists
+ * and the manifests guard checks them in a configured clone too.
+ * @param {string} root repo root
+ * @param {Draft} draft
+ */
+function pruneManifestPaths(root, draft) {
+  /** A path, or a glob's folder part before its first wildcard, that the prune deletes. */
+  const gone = (/** @type {string} */ pattern) => {
+    const parts = pattern.split("/");
+    const wild = parts.findIndex((part) => part.includes("*"));
+    const fixed = wild === -1 ? pattern : parts.slice(0, wild).join("/");
+    return fixed !== "" && draft.isDeleted(join(root, fixed));
+  };
+  for (const { manifestPath } of discoverModules(root)) {
+    const source = draft.read(manifestPath);
+    if (source === null) continue;
+    const manifest = JSON.parse(source);
+    let changed = false;
+    for (const key of ["files", "wiring"]) {
+      if (!Array.isArray(manifest[key])) continue;
+      const kept = manifest[key].filter((pattern) => !gone(pattern));
+      if (kept.length !== manifest[key].length) {
+        manifest[key] = kept;
+        changed = true;
+      }
+    }
+    if (changed) draft.write(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "paths the prune removed");
   }
 }
 

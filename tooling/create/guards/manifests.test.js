@@ -3,8 +3,8 @@
  * schema, their paths resolve, their markers and wiring match, every
  * manifest permission and WXT_ variable has an owner, and every test is
  * pruned with the code it imports. It runs on the real tree, in the kit
- * and in a configured clone alike; only the checks that need every
- * module's files and markers skip once the wizard has pruned.
+ * and in a configured clone alike; only the marker check skips once the
+ * wizard has pruned, because the prune strips the markers.
  */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -18,10 +18,11 @@ import { parseEnvLine } from "../lib/env-file.js";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 const present = (id) => discoverModules(ROOT).some((m) => m.id === id);
-// The wizard always drops one backend stack. After that, a kept manifest can
-// name files a dropped module took with it, and the markers are gone.
+// The wizard always drops one backend stack, and it strips the markers as it
+// goes. (It also takes the files it deletes out of the kept manifests, so
+// the path check still runs.)
 const PRUNED = !(present("backend-firebase") && present("backend-supabase"))
-  ? "the wizard pruned this clone: kept manifests may name files that are gone"
+  ? "the wizard pruned this clone and stripped its markers"
   : false;
 
 function resolves(pattern) {
@@ -29,9 +30,9 @@ function resolves(pattern) {
   return existsSync(join(ROOT, pattern));
 }
 
-test("every module.json files/wiring path resolves", { skip: PRUNED }, () => {
+test("every module.json files/wiring path resolves", () => {
   const modules = discoverModules(ROOT);
-  assert.ok(modules.length >= 10, `expected the full manifest set, found ${modules.length}`);
+  if (!PRUNED) assert.ok(modules.length >= 10, `expected the full manifest set, found ${modules.length}`);
   const missing = [];
   for (const m of modules) {
     for (const pattern of [...(m.files ?? []), ...(m.wiring ?? [])]) {

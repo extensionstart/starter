@@ -178,14 +178,16 @@ const scriptFiles = (command) => command.split(/[\s;&|()]+/).filter((word) => /^
 /**
  * A package.json without the named dependencies (in every dependency
  * section), the `exports` entries that point at a file the prune deleted,
- * and the `scripts` that run such a file (a dropped payment provider's
- * `seed:*`). The source comes back unchanged when none applies.
+ * the `scripts` that run such a file (a dropped payment provider's
+ * `seed:*`), and the dropped env variables a script sets inline (the e2e
+ * build's `WXT_SUPABASE_URL=` on a Firebase clone). The source comes back
+ * unchanged when none applies.
  * @param {string} jsonSource
- * @param {{ names?: string[], isGone?: (target: string) => boolean }} drop
+ * @param {{ names?: string[], isGone?: (target: string) => boolean, env?: string[] }} drop
  *   isGone gets an export target or a script's file as written, relative
  *   to the package.
  */
-export function prunePackageJson(jsonSource, { names = [], isGone = () => false }) {
+export function prunePackageJson(jsonSource, { names = [], isGone = () => false, env = [] }) {
   const pkg = JSON.parse(jsonSource);
   let changed = false;
   for (const section of DEPENDENCY_SECTIONS) {
@@ -215,6 +217,16 @@ export function prunePackageJson(jsonSource, { names = [], isGone = () => false 
     for (const [name, command] of Object.entries(pkg.scripts)) {
       if (typeof command === "string" && scriptFiles(command).some(isGone)) {
         delete pkg.scripts[name];
+        changed = true;
+        continue;
+      }
+      if (typeof command !== "string") continue;
+      const kept = env.reduce(
+        (cmd, variable) => cmd.replace(new RegExp(`(^|\\s)${variable}=\\S*\\s+`, "g"), "$1"),
+        command,
+      );
+      if (kept !== command) {
+        pkg.scripts[name] = kept;
         changed = true;
       }
     }
