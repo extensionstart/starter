@@ -56,7 +56,7 @@ const OPTIONS = [
     flag: "--billing-model",
     value: "<model>",
     choices: [...Object.keys(BILLING_MODELS), FREE],
-    help: `what customers buy: ${Object.keys(BILLING_MODELS).join(", ")}, or ${FREE} (no billing, no paywall)`,
+    help: `what customers buy: ${Object.keys(BILLING_MODELS).join(", ")}, or ${FREE} (no billing, no paywall, no on-page script)`,
   },
   {
     key: "sidePanel",

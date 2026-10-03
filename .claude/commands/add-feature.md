@@ -81,9 +81,11 @@ Constraints:
 - Product-wide words (names, links, emails, plan names) come from
   `apps/extension/site.config.ts`; the feature's own labels live in its component.
 
+<!-- module:billing:start -->
 Removing the kit's demo later (`YourFeature.tsx` and the on-page status card): most e2e
 tests click its buttons. Point those tests at your own feature, or delete the ones that only
 show the demo, in the same commit.
+<!-- module:billing:end -->
 
 Definition of done: all must pass from the repo root.
 ```sh

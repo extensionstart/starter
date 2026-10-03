@@ -1,11 +1,11 @@
 import "~/assets/tailwind.css";
 
 import { ToastProvider, Toaster } from "@extensionstart/ui";
-import { PaidPlanNameProvider } from "@extensionstart/paywall/react"; // module:billing
+import { PaidPlanNameProvider } from "@extensionstart/paywall/react";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import PaywallOverlay from "@/components/PaywallOverlay"; // module:billing
-import StatusCard from "@/components/content/StatusCard"; // module:billing
-import { siteConfig } from "@/site.config"; // module:billing
+import PaywallOverlay from "@/components/PaywallOverlay";
+import StatusCard from "@/components/content/StatusCard";
+import { siteConfig } from "@/site.config";
 import { mountShadowUi } from "@/utils/shadow-ui";
 // Read at build time, so the manifest carries your real origins.
 import { FIREBASE_HOSTING_URL as HOSTING_URL } from "@/utils/urls"; // module:backend-firebase
@@ -45,17 +45,13 @@ export default defineContentScript({
       name: "extensionstart-ui",
       render: (container) => (
         <ErrorBoundary fallback={null}>
-          {/* module:billing:start */}
           <PaidPlanNameProvider name={siteConfig.pricing.paidPlanName}>
-            {/* module:billing:end */}
             <ToastProvider>
-              <StatusCard /> {/* module:billing */}
-              <PaywallOverlay surface="page" /> {/* module:billing */}
+              <StatusCard />
+              <PaywallOverlay surface="page" />
               <Toaster container={container} />
             </ToastProvider>
-            {/* module:billing:start */}
           </PaidPlanNameProvider>
-          {/* module:billing:end */}
         </ErrorBoundary>
       ),
     });

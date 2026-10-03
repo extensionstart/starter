@@ -20,12 +20,12 @@ Single source of truth for AI agents working in this repo. Cursor, Codex and Cop
 <!-- module:backend-firebase:start -->
   - `firebase/offscreen-signin.ts` is the Chromium-only Google sign-in fallback, served by the `offscreen` surface.
 <!-- module:backend-firebase:end -->
-  - Surfaces: `popup` calls `mountHub` from `components/HubPage.tsx`, which renders `AccountHub`: Home | Account | Settings tabs in-surface (Home is your feature and opens first, Account is the profile + menu, no separate options page). `content` is the on-page shadow UI. The first-run welcome page is a website page, not an extension surface: install opens `site.config.ts` `urls.welcome` (the site template's `/welcome/`, so the product's analytics count installs), and nothing while it is empty.
+  - Surfaces: `popup` calls `mountHub` from `components/HubPage.tsx`, which renders `AccountHub`: Home | Account | Settings tabs in-surface (Home is your feature and opens first, Account is the profile + menu, no separate options page). `/add-surface` adds a surface, an on-page content script included. The first-run welcome page is a website page, not an extension surface: install opens `site.config.ts` `urls.welcome` (the site template's `/welcome/`, so the product's analytics count installs), and nothing while it is empty.
 <!-- module:sidepanel:start -->
   - `sidepanel` mounts the same hub (`mountHub`).
 <!-- module:sidepanel:end -->
 <!-- module:billing:start -->
-  - `components/PlanPicker.tsx` is the one upgrade dialog: every paywall a signed-in user meets opens it, headed by the wall's reason, and so does Account's Upgrade (Account shows one plan row). The content script renders the status card and the paywall; `hooks/useBilling.ts` reads billing state for the UI.
+  - `components/PlanPicker.tsx` is the one upgrade dialog: every paywall a signed-in user meets opens it, headed by the wall's reason, and so does Account's Upgrade (Account shows one plan row). The content script (`entrypoints/content/`, billing's own: a free extension ships none) is the on-page shadow UI: it renders the status card and the paywall. `hooks/useBilling.ts` reads billing state for the UI.
 <!-- module:billing:end -->
   - `utils/`: messaging protocol, settings store, URL settings (`urls.ts`), shadow-ui mount, observer, page bridge. `hooks/`: `useAuth`, `useTheme`.
 - `apps/site`: the product's website template (Astro, static, module `site`, always shipped): landing + help center (`/help/`, Markdown articles in `src/content/help`) + CWS-ready privacy/terms templates + changelog + `/welcome/` (the install page `urls.welcome` points at), rebranded via `src/site.ts`, on the extension's design tokens. Deliberately minimal: keep it simple. The extension's Help & support (`urls.docs`), privacy link (`urls.privacy`), welcome page (`urls.welcome`) and `supportEmail` in `site.config.ts` must be the product's own: `prep-store-submission` flags any kit address left (empty hides the link); the kit's extensionstart.com values are for its own demo only.
@@ -143,7 +143,9 @@ Billing scripts there: `test:lifecycle` (live Stripe test clock, needs `STRIPE_S
 ### Permissions
 - Every permission belongs to a module: a new permission lands in the owning `module.json` (`permissions`/`hostPermissions`), with its rationale, in the same commit as the code: the CWS listing justifications read from the manifests.
 - Prefer `activeTab` + programmatic injection for user-invoked features (zero install-time host warning). Never request `<all_urls>`, `webRequest`, `cookies`, `history`, or `management` "for later"; each is a review escalator; add them with the feature that needs them.
+<!-- module:billing:start -->
 - The content script's `https://*/*` match exists only so the kit's demo on-page UI shows on every page and is the kit's single biggest review-time item: narrow `matches` for a real product, or drop the content script if the product has no on-page UI. Its `excludeMatches` (Google's account chooser, the payment providers' checkout pages, the stack's hosted pages) keeps walls and the status card off the pages the extension opens itself; keep it when narrowing.
+<!-- module:billing:end -->
 
 ### Security invariants
 - Nothing purchasable or account-bound is decidable by the extension bundle. Sign-out calls `/auth/revoke`, which ends every session of the account (logout everywhere).

@@ -2,7 +2,7 @@
   "$schema": "../../tooling/config/module.schema.json",
   "id": "billing",
   "title": "Billing & paywall",
-  "description": "What customers buy and when they are asked: checkout/portal and prices clients, webhook-written entitlements (Stripe always ships; a second provider is its own payments-* module), useEntitlement('paid'), and the three-section paywall (paywall.config.ts: features, trial, prompt) with its Paywall / LockBadge / UsageMeter / TrialBanner UI.",
+  "description": "What customers buy and when they are asked: checkout/portal and prices clients, webhook-written entitlements (Stripe always ships; a second provider is its own payments-* module), useEntitlement('paid'), and the three-section paywall (paywall.config.ts: features, trial, prompt) with its Paywall / LockBadge / UsageMeter / TrialBanner UI. It also owns the content script (entrypoints/content/), whose on-page UI is the status card and the page's walls: a free extension ships no content script and asks for no host access.",
   "files": [
     "packages/core-billing/**",
     "backend/functions/src/billing/**",
@@ -25,6 +25,7 @@
     "apps/extension/components/BrandMark.tsx",
     "apps/extension/components/PaywallOverlay.tsx",
     "apps/extension/components/content/StatusCard.tsx",
+    "apps/extension/entrypoints/content/**",
     "apps/extension/utils/hub-presence.ts",
     ".claude/commands/change-paywall-recipe.md",
     "apps/site/src/content/help/billing.md"
@@ -47,7 +48,6 @@
     "apps/extension/components/YourFeature.tsx",
     "apps/extension/components/SettingsView.tsx",
     "apps/extension/components/HubPage.tsx",
-    "apps/extension/entrypoints/content/index.tsx",
     "apps/extension/assets/tailwind.css",
     "apps/extension/site.config.ts",
     "AGENTS.md",

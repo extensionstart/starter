@@ -23,8 +23,24 @@ WXT generates `manifest.json` from the `apps/extension/entrypoints/` directory t
    never the backend SDK directly, never with an ID token.
 
 **For a content script:**
-1. Create `apps/extension/entrypoints/<name>.content/index.tsx` using
-   `defineContentScript`, modeled on `apps/extension/entrypoints/content/index.tsx`.
+1. Create `apps/extension/entrypoints/<name>.content/index.tsx`:
+   ```tsx
+   import "~/assets/tailwind.css";
+   import { mountShadowUi } from "@/utils/shadow-ui";
+
+   export default defineContentScript({
+     matches: ["https://example.com/*"],
+     cssInjectionMode: "ui",
+     async main(ctx) {
+       await mountShadowUi(ctx, { name: "<name>-ui", render: () => <MyFeature /> });
+     },
+   });
+   ```
+   <!-- module:billing:start -->
+   The kit's own content script (`apps/extension/entrypoints/content/index.tsx`) shows the
+   full version. Copy its `excludeMatches`, which keep on-page UI off Google sign-in, the
+   checkout pages and your hosted pages, where it would block the user mid-flow.
+   <!-- module:billing:end -->
 2. Narrow `matches` to the sites the feature actually needs (broad matches are the
    biggest review-time escalator). Prefer `activeTab` + programmatic injection for
    user-invoked features. Set `cssInjectionMode: "ui"`.

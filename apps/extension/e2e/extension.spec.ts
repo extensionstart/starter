@@ -505,6 +505,10 @@ test("broadcast banner: renders, dismisses, and stays dismissed", async ({ conte
   // module:sidepanel:end
 });
 
+// module:billing:start
+// The content script is billing's: a free extension ships none, so its
+// tests (the shadow UI on a hostile page, walls on pages, the excludes)
+// leave with billing.
 const HOSTILE_HTML = `<!doctype html><html><head><style>
   html { font-size: 32px !important; }
   * { all: revert !important; }
@@ -544,7 +548,6 @@ test("shadow UI on a hostile page: the status card keeps its size and can be hid
   // they cannot register inside a shadow root.
   await expect(page.locator("style[wxt-shadow-root-document-styles]")).toBeAttached();
 
-  // module:billing:start
   // The status card's button (text-sm) computes to 14px, not 28px: rem is
   // converted to px at build, so the page's root font size cannot scale it.
   const action = page.getByRole("button", { name: /free action/i });
@@ -569,10 +572,8 @@ test("shadow UI on a hostile page: the status card keeps its size and can be hid
   await dismissWall(page);
   await page.getByRole("button", { name: hideLabel }).click();
   await expect(action).toBeHidden();
-  // module:billing:end
 });
 
-// module:billing:start
 test("walls stay where they were raised: hub walls never reach a page, page walls hide while the hub is open", async ({
   context,
   extensionId,
@@ -670,7 +671,7 @@ test("a stopped background stays stopped while the user browses", async ({ conte
   const page = await context.newPage();
   await page.route("https://anywhere.example/**", (route) => route.fulfill({ contentType: "text/html", body: stub }));
   await page.goto("https://anywhere.example/");
-  await expect(page.locator("extensionstart-ui")).toBeAttached();
+  await expect(page.locator("extensionstart-ui")).toBeAttached(); // module:billing
   // module:billing:start
   // module:sidepanel:start
   // An open side panel lets the worker stop: it does not reconnect where the
@@ -704,6 +705,7 @@ test("a stopped background stays stopped while the user browses", async ({ conte
   expect(states.at(-1)).toBe("stopped");
 });
 
+// module:billing:start
 test("content script stays off the extension's own sign-in and billing pages", async ({ context }) => {
   // The content script's excludes reach the built manifest. (The stack's
   // hosted pages join the list once their origin is set.)
@@ -738,7 +740,6 @@ test("content script stays off the extension's own sign-in and billing pages", a
   await expect(page.locator("extensionstart-ui")).toHaveCount(0);
 });
 
-// module:billing:start
 /**
  * Signed in on the free plan, with prices cached, back on Home. It seeds only
  * after the background settled signed out (the connect-your-project notice

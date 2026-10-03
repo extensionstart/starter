@@ -245,7 +245,9 @@ async function askBilling(state, current, { args, prompter, out }) {
     title: "\nBilling model",
     choices: [
       ...Object.entries(BILLING_MODELS).map(([model, m]) => ({ name: model, hint: m.hint })),
-      ...(state === "open" ? [{ name: FREE, hint: "no payments: checkout, plans, and the paywall come out" }] : []),
+      ...(state === "open"
+        ? [{ name: FREE, hint: "no payments: checkout, plans, the paywall and the on-page script come out" }]
+        : []),
     ],
     asIs: "keep the plans in site.config.ts (they match no model)",
     note: `what customers buy · ${DOCS}/guides/billing/`,

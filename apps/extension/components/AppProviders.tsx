@@ -8,8 +8,8 @@ import { siteConfig } from "@/site.config"; // module:billing
 /**
  * Everything around a hub page (components/HubPage.tsx): the crash
  * boundary, the toast stack, the theme on <html>, and the app-wide
- * providers. Keep it outermost. The content script sets up its own in
- * entrypoints/content/index.tsx.
+ * providers. Keep it outermost. A content script sets up its own around
+ * its shadow root.
  */
 export default function AppProviders({ children }: { children: ReactNode }) {
   useApplyTheme();

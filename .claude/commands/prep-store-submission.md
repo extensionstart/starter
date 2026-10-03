@@ -24,8 +24,8 @@ and report a pass/fail checklist at the end.
    placeholder screenshots are a review flag.
 5. **Manifest sanity:** inspect the generated manifest in the zip. Every permission must
    have a shipped feature using it (justifications come from the `module.json` files, and
-   pruned modules must not leave permissions behind). Content-script `matches` as narrow
-   as the product allows; the demo `https://*/*` match must be gone or justified.
+   pruned modules must not leave permissions behind). Content-script `matches`, if any, as
+   narrow as the product allows; a `https://*/*` match must be gone or justified.
 6. **Privacy disclosures:** walk the questionnaire answers at
    https://extensionstart.com/docs/publishing/privacy-disclosures/. They describe the
    kit as it ships: the account profile on your backend.
