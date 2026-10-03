@@ -2,7 +2,7 @@
   "$schema": "../../tooling/config/module.schema.json",
   "id": "billing",
   "title": "Billing & paywall",
-  "description": "What customers buy and when they are asked: checkout/portal and prices clients, webhook-written entitlements (Stripe always ships; a second provider is its own payments-* module), useEntitlement('paid'), and the three-section paywall (paywall.config.ts: features, trial, prompt) with its Paywall / LockBadge / UsageMeter / TrialBanner UI. The webNavigation permission lets the background close the checkout tab when the provider returns it: utils/checkout-tabs.ts listens only for navigations to a return page, so no other browsing wakes the worker. The alarms permission flushes the queued usage events to /gate/events hourly.",
+  "description": "What customers buy and when they are asked: checkout/portal and prices clients, webhook-written entitlements (Stripe always ships; a second provider is its own payments-* module), useEntitlement('paid'), and the three-section paywall (paywall.config.ts: features, trial, prompt) with its Paywall / LockBadge / UsageMeter / TrialBanner UI.",
   "files": [
     "packages/core-billing/**",
     "backend/functions/src/billing/**",
@@ -15,8 +15,6 @@
     "apps/extension/hooks/useBilling.ts",
     "apps/extension/components/PlanPicker.tsx",
     "apps/extension/components/account/PlanRow.tsx",
-    "apps/extension/utils/checkout-tabs.ts",
-    "apps/extension/test/checkout-tabs.test.ts",
     "apps/extension/test/credits-consume.test.ts",
     "apps/extension/test/plan-picker.test.ts",
     "packages/paywall/**",
@@ -32,7 +30,6 @@
     "apps/site/src/content/help/billing.md"
   ],
   "dependsOn": ["auth"],
-  "permissions": ["webNavigation", "alarms"],
   "npmDependencies": {
     "@extensionstart/core-billing": "workspace:*",
     "@extensionstart/paywall": "workspace:*"

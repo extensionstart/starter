@@ -49,7 +49,7 @@ deploys it, because the extension and the API send people here:
   it and stages it with the pages below.
 - `/success`, `/cancel`, `/portal`: where checkout and the customer portal
   return (the API's fallback when no `BILLING_*_URL` is set in
-  `functions/.env`); the extension closes the tab on arrival.
+  `functions/.env`); the user closes the tab.
 <!-- module:uninstall-feedback:start -->
 - `/uninstall`: the uninstall survey the extension opens when it is
   removed (`WXT_FIREBASE_HOSTING_URL`); it posts to the API's `/uninstall`.

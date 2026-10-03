@@ -112,9 +112,7 @@ export default defineConfig({
       // store listing's justification); pruning the module removes it here.
       // A permission missing while its code ships leaves that chrome.* API
       // undefined, and the whole background fails to start (e2e catches it).
-      permissions: chromium
-        ? ["storage", "offscreen", "sidePanel", "webNavigation", "identity", "alarms"]
-        : ["storage", "webNavigation", "identity", "alarms"],
+      permissions: chromium ? ["storage", "offscreen", "sidePanel", "identity"] : ["storage", "identity"],
       ...(browser === "firefox"
         ? {
             browser_specific_settings: {

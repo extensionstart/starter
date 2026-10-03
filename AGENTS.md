@@ -105,7 +105,7 @@ Billing scripts there: `test:lifecycle` (live Stripe test clock, needs `STRIPE_S
 ### Service worker lifecycle
 - The background is an **ephemeral service worker**: killed after ~30s idle, ~5min max task, ~30s per fetch. Events revive it; design for restart at any moment.
 - **All listeners must be registered synchronously at the top level.** Top-level `await` is disabled; await hydration *inside* handlers (store `ready`).
-- Never `setTimeout`/`setInterval` across SW wakeups; use `defineAlarm` (chrome.alarms, 30s min). Keepalive hacks are a Chrome policy violation; lint-banned.
+- Never `setTimeout`/`setInterval` across SW wakeups; use `defineAlarm` (chrome.alarms, 30s min). The kit sets no alarm and does not request the `alarms` permission: add it first (`/add-permission`). Keepalive hacks are a Chrome policy violation; lint-banned.
 - **A new chrome.* API needs its manifest permission BEFORE the code lands**: a missing permission (e.g. `alarms`) makes the API `undefined`, a module-scope throw kills the ENTIRE background graph, and every message hangs forever. The e2e suite guards this now.
 - `chrome.storage` is the source of truth; module globals are a rehydratable cache. `storage.session` for ephemeral/token data; `storage.sync` quotas: 100KB/8KB/512 items/120 writes-min.
 - Storage shapes are versioned: bump `defineMigrations` in `background/migrations.ts` with a numbered migration for ANY stored-shape change.

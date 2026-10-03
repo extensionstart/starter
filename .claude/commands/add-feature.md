@@ -42,7 +42,8 @@ and https://extensionstart.com/docs/getting-started/first-feature/):
 
 Constraints:
 - No `innerHTML`/`dangerouslySetInnerHTML`; page-derived strings render as text.
-- No `setTimeout` across service-worker wakeups: use `defineAlarm`.
+- No `setTimeout` across service-worker wakeups: use `defineAlarm` (it needs the `alarms`
+  permission, which the kit does not request: run /add-permission first).
 - Copy and branding come from `apps/extension/site.config.ts`, not hardcoded strings.
 
 Definition of done: all must pass from the repo root.

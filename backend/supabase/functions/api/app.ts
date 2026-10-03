@@ -141,8 +141,7 @@ export function createApp({ supabase, env, adapter }: AppDeps) {
 
   /**
    * Where the provider sends the user after paying, canceling, or leaving
-   * the customer portal. The extension that opened the tab closes it
-   * (utils/checkout-tabs.ts matches the trailing /success, /cancel, /portal).
+   * the customer portal. The user closes the tab.
    */
   app.get("/return/:page", (c) => {
     const name = c.req.param("page");

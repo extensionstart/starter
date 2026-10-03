@@ -2,7 +2,7 @@
   "$schema": "../../tooling/config/module.schema.json",
   "id": "backend-firebase",
   "title": "Firebase backend (default stack)",
-  "description": "Cloud Functions + Firestore + Firebase Auth: the API, the entitlement store, the auth strategy, and the offscreen sign-in fallback. Exactly one backend-* module ships; the wizard's backend question picks it. The webNavigation permission brings the offscreen sign-in popup to the front: it listens only for navigations to the sign-in pages.",
+  "description": "Cloud Functions + Firestore + Firebase Auth: the API, the entitlement store, the auth strategy, and the offscreen sign-in fallback. Exactly one backend-* module ships; the wizard's backend question picks it.",
   "files": [
     "backend/functions/**",
     "backend/firebase-hosting/**",
@@ -76,5 +76,5 @@
       "description": "optional per-build override of the web config in utils/firebase.ts (CI and e2e builds)"
     }
   ],
-  "permissions": ["offscreen", "webNavigation"]
+  "permissions": ["offscreen"]
 }

@@ -10,6 +10,10 @@
  * The onAlarm listener registers synchronously, so call defineAlarm at the
  * top level of the service worker. On every worker start it creates the
  * alarm only if it does not exist yet, so a restart never reschedules it.
+ *
+ * It needs the `alarms` permission, which the kit does not request: add it
+ * to the manifest (wxt.config.ts) and to the module.json of the module that
+ * owns the alarm before the first defineAlarm call lands.
  */
 import { assertSyncRegistration } from "./registration";
 
@@ -41,6 +45,11 @@ export function defineAlarm(
   schedule: AlarmSchedule,
   handler: (alarm: chrome.alarms.Alarm) => void | Promise<void>,
 ): void {
+  // Without the permission chrome.alarms is undefined, and a throw here stops
+  // the whole background: say which permission is missing.
+  if (!chrome.alarms) {
+    throw new Error(`[core-ext] alarm "${name}": add the "alarms" permission to the manifest (wxt.config.ts)`);
+  }
   if (
     "periodInMinutes" in schedule &&
     schedule.periodInMinutes !== undefined &&

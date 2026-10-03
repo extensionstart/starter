@@ -41,6 +41,15 @@ async function closeOffscreenDocument(): Promise<void> {
   if (await hasOffscreenDocument()) await browser.offscreen.closeDocument();
 }
 
+/**
+ * The popup opens from the offscreen document, which has no window of its
+ * own, so Chrome can open it behind the current window: bring it to the
+ * front. windows.update needs no permission.
+ */
+function focusPopup({ id }: { id?: number | undefined }): void {
+  if (id !== undefined) void browser.windows.update(id, { focused: true }).catch(() => {});
+}
+
 async function getCredential(): Promise<AuthCredential> {
   if (!browser.offscreen) {
     throw new AuthError(
@@ -54,6 +63,9 @@ async function getCredential(): Promise<AuthCredential> {
       "Google sign-in needs WXT_GOOGLE_OAUTH_CLIENT_ID, or WXT_FIREBASE_HOSTING_URL for the offscreen fallback (see https://extensionstart.com/docs/guides/auth/).",
     );
   }
+  // Registered for this sign-in only, not at the top level: the worker is
+  // awake while it waits, and no other new window should start it.
+  browser.windows.onCreated.addListener(focusPopup, { windowTypes: ["popup"] });
   try {
     await setupOffscreen();
     const result = await sendMessage("offscreenGetAuth");
@@ -67,26 +79,13 @@ async function getCredential(): Promise<AuthCredential> {
     }
     return GoogleAuthProvider.credential(result.idToken, result.accessToken);
   } finally {
+    browser.windows.onCreated.removeListener(focusPopup);
     void closeOffscreenDocument();
   }
 }
 
-/**
- * The fallback as the auth strategy's credential provider. Call it once, at
- * the top level of the background: it registers the popup-focus listener.
- */
+/** The fallback as the auth strategy's credential provider. */
 export function offscreenPopup(): InteractiveCredentialProvider {
-  // The popup opens from the offscreen document, which has no window of its
-  // own, so Chrome can open it behind the current window. Bring it to the
-  // front when it reaches Firebase's auth handler or Google's sign-in. The
-  // URL filters mean no other navigation wakes the worker.
-  browser.webNavigation.onCommitted.addListener(
-    ({ tabId, frameId }) => {
-      if (frameId !== 0) return;
-      void browser.tabs.get(tabId).then(({ windowId }) => browser.windows.update(windowId, { focused: true }));
-    },
-    { url: [{ urlContains: "auth/handler" }, { urlContains: "accounts.google.com/signin" }] },
-  );
   // A second click while the popup is open waits for the same answer
   // instead of starting a second relay.
   return {

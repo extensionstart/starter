@@ -13,7 +13,6 @@ import {
 } from "@extensionstart/core-billing";
 import { backend } from "#backend";
 import { onMessage } from "@/utils/messaging";
-import { openTrackedCheckoutTab, registerCheckoutTabAutoClose } from "@/utils/checkout-tabs";
 import { API_URL } from "@/utils/urls";
 
 async function billingApi() {
@@ -23,18 +22,14 @@ async function billingApi() {
   return { apiUrl: API_URL, idToken: token };
 }
 
-// At the top level, so a checkout that outlives the worker still gets its
-// tab closed (utils/checkout-tabs.ts).
-registerCheckoutTabAutoClose();
-
+// The provider's page opens in a tab of its own and returns to the hosted
+// /success, /cancel or /portal page, which the user closes.
 onMessage("billingCheckout", async ({ lookupKey }) => {
-  await openTrackedCheckoutTab(await createCheckoutSession(await billingApi(), lookupKey));
+  await browser.tabs.create({ url: await createCheckoutSession(await billingApi(), lookupKey) });
 });
 
 onMessage("billingPortal", async () => {
-  // The portal's "Return to …" link lands on the hosted /portal page, which
-  // closes the tab like a checkout return.
-  await openTrackedCheckoutTab(await createPortalSession(await billingApi()));
+  await browser.tabs.create({ url: await createPortalSession(await billingApi()) });
 });
 
 /**

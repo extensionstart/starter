@@ -19,7 +19,6 @@
     "backend/functions/test/provider.test.ts",
     "apps/extension/entrypoints/content/index.tsx",
     "apps/extension/e2e/extension.spec.ts",
-    "apps/extension/test/checkout-tabs.test.ts",
     "AGENTS.md"
   ],
   "env": [

@@ -4,18 +4,19 @@
  * survives a reinstall: for your analytics, or a server-side cap you add.
  * Nothing in the kit reads it back; the engine's local counters time the UX.
  *
- * The queue flushes once it holds FLUSH_AT events (during the access that
- * queued the last one, while the worker is awake anyway) and hourly by
- * alarm. A shorter alarm would wake the worker all day, and every wake
- * restarts the whole background: SDK init, database listeners, billed reads.
+ * The queue flushes during the access that queues an event, while the worker
+ * is awake anyway: once it holds FLUSH_AT events, or once its oldest event
+ * is FLUSH_AFTER_MS old (a browser start queues a session event, so it sends
+ * what the last session left). No alarm: it would take the `alarms`
+ * permission and wake the worker for a record nothing waits on.
  */
-import { defineAlarm } from "@extensionstart/core-ext";
 import { backend } from "#backend";
 import { API_URL } from "@/utils/urls";
 
 export const USAGE_EVENT_QUEUE_KEY = "usageEventQueue";
 const MAX_QUEUED = 200; // the server takes at most 200 per request
 const FLUSH_AT = 25;
+const FLUSH_AFTER_MS = 60 * 60 * 1000;
 
 interface QueuedUsageEvent {
   type: "feature" | "session";
@@ -36,12 +37,13 @@ function withQueue<T>(task: (queue: QueuedUsageEvent[]) => Promise<T>): Promise<
 }
 
 export async function enqueueUsageEvent(event: Omit<QueuedUsageEvent, "at">): Promise<void> {
-  const queued = await withQueue(async (queue) => {
-    const next = [...queue, { ...event, at: Date.now() }].slice(-MAX_QUEUED);
+  const now = Date.now();
+  const due = await withQueue(async (queue) => {
+    const next = [...queue, { ...event, at: now }].slice(-MAX_QUEUED);
     await browser.storage.local.set({ [USAGE_EVENT_QUEUE_KEY]: next });
-    return next.length;
+    return next.length >= FLUSH_AT || now - (next[0]?.at ?? now) >= FLUSH_AFTER_MS;
   });
-  if (queued >= FLUSH_AT) {
+  if (due) {
     await flushQueue().catch((error: unknown) => console.warn("[usage] flush failed; the queue is kept:", error));
   }
 }
@@ -64,6 +66,3 @@ function flushQueue(): Promise<void> {
     else console.warn(`[usage] POST /gate/events failed (${response.status}); the queue is kept for the next flush.`);
   });
 }
-
-// Without a backend there is nothing to flush, so no alarm wakes the worker.
-if (API_URL) defineAlarm("usage-events-flush", { periodInMinutes: 60 }, flushQueue);

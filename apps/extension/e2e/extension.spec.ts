@@ -702,12 +702,6 @@ test("a stopped background stays stopped while the user browses", async ({ conte
   await other.close();
   await page.waitForTimeout(1500);
   expect(states.at(-1)).toBe("stopped");
-
-  // module:billing:start
-  // A checkout return page is what the navigation filter waits for.
-  await page.goto("https://anywhere.example/success");
-  await expect.poll(() => states.at(-1)).toBe("running");
-  // module:billing:end
 });
 
 test("content script stays off the extension's own sign-in and billing pages", async ({ context }) => {
