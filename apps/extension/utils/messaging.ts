@@ -17,9 +17,10 @@ export type OffscreenAuthResult = { idToken: string | null; accessToken: string 
  * message type, the parameter its payload, the return type its response.
  *
  * This is the boundary between contexts. Extension pages and the content
- * script read state from storage and ask the background for everything else
- * through these messages; only the background holds the backend SDK and the
- * user's tokens.
+ * script read state from storage and ask the background, through these
+ * messages, for anything that needs the backend or the user's tokens: only
+ * the background holds those. Extension pages call other browser APIs
+ * (chrome.tabs, chrome.scripting) directly.
  */
 export interface ExtensionProtocol {
   /** UI → background: interactive Google sign-in (web auth flow, or the offscreen fallback). */
