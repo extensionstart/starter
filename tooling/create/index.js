@@ -27,6 +27,7 @@ import { nextSteps, RULES_LATER } from "./lib/next-steps.js";
 import { nodeVersionProblem } from "./lib/node-version.js";
 import { createOutput, setVerbose, task } from "./lib/output.js";
 import { PROVIDER_SPECS, runPaymentsSetup } from "./lib/payments-setup.js";
+import { placeholdersLeft } from "./lib/placeholders.js";
 import { color as c, createPrompter } from "./lib/prompts.js";
 import { askQuestions, BACKEND_IDS } from "./lib/questions.js";
 import { run } from "./lib/run.js";
@@ -175,6 +176,7 @@ async function configure(root, { args, prompter, modules }) {
       firebaseCli: answers.firebaseCli,
       billingKept: answers.billingKept,
       provider: answers.provider,
+      placeholders: placeholdersLeft(root),
       ...cloud,
     },
     c,

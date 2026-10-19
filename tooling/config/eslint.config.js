@@ -1,4 +1,5 @@
 import js from "@eslint/js";
+import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 
@@ -59,13 +60,18 @@ export const restrictedImportPatterns = [
   },
 ];
 
-export default tseslint.config(
+export default defineConfig(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    plugins: { "react-hooks": reactHooks },
+    // The plugin's rules without its presets: their nested `flat` shape does
+    // not fit ESLint's Plugin type, and the kit picks its rules below.
+    plugins: { "react-hooks": { meta: reactHooks.meta, rules: reactHooks.rules } },
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      // The two rules of hooks. The plugin's recommended set also carries the
+      // React Compiler rules, which assume the compiler; the kit does not use it.
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
 
       // Dynamic code execution is what the store rejects as remote code. It
       // is banned in the source here, and the built output is scanned too

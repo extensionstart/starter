@@ -2,15 +2,16 @@
   "name": "@extensionstart/config",
   "private": true,
   "version": "0.0.0",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "exports": {
     "./tsconfig.base.json": "./tsconfig.base.json",
     "./eslint": "./eslint.config.js"
   },
   "dependencies": {
-    "@eslint/js": "^9.30.0",
-    "eslint": "^9.30.0",
-    "eslint-plugin-react-hooks": "^5.2.0",
-    "typescript-eslint": "^8.35.0"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.12.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript-eslint": "^8.71.2"
   }
 }

@@ -19,7 +19,12 @@ interface PlanPickerProps {
   description?: string | undefined;
   /** The button under the plans; the trial-ended wall says "Continue free". */
   closeLabel?: string;
+  /** What the plans must grant: Pro for a Pro or limit wall, credits for a credits wall, anything for Account's Upgrade. */
+  offer?: PlanOffer;
 }
+
+/** Which plans a picker offers: every plan, the ones that unlock Pro, or the ones that add credits. */
+export type PlanOffer = "all" | "pro" | "credits";
 
 /**
  * What the picker knows about amounts: still loading (the cache is being
@@ -32,18 +37,25 @@ type PlanCatalog =
 /**
  * The plans the picker offers. A paid account can only add credit packs:
  * the server refuses a second subscription (409 "already subscribed"), and
- * Lifetime on top of a plan would charge twice. Until the catalog says
- * which plans are packs, every plan shows.
+ * Lifetime on top of a plan would charge twice. A wall offers what lifts it:
+ * a credits wall the plans that add credits (packs, a metered plan), a Pro
+ * or limit wall the plans that unlock Pro (a pack does not). Until the
+ * catalog says which plans are which, every plan shows.
  */
 export function offeredPlans(
   plans: readonly PricingPlan[],
   catalog: PlanCatalog,
   paid: boolean,
+  offer: PlanOffer = "all",
 ): readonly PricingPlan[] {
-  if (!paid || catalog.status !== "ready") return plans;
+  if (catalog.status !== "ready" || (!paid && offer === "all")) return plans;
+  const isPack = (price: CatalogPrice) => price.interval === null && price.credits !== null;
+  const addsCredits = (price: CatalogPrice) => price.credits !== null || price.monthlyCredits !== null;
   return plans.filter((plan) => {
     const price = catalog.prices.find((p) => p.lookupKey === plan.lookupKey);
-    return price !== undefined && price.interval === null && price.credits !== null;
+    if (price === undefined) return false;
+    if (paid) return isPack(price);
+    return offer === "credits" ? addsCredits(price) : !isPack(price);
   });
 }
 
@@ -78,6 +90,7 @@ export default function PlanPicker({
   title = "Choose your plan",
   description,
   closeLabel = "Maybe later",
+  offer = "all",
 }: PlanPickerProps) {
   const { snapshot, paid, isProcessing, error, openCheckout } = useBilling();
   const { loading: pricesLoading, cache } = usePrices();
@@ -106,7 +119,7 @@ export default function PlanPicker({
         ? { status: "loading" }
         : { status: "unavailable" };
   const prices = catalog.status === "ready" ? catalog.prices : [];
-  const plans = offeredPlans(siteConfig.pricing.plans, catalog, paid);
+  const plans = offeredPlans(siteConfig.pricing.plans, catalog, paid, offer);
   const selected = plans.find((plan) => plan.lookupKey === chosen) ?? plans[0];
   const selectedPrice = selected ? prices.find((p) => p.lookupKey === selected.lookupKey) : undefined;
   const canBuy = catalog.status === "ready" && selected !== undefined && selectedPrice !== undefined;

@@ -16,7 +16,7 @@ import { SIGN_IN_POLICIES } from "./site-config.js";
  *   keepMarkers: boolean, firebase: boolean, firebaseCreate: boolean, supabase: boolean, supabaseCreate: boolean,
  *   paymentsSetup: boolean,
  *   name: string | null, description: string | null, palette: string | null,
- *   sidePanel: string | null, backend: string | null,
+ *   sidePanel: string | null, onPage: string | null, backend: string | null,
  *   payments: string | null, billingModel: string | null, recipe: string | null, signIn: string | null,
  *   firebaseProject: string | null, supabaseProject: string | null, supabaseOrg: string | null, supabaseRegion: string | null,
  * }} Args
@@ -64,6 +64,13 @@ const OPTIONS = [
     value: "yes|no",
     choices: ["yes", "no"],
     help: "also dock the popup's UI in Chrome's side panel (--yes keeps what the clone has)",
+  },
+  {
+    key: "onPage",
+    flag: "--on-page",
+    value: "yes|no",
+    choices: ["yes", "no"],
+    help: "keep the on-page demo: a content script on every https page (--yes keeps what the clone has)",
   },
   {
     key: "signIn",

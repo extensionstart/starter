@@ -7,7 +7,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { test as base, chromium, type BrowserContext, type Worker } from "@playwright/test";
+import { test as base, chromium, type BrowserContext, type Locator, type Page, type Worker } from "@playwright/test";
+// module:billing:start
+import type { PaywallConfig } from "@extensionstart/paywall";
+import { paywallConfig } from "../paywall.config";
+// module:billing:end
 
 const EXTENSION_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.output/chrome-mv3");
 
@@ -25,12 +29,12 @@ export interface ExtensionFixtures {
   extensionId: string;
   // module:billing:start
   /**
-   * The paywall recipe, read from paywall.config.ts (the wizard rewrites it).
+   * The paywall recipe paywall.config.ts follows (the wizard rewrites it).
    * "trial": a no-card trial runs from install, so Pro features are open and
    * no wall fires. "first-run": the prompt is up on the first open (the
    * paid-only recipe). Specs that assert the default wall flow skip those.
-   * "daily-limit", "credits" and "manual" are told apart by the demo
-   * features' rules, so the demo card can be asserted per recipe.
+   * The rest are told apart by the kinds of rules the features use, so the
+   * answer holds for your own feature ids too.
    */
   paywallRecipe: "freemium" | "trial" | "first-run" | "daily-limit" | "credits" | "manual" | "custom";
   /**
@@ -65,16 +69,7 @@ export const test = base.extend<ExtensionFixtures>({
   // module:billing:start
   // eslint-disable-next-line no-empty-pattern
   paywallRecipe: async ({}, use) => {
-    const src = readRepoFile("../paywall.config.ts");
-    if (src === "") return use("custom");
-    // The config line only: the header comment mentions `card: true` too.
-    const trial = /^\s*trial:\s*(.+)$/m.exec(src)?.[1] ?? "";
-    if (/days/.test(trial) && !/card:\s*true/.test(trial)) return use("trial");
-    if (/^\s*prompt:\s*"first-run"/m.test(src)) return use("first-run");
-    if (/"your-free-action":\s*\{\s*free:\s*\d+,\s*per:\s*"day"/.test(src)) return use("daily-limit");
-    if (/"premium-demo":\s*\{\s*credits:/.test(src)) return use("credits");
-    if (/"your-free-action":\s*"free"/.test(src)) return use("manual");
-    await use("freemium");
+    await use(recipeOf(paywallConfig));
   },
   // eslint-disable-next-line no-empty-pattern
   subscriptionCatalog: async ({}, use) => {
@@ -88,6 +83,101 @@ export const test = base.extend<ExtensionFixtures>({
 });
 
 export const expect = test.expect;
+
+// module:billing:start
+/** The recipe a paywall config follows: its trial and prompt first, then the kinds of rules its features use. */
+function recipeOf(config: PaywallConfig): ExtensionFixtures["paywallRecipe"] {
+  if (config.trial && !config.trial.card) return "trial";
+  if (config.prompt === "first-run") return "first-run";
+  const rules = Object.values(config.features);
+  if (rules.some((rule) => typeof rule === "object" && "per" in rule && rule.per === "day")) return "daily-limit";
+  if (rules.some((rule) => typeof rule === "object" && "credits" in rule)) return "credits";
+  if (rules.some((rule) => typeof rule === "object" && "free" in rule)) return "freemium";
+  if (rules.includes("free")) return "manual";
+  return "custom";
+}
+// module:billing:end
+
+/**
+ * The open dialogs (Modal: every wall, the plan picker). Match walls through
+ * this, never `getByRole("dialog")` alone: a snackbar is a dialog too (Base
+ * UI's Toast, aria-modal="false"), so a feature that shows one after its
+ * work would count as an open wall.
+ */
+export function modals(page: Page, name?: RegExp): Locator {
+  const modal = page.locator('[role="dialog"][aria-modal="true"]');
+  return name ? modal.and(page.getByRole("dialog", { name })) : modal;
+}
+
+// module:billing:start
+/** The demo feature's premium button (components/YourFeature.tsx, and the status card's). */
+export const PREMIUM_BUTTON = /try a premium feature/i;
+
+/** The demo feature's core button. */
+export const FREE_ACTION = /free action/i;
+
+/** The button that closes every wall and the plan picker. */
+export const MAYBE_LATER = /maybe later/i;
+
+/** The sign-in wall a signed-out user meets in front of a paywall. */
+export const SIGN_IN_WALL = /sign in/i;
+
+/**
+ * Closes the wall covering the page with "Maybe later" (its backdrop
+ * swallows clicks). With `expected` it waits for one: the paid-only recipe
+ * opens a fresh profile on the first-run prompt. Otherwise it does nothing
+ * while no wall is up.
+ */
+export async function dismissWall(page: Page, expected = false): Promise<void> {
+  const later = page.getByRole("button", { name: MAYBE_LATER });
+  if (!expected && !(await later.isVisible().catch(() => false))) return;
+  await later.click();
+  await expect(later).toBeHidden();
+}
+
+/**
+ * The demo actions' state for the recipe in paywall.config.ts: the count and
+ * progress line inside "Free action" and the lock both read the engine's
+ * snapshot, so a recipe change can never leave either card stale.
+ */
+export async function expectDemoActions(page: Page, paywallRecipe: string): Promise<void> {
+  const core = page.getByRole("button", { name: FREE_ACTION });
+  const premium = page.getByRole("button", { name: PREMIUM_BUTTON });
+  await expect(core).toBeVisible();
+  switch (paywallRecipe) {
+    case "freemium":
+      await expect(core).toContainText("10/10");
+      await expect(core.getByRole("progressbar")).toBeVisible();
+      await expect(core.getByText(/^pro$/i)).toBeHidden();
+      break;
+    case "daily-limit":
+      await expect(core).toContainText("5/5 today");
+      await expect(core.getByRole("progressbar")).toBeVisible();
+      break;
+    case "credits":
+      await expect(core).not.toContainText(/\d+\/\d+/);
+      await expect(page.getByRole("progressbar")).toHaveCount(0);
+      // The credit feature carries its cost instead of a lock.
+      await expect(premium).toContainText(/1 credit/);
+      break;
+    case "manual":
+      await expect(core).not.toContainText(/\d+\/\d+/);
+      await expect(page.getByRole("progressbar")).toHaveCount(0);
+      await expect(premium.getByText(/^pro$/i)).toBeVisible();
+      break;
+    case "first-run":
+      // paid-only: the core action is Pro too, so it carries the lock.
+      await expect(core.getByText(/^pro$/i)).toBeVisible();
+      break;
+    case "trial":
+      // A running no-card trial locks nothing, so no lock anywhere.
+      await expect(page.getByText(/^pro$/i)).toBeHidden();
+      break;
+    default:
+      break;
+  }
+}
+// module:billing:end
 
 export async function backgroundWorker(context: BrowserContext): Promise<Worker> {
   const existing = context.serviceWorkers();
@@ -105,6 +195,38 @@ export async function stopServiceWorkers(context: BrowserContext): Promise<void>
   await client.send("ServiceWorker.enable");
   await client.send("ServiceWorker.stopAllWorkers");
   await page.close();
+}
+
+/**
+ * Stops the extension's service worker, then browses `page` (which shows an
+ * https://anywhere.example/ stub) the way a user does: page loads, a reload,
+ * in-page navigation, a tab opened and closed. None of it matches the
+ * extension's listeners, so the worker stays stopped. Its state is the one
+ * Chrome reports (Playwright does not report a restart).
+ */
+export async function expectBrowsingLeavesWorkerStopped(
+  context: BrowserContext,
+  page: Page,
+  extensionId: string,
+): Promise<void> {
+  const cdp = await context.newCDPSession(page);
+  const states: string[] = [];
+  cdp.on("ServiceWorker.workerVersionUpdated", ({ versions }) => {
+    for (const version of versions) if (version.scriptURL.includes(extensionId)) states.push(version.runningStatus);
+  });
+  await cdp.send("ServiceWorker.enable");
+  await page.waitForTimeout(500); // install-time work settles
+  await cdp.send("ServiceWorker.stopAllWorkers");
+  await expect.poll(() => states.at(-1)).toBe("stopped");
+
+  await page.goto("https://anywhere.example/articles");
+  await page.reload();
+  await page.goto("https://anywhere.example/articles#comments");
+  await page.goto("https://anywhere.example/about");
+  const other = await context.newPage();
+  await other.close();
+  await page.waitForTimeout(1500);
+  expect(states.at(-1)).toBe("stopped");
 }
 
 /** Writes chrome.storage.local from inside the extension (the background context). */

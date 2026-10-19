@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../tooling/config/module.schema.json",
+  "id": "on-page",
+  "title": "On-page demo (content script)",
+  "description": "The kit's on-page UI: a content script on every https page (matches https://*/*, the manifest's only access to websites) that renders the status card and the page's walls in a shadow root. It carries no wiring markers, so the setup wizard's On-page UI question (--on-page no) can remove it on any run, even after an earlier run stripped the markers. A product without on-page UI drops it; one with its own content script narrows the matches and replaces the card.",
+  "files": [
+    "apps/extension/entrypoints/content/**",
+    "apps/extension/components/content/**",
+    "apps/extension/e2e/on-page.spec.ts",
+    "apps/extension/modules/on-page/**"
+  ],
+  "dependsOn": ["billing"]
+}

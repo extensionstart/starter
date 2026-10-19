@@ -216,6 +216,39 @@ async function askSidePanel(state, fresh, { args, prompter, out }) {
 }
 
 /**
+ * The on-page demo (module on-page): a content script on every https page
+ * that renders the status card and the page's walls. It needs billing, so a
+ * free extension has none. It carries no wiring markers, so a configured
+ * clone can still drop it. A fresh clone defaults to dropping it (its
+ * https://*\/* match is the manifest's only access to websites), a
+ * configured one to what it has.
+ * @param {boolean} present the on-page module is in this clone
+ * @param {boolean} billingKept
+ * @param {boolean} fresh
+ * @param {Context} ctx
+ * @returns {Promise<boolean>} whether the on-page demo ships
+ */
+async function askOnPage(present, billingKept, fresh, { args, prompter, out }) {
+  if (!present || !billingKept) {
+    const why = present ? "the extension is free" : "an earlier run dropped the on-page demo";
+    if (args.onPage === "yes") out.say(c.dim(`  --on-page yes ignored: ${why}`));
+    return false;
+  }
+  if (args.onPage !== null) return args.onPage === "yes";
+  if (!prompter) return true;
+  const answer = await prompter.select(
+    "\nOn-page UI",
+    [
+      { name: "no", hint: "popup only: no content script, no access to websites" },
+      { name: "yes", hint: "the demo status card and walls on every https page (asks to read all websites)" },
+    ],
+    fresh ? "no" : "yes",
+    { note: `the kit's on-page demo · ${DOCS}/guides/content-scripts/` },
+  );
+  return answer === "yes";
+}
+
+/**
  * What customers buy, or `free`. Free drops the billing module (checkout,
  * plans, entitlements and the paywall); a model rewrites the plans in
  * site.config.ts and brings its paywall recipe. A clone without billing is
@@ -282,20 +315,21 @@ async function askProvider(shipped, current, { args, prompter }) {
 }
 
 /**
- * The modules the answers decide. Billing, the side panel and the payment
- * providers follow their questions (Stripe is part of billing), the stack
- * modules follow the backend answer, and every other module stays: the
- * website, broadcasts, and any module of your own.
+ * The modules the answers decide. Billing, the side panel, the on-page demo
+ * and the payment providers follow their questions (Stripe is part of
+ * billing), the stack modules follow the backend answer, and every other
+ * module stays: the website, broadcasts, and any module of your own.
  * @param {any[]} modules
- * @param {{ backend: "firebase" | "supabase", availableBackends: string[], billing: boolean, sidePanel: boolean, provider: string | null, locked: string[] }} answers
+ * @param {{ backend: "firebase" | "supabase", availableBackends: string[], billing: boolean, sidePanel: boolean, onPage: boolean, provider: string | null, locked: string[] }} answers
  * @param {import("./output.js").Output} out
  */
-function selectModules(modules, { backend, availableBackends, billing, sidePanel, provider, locked }, out) {
+function selectModules(modules, { backend, availableBackends, billing, sidePanel, onPage, provider, locked }, out) {
   const backendId = `backend-${backend}`;
   const unchosen = BACKEND_IDS.filter((id) => id !== backendId);
   const dropped = [
     ...(billing ? [] : ["billing"]),
     ...(sidePanel ? [] : ["sidepanel"]),
+    ...(onPage ? [] : ["on-page"]),
     ...Object.entries(PROVIDER_MODULES)
       .filter(([name, id]) => name !== provider && !locked.includes(id))
       .map(([, id]) => id),
@@ -419,6 +453,13 @@ export async function askQuestions(
         })
       : ignored("--recipe", args.recipe);
 
+  const onPage = await askOnPage(
+    modules.some((m) => m.id === "on-page"),
+    billingKept,
+    fresh,
+    ctx,
+  );
+
   // A provider module an earlier run stripped stays, whatever the answer.
   const lockedProviders = Object.entries(PROVIDER_MODULES).filter(
     ([, id]) => moduleState(root, modules, id) === "locked",
@@ -433,7 +474,7 @@ export async function askQuestions(
   ];
   const selection = selectModules(
     modules,
-    { backend: found.backend, availableBackends, billing: billingKept, sidePanel, provider, locked },
+    { backend: found.backend, availableBackends, billing: billingKept, sidePanel, onPage, provider, locked },
     out,
   );
 

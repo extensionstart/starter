@@ -14,10 +14,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "eslint": "^9.30.0",
+    "@types/node": "^22.20.5",
+    "eslint": "^10.12.0",
     "globals": "^14.0.0",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.3"
   },
   "files": [
     "index.js",

@@ -30,3 +30,15 @@ allowBuilds:
   protobufjs: false
   # spawnSync polyfill for Node versions older than 0.12; a no-op on Node 22.
   spawn-sync: false
+
+# Versions forced on a dependency's dependency, each because the version it
+# asks for has a published advisory and no release of the parent asks for a
+# fixed one yet. Drop an entry once the parent's own range is fixed
+# (`pnpm why <name>`), then `pnpm audit` must stay clean.
+overrides:
+  # module:backend-firebase:start
+  # Firestore pins ~1.9 (GHSA-m9gg-hp2v-232j). Only its Node build loads
+  # gRPC (tests, the rules emulator); the extension's bundle uses WebChannel.
+  # backend/functions/package.json repeats it for npm (its package-lock.json).
+  "@firebase/firestore>@grpc/grpc-js": "^1.14.6"
+  # module:backend-firebase:end

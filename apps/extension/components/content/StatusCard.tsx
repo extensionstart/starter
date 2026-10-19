@@ -35,6 +35,7 @@ export default function StatusCard() {
       const { allowed } = await sendMessage("access", { feature });
       if (!allowed) return;
       // TODO: your feature's on-page work goes here.
+      toast.add({ title: "Done" });
     } catch (error) {
       console.error("The action failed:", error);
       toast.add({ title: "Something went wrong. Try again.", type: "danger" });

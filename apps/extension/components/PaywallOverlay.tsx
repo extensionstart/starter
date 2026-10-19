@@ -115,5 +115,13 @@ export default function PaywallOverlay({ surface }: PaywallOverlayProps) {
   }
 
   const { title, description, dismiss: closeLabel } = paywallCopy(wall, { paidPlanName });
-  return <PlanPicker title={title} description={description} closeLabel={closeLabel} onClose={dismiss} />;
+  return (
+    <PlanPicker
+      title={title}
+      description={description}
+      closeLabel={closeLabel}
+      offer={wall.reason === "credits" ? "credits" : "pro"}
+      onClose={dismiss}
+    />
+  );
 }

@@ -2,6 +2,7 @@
   "name": "@extensionstart/paywall",
   "private": true,
   "version": "0.0.0",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -26,11 +27,11 @@
   },
   "devDependencies": {
     "@extensionstart/config": "workspace:*",
-    "@types/chrome": "^0.2.2",
-    "@types/react": "^19.1.12",
-    "eslint": "^9.30.0",
-    "react": "^19.1.1",
-    "typescript": "^5.9.2",
-    "vitest": "^4.1.10"
+    "@types/chrome": "^0.2.9",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.12.0",
+    "react": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
   }
 }

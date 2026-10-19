@@ -6,7 +6,8 @@ import { sendMessage } from "@/utils/messaging"; // module:billing
 
 /**
  * Your product starts here. This card stays after the setup wizard runs. To
- * make it yours, rename the file (and its import in components/HubPage.tsx)
+ * make it yours, rename the file (with its import in components/HubPage.tsx
+ * and every module.json that lists it: `grep -rl YourFeature --include=module.json .`)
  * and replace the buttons with your UI, built from the @extensionstart/ui
  * primitives and the color roles (bg-background, text-foreground, ...).
  */
@@ -47,8 +48,9 @@ export default function YourFeature() {
     const { allowed } = await sendMessage("access", { feature: "your-free-action" });
     if (!allowed) return; // the free uses are spent and the wall is up
     // module:billing:end
-    // TODO: your feature's real work goes here.
-    console.log("free action ran");
+    // TODO: your feature's real work goes here. A snackbar says it is done;
+    // a wall that follows the last free use opens over it.
+    toast.add({ title: "Free action ran" });
   };
 
   // module:billing:start
@@ -56,7 +58,7 @@ export default function YourFeature() {
     const { allowed } = await sendMessage("access", { feature: "premium-demo" });
     if (!allowed) return; // the paywall (or the sign-in step) is up
     // TODO: your premium feature's real work goes here.
-    console.log("premium action ran");
+    toast.add({ title: "Premium action ran" });
   };
   // module:billing:end
 

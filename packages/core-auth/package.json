@@ -2,6 +2,7 @@
   "name": "@extensionstart/core-auth",
   "private": true,
   "version": "0.0.0",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -26,11 +27,11 @@
   },
   "devDependencies": {
     "@extensionstart/config": "workspace:*",
-    "@supabase/supabase-js": "^2.48.0",
-    "@types/chrome": "^0.2.2",
-    "eslint": "^9.30.0",
-    "firebase": "^12.3.0",
-    "typescript": "^5.9.2",
-    "vitest": "^4.1.10"
+    "@supabase/supabase-js": "^2.118.0",
+    "@types/chrome": "^0.2.9",
+    "eslint": "^10.12.0",
+    "firebase": "^12.19.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
   }
 }

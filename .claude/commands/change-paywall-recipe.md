@@ -49,8 +49,9 @@ https://extensionstart.com/docs/guides/paywall/.
 - Say "N per day", never "unlimited" with a cap; never shrink a free allowance
   retroactively without grandfathering.
 
-Verify behavior manually if you can: the popup's YourFeature card and the Settings tab's
-**Reset paywall state** (dev build) make it quick to replay wall timing.
+Verify behavior manually if you can: the popup's Home tab (your feature, or the kit's demo
+card) and the Settings tab's **Reset paywall state** (dev build) make it quick to replay wall
+timing.
 
 Definition of done: all must pass from the repo root.
 ```sh

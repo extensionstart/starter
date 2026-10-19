@@ -152,29 +152,48 @@ body {
   justify-content: center;
 }
 
-/* The extension's toolbar icon, at the right end of the bar. */
+/* The extension's own icon, pinned in the toolbar. */
 .frame-ext {
   width: 22px;
   height: 22px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, var(--accent-400), var(--accent-600));
 }
 
-/* The screenshot slot. generate.mjs puts store-assets/shots/<name>.png in
- * it; until that file exists, the placeholder names it. */
+/* The screenshot slot: the browser's page area. generate.mjs puts
+ * store-assets/shots/<name>.png in it; until that file exists, the
+ * placeholder names it. A whole page fills the slot. A popup screen hangs
+ * under the toolbar icon, over shots/page.png, at the size it has in a
+ * 1280 px wide window: the frame's width over 1280 (--browser-scale). */
+
+.frame {
+  --browser-scale: calc(1020 / 1280);
+}
 
 .shot-slot {
   position: relative;
   flex: 1;
-  background: var(--neutral-950);
+  background: var(--neutral-950) top center / cover no-repeat;
 }
 
-.shot-slot img {
+.shot-slot img.page {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: top center;
   display: block;
+}
+
+.shot-slot img.popup {
+  position: absolute;
+  top: 4px;
+  right: 10px;
+  width: auto;
+  height: auto;
+  max-width: calc(360px * var(--browser-scale));
+  max-height: calc(100% - 16px);
+  border-radius: 10px;
+  box-shadow:
+    0 12px 40px rgb(0 0 0 / 0.45),
+    0 0 0 1px color-mix(in oklch, var(--neutral-50) 10%, transparent);
 }
 
 .placeholder {
@@ -195,20 +214,9 @@ body {
 
 /* The promo tile and marquee */
 
-.brand-mark {
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--accent-400), var(--accent-700));
-  box-shadow: 0 10px 30px color-mix(in oklch, var(--accent-500) 35%, transparent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.brand-mark svg {
-  width: 30px;
-  height: 30px;
+.brand-icon {
+  width: 64px;
+  height: 64px;
 }
 
 .tile {
@@ -308,4 +316,10 @@ body {
 
 .mini-frame .frame-bar {
   height: 36px;
+}
+
+/* The marquee's frame is small: its popup shows larger than in a real
+   window, so it stays readable. */
+.mini-frame {
+  --browser-scale: 0.75;
 }

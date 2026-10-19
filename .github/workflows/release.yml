@@ -1,7 +1,8 @@
-# Store release. Push a tag (`git tag v1.0.1 && git push --tags`): the full
-# CI workflow runs, the Chrome, Firefox and Edge zips go into a GitHub
-# Release with notes, and the `store-publish` environment waits for a
-# person to approve before the submit job sends them to all three stores.
+# Store release, step 1 of 2. Push a tag (`git tag v1.0.1 && git push --tags`):
+# the full CI workflow runs, and the Chrome, Firefox and Edge zips go into a
+# GitHub Release with notes. Nothing is uploaded to a store yet: when you
+# are ready, run "Publish to stores" (publish-to-stores.yml) with the tag.
+# Starting that run is the approval, on every GitHub plan.
 # Runbook and secrets: .claude/commands/prep-store-submission.md (Release pipeline).
 name: Release
 
@@ -57,51 +58,3 @@ jobs:
             --title "${{ github.ref_name }}" \
             --notes-file release-notes.md \
             apps/extension/.output/*.zip
-
-  submit:
-    name: Submit to stores
-    needs: package
-    runs-on: ubuntu-latest
-    # The approval gate: give the `store-publish` environment required
-    # reviewers (.claude/commands/prep-store-submission.md), and the job waits
-    # for one of them.
-    environment: store-publish
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: store-zips-${{ github.ref_name }}
-          path: apps/extension/.output
-      - name: Submit (publish-browser-extension)
-        env:
-          # Chrome Web Store API v2 (v1.1 stops working 2026-10-15).
-          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
-          CHROME_API_VERSION: ${{ vars.CHROME_API_VERSION || 'v2' }}
-          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
-          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
-          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
-          # Chrome Web Store legacy API v1.1 (set CHROME_API_VERSION=v1.1).
-          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
-          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
-          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
-          # Staged rollout: publish to N% of users first, then ramp up with
-          # `publish-extension set-deploy-percentage`. The store allows a
-          # partial rollout only above 10k users, so below that set the repo
-          # variable CHROME_DEPLOY_PERCENTAGE to 100.
-          CHROME_DEPLOY_PERCENTAGE: ${{ vars.CHROME_DEPLOY_PERCENTAGE || '10' }}
-          # Firefox Add-ons (AMO); submit.mjs attaches the sources zip.
-          FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
-          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
-          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
-          # Microsoft Edge Add-ons (Partner Center). The API key expires every
-          # 72 days; prep-store-submission.md says how to rotate it.
-          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
-          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
-          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
-        run: pnpm --filter @extensionstart/extension submit

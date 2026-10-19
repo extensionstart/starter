@@ -21,7 +21,7 @@
     ".prettierignore",
     ".gitignore",
     "backend/README.md",
-    "apps/extension/entrypoints/content/index.tsx",
+    "apps/extension/utils/own-pages.ts",
     "apps/extension/env.d.ts",
     "apps/extension/utils/urls.ts",
     "apps/extension/wxt.config.ts",
@@ -33,7 +33,7 @@
     "packages/core-auth/src/index.ts"
   ],
   "npmDependencies": {
-    "@supabase/supabase-js": "^2.48.0",
+    "@supabase/supabase-js": "^2.118.0",
     "fake-indexeddb": "^6.2.5"
   },
   "env": [

@@ -9,6 +9,7 @@
     "apps/extension/entrypoints/background/paywall.ts",
     "apps/extension/utils/hub-presence.ts",
     "apps/extension/e2e/extension.spec.ts",
+    "apps/extension/e2e/on-page.spec.ts",
     "apps/site/src/content/help/getting-started.md",
     "AGENTS.md"
   ],

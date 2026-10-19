@@ -10,20 +10,15 @@
     <div class="marquee-copy">
       <h1><em data-site="name"></em></h1>
       <p data-site="description"></p>
-      <!-- Feature chips reflect real, shipped features of this extension. -->
-      <div class="chips">
-        <span>One-click sign-in</span>
-        <span>A free plan, upgrade anytime</span>
-        <span>Works on any page</span>
-        <span>Light &amp; dark themes</span>
-      </div>
+      <!-- generate.mjs fills the chips (CHIPS): real, shipped features of this extension. -->
+      <div class="chips"></div>
     </div>
     <div class="marquee-art">
       <div class="mini-frame">
         <div class="frame-bar">
           <div class="frame-dots"><i></i><i></i><i></i></div>
-          <div class="frame-url">example.com</div>
-          <div class="frame-ext"></div>
+          <div class="frame-url" data-site="address"></div>
+          <img class="frame-ext" src="../../public/icon/48.png" alt="" />
         </div>
         <div class="shot-slot"><div class="placeholder"></div></div>
       </div>

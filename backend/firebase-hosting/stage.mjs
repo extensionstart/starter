@@ -3,7 +3,8 @@
  * .stage/. The website template's build (apps/site, when the clone has it)
  * takes the root, and public/ goes next to it: the sign-in fallback at
  * /auth, the checkout returns at /success, /cancel and /portal, and the
- * uninstall survey at /uninstall.
+ * uninstall survey at /uninstall. The extension's icon goes to /icon.png,
+ * where those pages show it next to the product's name.
  */
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
@@ -25,6 +26,8 @@ export function stage({ here, root, build = buildSite }) {
     cpSync(join(site, "dist"), out, { recursive: true });
   }
   cpSync(join(here, "public"), out, { recursive: true });
+  const icon = join(root, "apps", "extension", "public", "icon", "128.png");
+  if (existsSync(icon)) cpSync(icon, join(out, "icon.png"));
   return { site: hasSite };
 }
 

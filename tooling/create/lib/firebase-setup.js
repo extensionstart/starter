@@ -182,7 +182,7 @@ export function applyFirebaseConfig(source, config) {
  */
 export function applyFirebaserc(source, projectId) {
   /** @type {any} */
-  let rc = {};
+  let rc;
   try {
     rc = source === null ? {} : JSON.parse(source);
   } catch {
@@ -361,7 +361,7 @@ export function createFirebaseCli(exec = stdoutOf) {
     try {
       return await exec("firebase", [...args, "--non-interactive", "--json"], opts);
     } catch (error) {
-      throw new Error(cliErrorMessage(error));
+      throw new Error(cliErrorMessage(error), { cause: error });
     }
   };
   return {

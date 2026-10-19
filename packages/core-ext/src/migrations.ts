@@ -36,6 +36,8 @@ export interface MigrationsOptions {
 export interface MigrationsHandle {
   /** Resolves with the versions applied (empty when storage was up to date). */
   readonly ready: Promise<number[]>;
+  /** The schema version this chain stamps. */
+  readonly version: number;
 }
 
 const VERSION_KEY = "schemaVersion";
@@ -87,5 +89,5 @@ export function defineMigrations(options: MigrationsOptions): MigrationsHandle {
     return applied;
   })();
 
-  return { ready };
+  return { ready, version: options.version };
 }

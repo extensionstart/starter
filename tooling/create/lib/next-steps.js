@@ -31,9 +31,11 @@ const PLAIN = { dim: String };
  *   billingKept: boolean,
  *   provider: string | null,
  *   payments: { ok: boolean, doctor?: boolean } | null,
+ *   placeholders?: string[],
  * }} state
  *   installed: false when the clone has no node_modules yet
  *   firebase/supabase/payments: the step's result, null when it did not run
+ *   placeholders: the kit's assets still in the clone (lib/placeholders.js)
  * @param {{ dim: (text: string) => string }} [c]
  * @returns {string[]}
  */
@@ -43,7 +45,7 @@ export function nextSteps(state, c = PLAIN) {
     ...(state.installed === false
       ? [`pnpm install && pnpm format ${c.dim("the kit's packages, then CI's layout")}`]
       : []),
-    `pnpm dev ${c.dim("then chrome://extensions → Load unpacked → apps/extension/.output/chrome-mv3")}`,
+    `pnpm dev ${c.dim("then chrome://extensions → Load unpacked → apps/extension/.output/chrome-mv3-dev")}`,
   ];
 
   if (state.backend === "firebase") {
@@ -101,5 +103,7 @@ export function nextSteps(state, c = PLAIN) {
       `Payments with ${state.provider}: pnpm create extstart --payments-setup --payments ${state.provider} ${c.dim(`${DOCS}/getting-started/wizard/#payments`)}`,
     );
   }
+  // The store listing needs the product's own icon and website.
+  steps.push(...(state.placeholders ?? []));
   return steps;
 }

@@ -54,9 +54,12 @@ const RETURN_PAGES = ["success", "cancel", "portal"];
 const STYLESHEET = '<link rel="stylesheet" href="/page.css" />';
 const pageCss = readFileSync(join(hostingPublic, "page.css"), "utf8");
 
+/** The product icon Hosting serves at /icon.png: the function serves no files, so its copies show the name alone. */
+const BRAND_ICON = /<img class="brand-icon"[^>]*\/>/;
+
 /** A return page with page.css inlined, since the function serves each page as one response. */
 function returnPage(name) {
-  const html = readFileSync(join(hostingPublic, `${name}.html`), "utf8");
+  const html = readFileSync(join(hostingPublic, `${name}.html`), "utf8").replace(BRAND_ICON, "");
   if (!html.includes(STYLESHEET)) {
     console.error(`sync-core: ${name}.html does not link ${STYLESHEET}`);
     process.exit(1);

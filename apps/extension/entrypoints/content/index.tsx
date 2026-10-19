@@ -1,3 +1,10 @@
+/**
+ * The kit's on-page demo (module `on-page`, apps/extension/modules/on-page):
+ * the status card and the page's walls on every https page. Remove it with
+ * the setup wizard's On-page UI question (`pnpm create extstart --on-page no`)
+ * when your product has no on-page UI: it is the manifest's only access to
+ * websites.
+ */
 import "~/assets/tailwind.css";
 
 import { ToastProvider, Toaster } from "@extensionstart/ui";
@@ -6,34 +13,17 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import PaywallOverlay from "@/components/PaywallOverlay";
 import StatusCard from "@/components/content/StatusCard";
 import { siteConfig } from "@/site.config";
+import { OWN_PAGES } from "@/utils/own-pages";
 import { mountShadowUi } from "@/utils/shadow-ui";
-// Read at build time, so the manifest carries your real origins.
-import { FIREBASE_HOSTING_URL as HOSTING_URL } from "@/utils/urls"; // module:backend-firebase
-import { SUPABASE_URL } from "@/utils/urls"; // module:backend-supabase
-import { welcomeExcludePattern } from "@/utils/welcome";
-
-const WELCOME_EXCLUDE = welcomeExcludePattern();
 
 export default defineContentScript({
-  matches: ["https://*/*"],
   // `https://*/*` shows the demo UI on every page, and it is the widest access
   // a store reviewer sees: narrow it to the sites your product works on. Keep
   // the excludes, which keep on-page UI off the pages the extension opens
   // itself (Google's account chooser, checkout, the customer portal), where
   // it would block the user mid-flow.
-  excludeMatches: [
-    "*://accounts.google.com/*", // Google sign-in (web-auth-flow and the popup fallback)
-    "*://*.stripe.com/*", // Stripe Checkout + customer portal
-    // module:payments-polar:start
-    "*://*.polar.sh/*", // Polar checkout + portal (sandbox included)
-    // module:payments-polar:end
-    // module:payments-paddle:start
-    "*://*.paddle.com/*", // Paddle checkout
-    // module:payments-paddle:end
-    ...(HOSTING_URL ? [`${HOSTING_URL}/*`] : []), // module:backend-firebase
-    ...(SUPABASE_URL ? [`${SUPABASE_URL}/*`] : []), // module:backend-supabase
-    ...(WELCOME_EXCLUDE ? [WELCOME_EXCLUDE] : []), // the website welcome page (siteConfig.urls.welcome)
-  ],
+  matches: ["https://*/*"],
+  excludeMatches: [...OWN_PAGES],
   cssInjectionMode: "ui",
 
   async main(ctx) {

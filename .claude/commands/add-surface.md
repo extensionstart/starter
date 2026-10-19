@@ -26,21 +26,21 @@ WXT generates `manifest.json` from the `apps/extension/entrypoints/` directory t
 1. Create `apps/extension/entrypoints/<name>.content/index.tsx`:
    ```tsx
    import "~/assets/tailwind.css";
+   import { OWN_PAGES } from "@/utils/own-pages";
    import { mountShadowUi } from "@/utils/shadow-ui";
 
    export default defineContentScript({
      matches: ["https://example.com/*"],
+     excludeMatches: [...OWN_PAGES],
      cssInjectionMode: "ui",
      async main(ctx) {
        await mountShadowUi(ctx, { name: "<name>-ui", render: () => <MyFeature /> });
      },
    });
    ```
-   <!-- module:billing:start -->
-   The kit's own content script (`apps/extension/entrypoints/content/index.tsx`) shows the
-   full version. Copy its `excludeMatches`, which keep on-page UI off Google sign-in, the
-   checkout pages and your hosted pages, where it would block the user mid-flow.
-   <!-- module:billing:end -->
+   `OWN_PAGES` (`apps/extension/utils/own-pages.ts`) keeps on-page UI off the pages the
+   extension opens itself: Google sign-in, the checkout pages, your hosted pages and the
+   welcome page, where it would block the user mid-flow.
 2. Narrow `matches` to the sites the feature actually needs (broad matches are the
    biggest review-time escalator). Prefer `activeTab` + programmatic injection for
    user-invoked features. Set `cssInjectionMode: "ui"`.
@@ -63,8 +63,9 @@ WXT generates `manifest.json` from the `apps/extension/entrypoints/` directory t
   files and permissions (shape: `tooling/config/module.schema.json`; example:
   `apps/extension/modules/broadcasts/module.json`). See
   https://extensionstart.com/docs/guides/modules/.
-- Add an e2e assertion for the new surface in `apps/extension/e2e/extension.spec.ts`
-  (at minimum: it loads and the background answers a message).
+- Add an e2e assertion for the new surface (at minimum: it loads and the background
+  answers a message), in a spec of its own (`apps/extension/e2e/<id>.spec.ts`, listed in
+  the module's `files`, so it goes with the module) or in `e2e/extension.spec.ts`.
 
 Definition of done: all must pass from the repo root.
 ```sh

@@ -60,7 +60,7 @@ export function paywallCopy(wall: Wall, { paidPlanName: pro = "Pro" }: { paidPla
     case "credits":
       return words("You're out of credits", "Add credits to keep going.");
     case "signin":
-      return words("Sign in to continue", "Create a free account to sync your data and unlock upgrades.");
+      return words("Sign in to continue", "Create a free account, or sign in, to keep going.");
     case "trialEnded":
       return words(
         upgrade,

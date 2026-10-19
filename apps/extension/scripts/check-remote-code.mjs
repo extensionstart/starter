@@ -13,16 +13,35 @@ import process from "node:process";
 
 const OUTPUT_DIR = ".output";
 
-/** [name, regex, why]. Calls only: a bare reference (an SDK's `typeof importScripts` check) is fine. */
+/**
+ * Whether the `eval(` at `index` is the global eval. A method of that name is
+ * not: Firestore bundles a regex engine (re2js) whose prefilter has an `eval`
+ * method, defined as `eval(t,n){` and called as `x.eval(t,n)`. Through the
+ * global object (`globalThis.eval(`, `window.eval(`, `self.eval(`) it is the
+ * global eval again.
+ */
+function isGlobalEval(content, index) {
+  const before = content.slice(Math.max(0, index - 20), index);
+  if (/\.\s*$/.test(before)) return /\b(?:globalThis|window|self|top|parent|frames)\s*\??\.\s*$/.test(before);
+  return !/^eval[ \t]*\([\w$\s,]*\)[ \t]*\{/.test(content.slice(index, index + 200));
+}
+
+/**
+ * [name, regex, why, test?]. Calls only: a bare reference (an SDK's
+ * `typeof importScripts` check) is fine. `test` rules out a match that is
+ * not the banned call.
+ */
 const BANNED_JS = [
-  ["eval()", /\beval\s*\(/, "dynamic code execution, which the Chrome Web Store treats as remote code"],
-  ["new Function()", /\bnew\s+Function\s*\(/, "dynamic code execution"],
-  ["importScripts()", /\bimportScripts\s*\(/, "worker script loading, which must not exist in MV3 output"],
-  ["document.write()", /\bdocument\.write\s*\(/, "script injection sink"],
-  ["setTimeout(string)", /\bsetTimeout\s*\(\s*["'`]/, "implied eval"],
+  ["eval()", /\beval\s*\(/g, "dynamic code execution, which the Chrome Web Store treats as remote code", isGlobalEval],
+  ["new Function()", /\bnew\s+Function\s*\(/g, "dynamic code execution"],
+  ["importScripts()", /\bimportScripts\s*\(/g, "worker script loading, which must not exist in MV3 output"],
+  ["document.write()", /\bdocument\.write\s*\(/g, "script injection sink"],
+  ["setTimeout(string)", /\bsetTimeout\s*\(\s*["'`]/g, "implied eval"],
 ];
 
-const BANNED_HTML = [["remote <script src>", /<script[^>]+src\s*=\s*["']https?:/i, "remote code is banned; bundle it"]];
+const BANNED_HTML = [
+  ["remote <script src>", /<script[^>]+src\s*=\s*["']https?:/gi, "remote code is banned; bundle it"],
+];
 
 function* walk(dir) {
   for (const entry of readdirSync(dir)) {
@@ -48,8 +67,8 @@ for (const file of walk(OUTPUT_DIR)) {
   scanned++;
 
   if (isJs || isHtml) {
-    for (const [name, regex, why] of isJs ? BANNED_JS : BANNED_HTML) {
-      const match = regex.exec(content);
+    for (const [name, regex, why, test = () => true] of isJs ? BANNED_JS : BANNED_HTML) {
+      const match = [...content.matchAll(regex)].find((m) => test(content, m.index));
       if (match) failures.push(`${file}:${lineOf(content, match.index)}: ${name} (${why})`);
     }
   }

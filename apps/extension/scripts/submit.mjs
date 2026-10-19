@@ -1,8 +1,8 @@
 /**
  * Submits the store zips with `publish-browser-extension`.
  *
- * Finds the zips `wxt zip` produced (their names carry the manifest version,
- * e.g. `extensionstartextension-1.0.0-chrome.zip`) and runs the CLI with one
+ * Finds the zips `wxt zip` produced (named after the product and the manifest
+ * version, e.g. `my-extension-1.0.0-chrome.zip`) and runs the CLI with one
  * target per store whose credentials are in the environment:
  *
  *   Chrome  → CHROME_EXTENSION_ID   (+ API v2 service account or v1.1 OAuth)
@@ -16,7 +16,7 @@
  * because this process holds the store credentials.
  *
  *   pnpm submit:dry   # validates credentials, uploads nothing
- *   pnpm submit       # real submission (CI runs this from release.yml)
+ *   pnpm submit       # real submission (CI runs this from publish-to-stores.yml)
  *
  * Full runbook: .claude/commands/prep-store-submission.md (Release pipeline).
  */
@@ -29,19 +29,38 @@ import process from "node:process";
 const OUTPUT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", ".output");
 const dryRun = process.argv.includes("--dry-run");
 
+/** The version in a zip's name, as numbers: `my-ext-1.0.10-chrome.zip` → [1, 0, 10]. */
+function versionOf(file) {
+  return (/-(\d+(?:\.\d+)*)-[a-z]+\.zip$/.exec(file)?.[1] ?? "0").split(".").map(Number);
+}
+
+/** Orders versions numerically, so 1.0.10 comes after 1.0.9. */
+function compareVersions(a, b) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+/** The zip with the highest version among `files` that end in `-{suffix}.zip`, or null. */
+function newestZip(files, suffix) {
+  const zips = files.filter((f) => f.endsWith(`-${suffix}.zip`));
+  if (zips.length === 0) return null;
+  return zips.reduce((best, file) => (compareVersions(versionOf(file), versionOf(best)) > 0 ? file : best));
+}
+
 /** Newest zip in .output matching a `-{suffix}.zip` tail, or null. */
 function findZip(suffix) {
-  let zips;
+  // Several versions can pile up locally; CI always starts from a clean .output.
+  let files;
   try {
-    zips = readdirSync(OUTPUT_DIR).filter((f) => f.endsWith(`-${suffix}.zip`));
+    files = readdirSync(OUTPUT_DIR);
   } catch {
     return null;
   }
-  if (zips.length === 0) return null;
-  // Several versions can pile up locally: take the last by name (the highest
-  // version). CI always starts from a clean .output.
-  zips.sort();
-  return join(OUTPUT_DIR, zips[zips.length - 1]);
+  const zip = newestZip(files, suffix);
+  return zip === null ? null : join(OUTPUT_DIR, zip);
 }
 
 /** Non-empty env value (GitHub Actions passes unset secrets as ""). */

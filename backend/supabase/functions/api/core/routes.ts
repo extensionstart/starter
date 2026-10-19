@@ -7,8 +7,8 @@
  * through the ports below. Each stack's entry file wires them to its own
  * auth and storage, and adds the routes only that stack serves.
  */
-import { Hono, type Context } from "npm:hono@4.12.31";
-import { cors } from "npm:hono@4.12.31/cors";
+import { Hono, type Context } from "npm:hono@4.13.13";
+import { cors } from "npm:hono@4.13.13/cors";
 import { cachedPrices, sortCatalog } from "./catalog.ts";
 import { parseConsumeBody, type ConsumeRequest } from "./credits.ts";
 import { isPaidStatus, processWebhookResult } from "./entitlements.ts";

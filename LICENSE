@@ -1,0 +1,34 @@
+ExtensionStart License
+
+Copyright (c) 2026 West Wanted LLC. All rights reserved.
+
+ExtensionStart is commercial software, licensed per developer to people who
+bought it at https://extensionstart.com. The full terms are at
+https://extensionstart.com/license/ and they govern; this file is their
+summary.
+
+With a license, you may:
+
+- Build and ship unlimited extensions and other end products with the kit,
+  free or paid, for yourself or for clients.
+- Change any part of the code, keep your products closed source, and ship
+  them without attribution.
+- Own everything you build on top of the kit.
+
+A license covers one developer. Each person who works with the kit's source
+code needs their own license.
+
+You may not:
+
+- Resell, sublicense, or redistribute the kit, or a starter kit, boilerplate,
+  template, or code generator made from it.
+- Publish the kit's source code, or substantial parts of it, for example in a
+  public repository or package registry.
+- Share this repository, or copies of its source code, with anyone who does
+  not hold their own license.
+
+The kit is provided "as is", without warranty of any kind. The license ends
+if you break these terms, or if your purchase is refunded or charged back;
+products you shipped in good faith before that stay yours.
+
+Questions about what the license allows: support@extensionstart.com

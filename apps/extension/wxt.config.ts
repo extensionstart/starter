@@ -89,11 +89,35 @@ export default defineConfig({
       delete manifest.key;
       writeFileSync(path, JSON.stringify(manifest));
     },
+    // module:backend-firebase:start
+    // Firebase's Google sign-in falls back to an offscreen document only
+    // while WXT_GOOGLE_OAUTH_CLIENT_ID is unset (entrypoints/background/firebase).
+    // With the client ID the fallback never runs, so the build drops its
+    // permission, and the store asks you to justify one permission less.
+    "build:manifestGenerated": (_wxt, manifest) => {
+      if (process.env.WXT_GOOGLE_OAUTH_CLIENT_ID)
+        manifest.permissions = manifest.permissions?.filter((permission) => permission !== "offscreen");
+    },
+    // module:backend-firebase:end
+  },
+
+  // Store zips carry the product's name and the manifest's version:
+  // <name>-<version>-chrome.zip (scripts/submit.mjs picks the newest by it).
+  zip: {
+    name:
+      siteConfig.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "extension",
+    artifactTemplate: "{{name}}-{{versionName}}-{{browser}}.zip",
+    sourcesTemplate: "{{name}}-{{versionName}}-sources.zip",
   },
 
   // `pnpm dev` serves hot reload to whichever browser you loaded the
   // unpacked extension into, instead of launching a separate profile.
-  // Delete this block if you prefer WXT's auto-launched browser.
+  // WXT launches one only when the `web-ext` package is installed, and this
+  // block keeps it off even then. For WXT's auto-launched browser,
+  // `pnpm add -D web-ext` and delete this block.
   webExt: defineWebExtConfig({
     disabled: true,
   }),
@@ -116,8 +140,27 @@ export default defineConfig({
       ...(browser === "firefox"
         ? {
             browser_specific_settings: {
-              // TODO: replace with your own AMO id before signing.
-              gecko: { id: "extension@extensionstart.com", strict_min_version: "115.0" },
+              gecko: {
+                // The add-on's permanent id on AMO. The setup wizard writes a
+                // unique one; change it to name@your-domain before the first
+                // upload if you like, never after.
+                id: "extension@extensionstart.com",
+                // The first Firefox with built-in data consent, below.
+                strict_min_version: "140.0",
+                // What the extension sends off the device, in Firefox's data
+                // types (https://extensionstart.com/docs/publishing/firefox-amo/#data-collection):
+                // the account's email and its sign-in. Data a feature keeps on
+                // the device needs none.
+                data_collection_permissions: {
+                  required: ["personallyIdentifyingInfo", "authenticationInfo"],
+                  // module:billing:start
+                  // The paywall's usage record (background/usage-events.ts), sent only when the user allows it.
+                  optional: ["technicalAndInteraction"],
+                  // module:billing:end
+                },
+              },
+              // Firefox for Android has built-in data consent from 142.
+              gecko_android: { strict_min_version: "142.0" },
             },
           }
         : {}),

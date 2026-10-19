@@ -2,7 +2,7 @@
   "$schema": "../../../tooling/config/module.schema.json",
   "id": "payments-paddle",
   "title": "Paddle payments",
-  "description": "Paddle Billing as the payment provider (merchant of record): its adapter behind the billing port, the adapter's contract test, the catalog seed (pnpm seed:paddle), the adapter's Supabase copy, and the website's /pay page (Paddle's default payment link, with its paddle block in apps/site/src/site.ts), plus its lines in the provider switch, the doctor, and the content script's excludeMatches. Stripe always ships; the wizard keeps this module only when the payment provider answer is paddle. Guide: https://extensionstart.com/docs/guides/payments/paddle/",
+  "description": "Paddle Billing as the payment provider (merchant of record): its adapter behind the billing port, the adapter's contract test, the catalog seed (pnpm seed:paddle), the adapter's Supabase copy, and the website's /pay page (Paddle's default payment link, with its paddle block in apps/site/src/site.ts), plus its lines in the provider switch, the doctor, and the on-page excludes (utils/own-pages.ts). Stripe always ships; the wizard keeps this module only when the payment provider answer is paddle. Guide: https://extensionstart.com/docs/guides/payments/paddle/",
   "dependsOn": ["billing"],
   "files": [
     "backend/payments/paddle/**",
@@ -18,8 +18,8 @@
     "backend/functions/scripts/doctor.mjs",
     "backend/functions/scripts/doctor-checks.mjs",
     "backend/functions/test/provider.test.ts",
-    "apps/extension/entrypoints/content/index.tsx",
-    "apps/extension/e2e/extension.spec.ts",
+    "apps/extension/utils/own-pages.ts",
+    "apps/extension/e2e/on-page.spec.ts",
     "apps/site/src/site.ts",
     "AGENTS.md"
   ],

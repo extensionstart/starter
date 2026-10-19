@@ -9,6 +9,7 @@
  * from the draft by the next step that edits it, and a deleted path reads
  * as missing.
  */
+import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, sep } from "node:path";
 
@@ -103,6 +104,8 @@ export function planApply(root, input) {
   const envTemplate = stageEnvTemplate(stage, input);
   stageSiteConfig(stage, input);
   if (input.brand !== null) stageSiteTemplate(stage, input.brand);
+  if (input.brand !== null) stageHostedPages(stage, input.brand.name);
+  if (input.dropIds.includes("on-page")) stageInstallWarning(stage);
   if (input.palette !== null) stagePalette(stage, input.palette);
   if (input.backend === "firebase" && input.provider !== null) stageBackendProvider(stage, input.provider);
   if (input.recipe !== null) stageRecipe(stage, input.recipe);
@@ -112,6 +115,7 @@ export function planApply(root, input) {
   sweep(root, draft, { markers: !input.keepMarkers });
   stageEnvFile(stage, envTemplate);
   stageExtensionKey(stage);
+  stageFirefoxId(stage);
 
   return { writes: draft.writes(), deletions: input.plan.deletions, notes };
 }
@@ -373,9 +377,11 @@ function stageSiteConfig({ at, draft, need, ok }, { brand, signIn, billingModel,
 }
 
 /**
- * The website template carries the same name. Its URL comes from the
- * Firebase step (the Hosting site), and the support address is the
- * buyer's to set.
+ * The website template carries the same name, and the one-line description
+ * as its hero line and its meta description. The rest of its copy is the
+ * sample product's until the buyer writes their own (prep-store-submission
+ * checks it). Its URL comes from the Firebase step (the Hosting site), and
+ * the support address is the buyer's to set.
  * @param {Stage} stage
  * @param {{ name: string, description: string }} brand
  */
@@ -383,10 +389,78 @@ function stageSiteTemplate({ at, draft, ok }, brand) {
   const siteTemplate = at(APPLY_PATHS.siteTemplate);
   const source = draft.read(siteTemplate);
   if (source === null) return;
-  const result = applyStringFields(source, { name: brand.name, tagline: brand.description });
+  const result = applyStringFields(source, {
+    name: brand.name,
+    tagline: brand.description,
+    description: brand.description,
+  });
   if (result.changed.length > 0) {
     draft.write(siteTemplate, result.output, "branding");
     ok(`${APPLY_PATHS.siteTemplate}: ${result.changed.join(", ")}`);
+  }
+}
+
+/**
+ * The pages the backend hosts (the checkout returns and the uninstall
+ * survey), and the Supabase function's copies of the return pages as JSON
+ * strings. A clone has the ones its stack owns.
+ */
+export const HOSTED_PAGES = [
+  "backend/firebase-hosting/public/success.html",
+  "backend/firebase-hosting/public/cancel.html",
+  "backend/firebase-hosting/public/portal.html",
+  "backend/firebase-hosting/public/uninstall.html",
+  "backend/supabase/functions/api/return-pages.ts",
+];
+
+/**
+ * A hosted page with the product's name in its brand line
+ * (`<span class="brand-name">`) and after the `·` in its title.
+ * @param {string} source
+ * @param {string} name
+ * @param {{ json?: boolean }} [options] json: the HTML sits in JSON strings (return-pages.ts)
+ */
+export function brandHostedPage(source, name, { json = false } = {}) {
+  const html = name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const text = json ? JSON.stringify(html).slice(1, -1) : html;
+  return source
+    .replace(/(class=\\?"brand-name\\?">)[^<]*(<\/span>)/g, (_, open, close) => `${open}${text}${close}`)
+    .replace(/(<title>[^<]*? · )[^<]*(<\/title>)/g, (_, open, close) => `${open}${text}${close}`);
+}
+
+/**
+ * The hosted pages carry the product's name, so a customer back from
+ * checkout sees whose page it is.
+ * @param {Stage} stage
+ * @param {string} name
+ */
+function stageHostedPages({ at, draft, ok }, name) {
+  /** @type {string[]} */
+  const branded = [];
+  for (const page of HOSTED_PAGES) {
+    const path = at(page);
+    const source = draft.read(path);
+    if (source === null) continue;
+    if (draft.write(path, brandHostedPage(source, name, { json: page.endsWith(".ts") }), "branding"))
+      branded.push(page);
+  }
+  if (branded.length > 0) ok(`branded the hosted pages: ${branded.join(", ")}`);
+}
+
+/**
+ * The website's picture of Chrome's install prompt shows the on-page demo's
+ * site-access line. Without the demo the extension asks for no access to
+ * websites, and the prompt shows none.
+ * @param {Stage} stage
+ */
+function stageInstallWarning({ at, draft, ok }) {
+  const siteTemplate = at(APPLY_PATHS.siteTemplate);
+  const source = draft.read(siteTemplate);
+  if (source === null) return;
+  const result = applyStringFields(source, { installWarning: "" });
+  if (result.changed.length > 0) {
+    draft.write(siteTemplate, result.output, "install prompt");
+    ok(`${APPLY_PATHS.siteTemplate}: installWarning cleared (no access to websites)`);
   }
 }
 
@@ -403,7 +477,7 @@ function stagePalette({ at, draft, need, ok }, palette) {
     try {
       return transform();
     } catch (error) {
-      throw new Error(`${file}: ${error instanceof Error ? error.message : error}`);
+      throw new Error(`${file}: ${error instanceof Error ? error.message : error}`, { cause: error });
     }
   };
   for (const file of PALETTE_FILES) {
@@ -486,6 +560,24 @@ function stageExtensionKey({ root, draft, ok, warn }) {
   } else if (key.reason === "invalid") {
     warn(`${KEY_FILE} is not a public key; fix it, or delete it and rerun for a new one`);
   }
+}
+
+/** The kit's own Firefox add-on id, which every clone would share until the wizard replaces it. */
+export const KIT_FIREFOX_ID = "extension@extensionstart.com";
+
+/**
+ * A Firefox add-on id of the clone's own. AMO refuses an id another add-on
+ * already has, and the id cannot change after the first upload, so the
+ * kit's placeholder gives way to a GUID once; a rerun keeps it.
+ * @param {Stage} stage
+ */
+function stageFirefoxId({ at, draft, ok }) {
+  const wxt = at(APPLY_PATHS.wxtConfig);
+  const source = draft.read(wxt);
+  if (source === null || !source.includes(`id: "${KIT_FIREFOX_ID}"`)) return;
+  const id = `{${randomUUID()}}`;
+  draft.write(wxt, source.replace(`id: "${KIT_FIREFOX_ID}"`, `id: "${id}"`), "Firefox add-on id");
+  ok(`${APPLY_PATHS.wxtConfig}: Firefox add-on id ${id} (permanent once uploaded to AMO)`);
 }
 
 // The final sweep reads the buyer-facing trees and the root files that carry

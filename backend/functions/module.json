@@ -25,8 +25,9 @@
     "backend/supabase/README.md",
     "AGENTS.md",
     "README.md",
+    ".claude/commands/prep-store-submission.md",
     ".gitignore",
-    "apps/extension/entrypoints/content/index.tsx",
+    "apps/extension/utils/own-pages.ts",
     "apps/extension/env.d.ts",
     "apps/extension/utils/urls.ts",
     "apps/extension/wxt.config.ts",
@@ -40,7 +41,7 @@
     "pnpm-workspace.yaml"
   ],
   "npmDependencies": {
-    "firebase": "^12.3.0"
+    "firebase": "^12.19.0"
   },
   "env": [
     {

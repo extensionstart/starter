@@ -6,15 +6,17 @@ A browser extension built on the ExtensionStart starter kit: WXT + React 19 + Ta
 
 ```sh
 pnpm install
-pnpm create extstart   # the setup wizard: name, palette, backend, side panel, sign-in, billing, payments
-pnpm dev               # opens Chrome with the extension loaded, reloading as you edit
+pnpm create extstart   # the setup wizard: name, palette, backend, side panel, sign-in, billing, payments, on-page demo
+pnpm dev               # builds apps/extension/.output/chrome-mv3-dev and rebuilds it as you edit
 ```
+
+`pnpm dev` does not open a browser (`webExt.disabled` in `apps/extension/wxt.config.ts`). Load the build once: `chrome://extensions` → Developer mode → Load unpacked → `apps/extension/.output/chrome-mv3-dev`. From then on every edit reloads it.
 
 The wizard removes what you didn't choose, writes `apps/extension/.env`, and can set up your backend project and payment provider. The [quickstart](https://extensionstart.com/docs/getting-started/quickstart/) walks through it.
 
 ## Make it yours
 
-- Your product's UI and logic: `apps/extension/components/YourFeature.tsx` (the Home tab).
+- Your product's UI and logic: `apps/extension/components/YourFeature.tsx` (the Home tab). Your first feature takes its place: rename it, as the `add-feature` recipe in `.claude/commands/` shows.
 - Name, description, support email and links: `apps/extension/site.config.ts`.
 <!-- module:billing:start -->
 - What is free, limited or paid, and trials: `apps/extension/paywall.config.ts`. Plan names and the refund line: `pricing` in `site.config.ts`.
@@ -50,7 +52,7 @@ The wizard removes what you didn't choose, writes `apps/extension/.env`, and can
 
 Before you commit: `pnpm format`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm e2e` (the extension in a real Chromium). CI runs the same on every push.
 
-To release: bump `version` in `apps/extension/wxt.config.ts`, then push a `v1.2.3` tag. `release.yml` runs CI, builds the store zips and waits for your approval before it uploads. The one-time store and GitHub setup is in `.claude/commands/prep-store-submission.md`.
+To release: bump `version` in `apps/extension/wxt.config.ts`, then push a `v1.2.3` tag. `release.yml` runs CI and builds the store zips into a GitHub Release. When you are ready, run "Publish to stores" in the Actions tab with that tag to upload them. The one-time store and GitHub setup is in `.claude/commands/prep-store-submission.md`.
 
 ## The files at the root
 
@@ -62,7 +64,9 @@ You rarely edit these. Each has one job:
 - `.nvmrc`: the Node version.
 - `.gitignore`: what git never tracks, such as build output and `.env` files.
 - `AGENTS.md`, `CLAUDE.md`, `.claude/commands/`, `.mcp.json`: instructions and recipes for AI coding agents (below).
-- `.github/workflows/`: CI on every push (`ci.yml`) and the store release on a version tag (`release.yml`).
+- `.github/workflows/`: CI on every push (`ci.yml`), the store release on a version tag (`release.yml`), and the store upload you start by hand (`publish-to-stores.yml`).
+- `LICENSE`: the kit's license in short (one developer per license, unlimited products, the kit itself never redistributed); the full terms are at [extensionstart.com/license](https://extensionstart.com/license/).
+- `SECURITY.md`: where to report a security problem in the kit.
 
 ## AI agents
 

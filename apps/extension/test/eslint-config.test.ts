@@ -16,8 +16,14 @@ async function options(file: string, rule: string): Promise<Array<Record<string,
   return (config.rules[rule] ?? []).slice(1) as Array<Record<string, string>>;
 }
 
+/**
+ * One file per surface. The rules match by path, so a file need not exist:
+ * `example.content` stands for any content script, whether or not the clone
+ * still has the kit's on-page demo.
+ */
+const CONTENT_SCRIPT = "entrypoints/example.content/index.tsx";
 const SURFACES = [
-  "entrypoints/content/index.tsx",
+  CONTENT_SCRIPT,
   "entrypoints/popup/main.tsx",
   "components/AppProviders.tsx",
   "entrypoints/background/index.ts",
@@ -46,7 +52,7 @@ describe("lint config", () => {
       (
         (await options(file, "no-restricted-imports"))[0] as unknown as { patterns: Array<{ group: string[] }> }
       ).patterns.flatMap((p) => p.group);
-    for (const file of ["components/AppProviders.tsx", "entrypoints/content/index.tsx"]) {
+    for (const file of ["components/AppProviders.tsx", CONTENT_SCRIPT]) {
       expect(await imports(file)).toEqual(expect.arrayContaining(["@/utils/firebase"])); // module:backend-firebase
       expect(await imports(file)).toEqual(expect.arrayContaining(["@/utils/supabase"])); // module:backend-supabase
       // The package-boundary rule survives the override.

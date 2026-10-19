@@ -97,7 +97,7 @@ export const siteConfig: SiteConfig = {
     items: [
       {
         title: "Add it to your browser",
-        body: "Chrome asks once for access to the pages you use it on. No account needed to start.",
+        body: "Install it from the Chrome Web Store in one click. No account needed to start.",
       },
       {
         title: "Pin it to the toolbar",
@@ -110,6 +110,14 @@ export const siteConfig: SiteConfig = {
     ],
     /** The third step's picture: a message sent in your extension, and its input's placeholder. */
     chat: { message: "What is the main point?", placeholder: "Ask about this page" },
+    /**
+     * The first step's picture is Chrome's install prompt. This is the line
+     * it shows for your extension's access to websites, in Chrome's words,
+     * or "" when it shows none. The kit's on-page demo (a content script on
+     * every https page) brings this one; the wizard clears it when the demo
+     * goes, and an extension with only activeTab shows none.
+     */
+    installWarning: "Read and change all your data on all websites", // module:billing
   },
 
   /**
@@ -260,6 +268,8 @@ export interface SiteConfig {
     titleTone: string;
     items: Array<{ title: string; body: string }>;
     chat: { message: string; placeholder: string };
+    /** Absent in a free extension, which has no on-page demo. */
+    installWarning?: string;
   };
   features: {
     title: string;

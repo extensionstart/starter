@@ -2,7 +2,7 @@
   "$schema": "../../../tooling/config/module.schema.json",
   "id": "payments-polar",
   "title": "Polar payments",
-  "description": "Polar as the payment provider (merchant of record): its adapter behind the billing port, the adapter's contract test, the catalog seed (pnpm seed:polar), and the adapter's Supabase copy, plus its lines in the provider switch, the doctor, and the content script's excludeMatches. Stripe always ships; the wizard keeps this module only when the payment provider answer is polar. Guide: https://extensionstart.com/docs/guides/payments/polar/",
+  "description": "Polar as the payment provider (merchant of record): its adapter behind the billing port, the adapter's contract test, the catalog seed (pnpm seed:polar), and the adapter's Supabase copy, plus its lines in the provider switch, the doctor, and the on-page excludes (utils/own-pages.ts). Stripe always ships; the wizard keeps this module only when the payment provider answer is polar. Guide: https://extensionstart.com/docs/guides/payments/polar/",
   "dependsOn": ["billing"],
   "files": [
     "backend/payments/polar/**",
@@ -17,8 +17,8 @@
     "backend/functions/scripts/doctor.mjs",
     "backend/functions/scripts/doctor-checks.mjs",
     "backend/functions/test/provider.test.ts",
-    "apps/extension/entrypoints/content/index.tsx",
-    "apps/extension/e2e/extension.spec.ts",
+    "apps/extension/utils/own-pages.ts",
+    "apps/extension/e2e/on-page.spec.ts",
     "AGENTS.md"
   ],
   "env": [

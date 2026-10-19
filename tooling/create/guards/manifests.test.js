@@ -35,11 +35,20 @@ test("every module.json files/wiring path resolves", () => {
   if (!PRUNED) assert.ok(modules.length >= 10, `expected the full manifest set, found ${modules.length}`);
   const missing = [];
   for (const m of modules) {
-    for (const pattern of [...(m.files ?? []), ...(m.wiring ?? [])]) {
-      if (!resolves(pattern)) missing.push(`${m.id}: ${pattern}`);
+    for (const key of ["files", "wiring"]) {
+      for (const pattern of m[key] ?? []) {
+        if (!resolves(pattern)) missing.push(`${relative(ROOT, m.manifestPath)} "${key}": ${pattern}`);
+      }
     }
   }
-  assert.deepEqual(missing, []);
+  // A renamed or deleted file (YourFeature.tsx, say) stays listed in the
+  // manifests that name it until they change too.
+  assert.deepEqual(
+    missing,
+    [],
+    `These module.json entries name a path that is gone. After renaming or deleting a file, ` +
+      `rename or remove it in the manifest too:\n  ${missing.join("\n  ")}`,
+  );
 });
 
 /** True when `file` (repo-relative) is one of the module's own files. */

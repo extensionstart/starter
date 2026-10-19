@@ -2,6 +2,7 @@
   "name": "extensionstart-monorepo",
   "private": true,
   "version": "0.0.0",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "packageManager": "pnpm@12.6.0",
   "engines": {
@@ -23,12 +24,13 @@
     "build:firefox": "pnpm --filter @extensionstart/extension build:firefox",
     "build:edge": "pnpm --filter @extensionstart/extension build:edge",
     "store-assets": "pnpm --filter @extensionstart/extension store-assets",
+    "store-assets:capture": "pnpm --filter @extensionstart/extension store-assets:capture",
     "audit:remote-code": "pnpm --filter @extensionstart/extension audit:remote-code",
     "submit": "pnpm --filter @extensionstart/extension submit",
     "submit:dry": "pnpm --filter @extensionstart/extension submit:dry"
   },
   "devDependencies": {
-    "prettier": "^3.6.0"
+    "prettier": "^3.9.10"
   },
   "prettier": {
     "printWidth": 120,

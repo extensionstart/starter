@@ -36,7 +36,22 @@ function withQueue<T>(task: (queue: QueuedUsageEvent[]) => Promise<T>): Promise<
   return run;
 }
 
+/**
+ * Firefox asks the user at install whether the extension may send technical
+ * and interaction data (`data_collection_permissions` in wxt.config.ts lists
+ * it as optional), and feature usage is that data. A Firefox user who
+ * declined sends none; other browsers have no such switch.
+ */
+async function usageAllowed(): Promise<boolean> {
+  if (import.meta.env.BROWSER !== "firefox") return true;
+  const consent = { data_collection: ["technicalAndInteraction"] };
+  return browser.permissions
+    .contains(consent as unknown as Parameters<typeof browser.permissions.contains>[0])
+    .catch(() => false);
+}
+
 export async function enqueueUsageEvent(event: Omit<QueuedUsageEvent, "at">): Promise<void> {
+  if (!(await usageAllowed())) return;
   const now = Date.now();
   const due = await withQueue(async (queue) => {
     const next = [...queue, { ...event, at: now }].slice(-MAX_QUEUED);

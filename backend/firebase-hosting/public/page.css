@@ -112,6 +112,23 @@ main {
   text-align: center;
   animation: enter 180ms ease-out both;
 }
+/* The product: its name, which the setup wizard writes, and its icon,
+   which the predeploy copies from the extension (stage.mjs). */
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 28px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.brand-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
 .mark {
   display: grid;
   place-items: center;

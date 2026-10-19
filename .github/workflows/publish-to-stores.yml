@@ -1,0 +1,71 @@
+# Store release, step 2 of 2: uploads a release's zips to the stores. Run it
+# by hand when you are ready (Actions, "Publish to stores", Run workflow,
+# with the tag, e.g. v1.0.1); starting the run is the approval. It takes the
+# zips release.yml attached to that GitHub Release, so what reaches the
+# stores is exactly what you could download and check first. Each store
+# whose secrets are set gets the upload; the others are skipped.
+# Runbook and secrets: .claude/commands/prep-store-submission.md (Release pipeline).
+name: Publish to stores
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release to publish, like v1.0.1"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-to-stores
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    name: Submit ${{ inputs.tag }} to the stores
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Download the release's zips
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --dir apps/extension/.output
+      - name: Submit (publish-browser-extension)
+        env:
+          # Chrome Web Store API v2 (v1.1 stops working 2026-10-15).
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_API_VERSION: ${{ vars.CHROME_API_VERSION || 'v2' }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+          # Chrome Web Store legacy API v1.1 (set CHROME_API_VERSION=v1.1).
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+          # Staged rollout: publish to N% of users first, then ramp up with
+          # `publish-extension set-deploy-percentage`. The store allows a
+          # partial rollout only above 10k users, so below that set the repo
+          # variable CHROME_DEPLOY_PERCENTAGE to 100.
+          CHROME_DEPLOY_PERCENTAGE: ${{ vars.CHROME_DEPLOY_PERCENTAGE || '10' }}
+          # Firefox Add-ons (AMO); submit.mjs attaches the sources zip.
+          FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
+          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+          # Microsoft Edge Add-ons (Partner Center). The API key expires every
+          # 72 days; prep-store-submission.md says how to rotate it.
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: pnpm --filter @extensionstart/extension submit
