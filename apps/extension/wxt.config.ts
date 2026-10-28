@@ -111,6 +111,14 @@ export default defineConfig({
         .replace(/^-+|-+$/g, "") || "extension",
     artifactTemplate: "{{name}}-{{versionName}}-{{browser}}.zip",
     sourcesTemplate: "{{name}}-{{versionName}}-sources.zip",
+    // AMO reviewers rebuild from the sources zip with `pnpm install
+    // --frozen-lockfile`, so it holds the whole workspace: the lockfile,
+    // packages/ and tooling/ that apps/extension imports. Of the dotfiles only
+    // .gitignore goes in (Tailwind skips what it lists, so the CSS matches);
+    // .env and the rest stay out, and the reviewer notes carry the build values.
+    sourcesRoot: new URL("../..", import.meta.url).pathname,
+    includeSources: ["**/*", "**/.gitignore"],
+    excludeSources: ["**/dist/**", "**/*.zip", "**/coverage/**", "**/test-results/**", "**/playwright-report/**"],
   },
 
   // `pnpm dev` serves hot reload to whichever browser you loaded the

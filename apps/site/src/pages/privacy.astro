@@ -55,11 +55,19 @@ const updated = "[FILL IN: date]";
           <span class="fill-in">[FILL IN: link your payment provider's privacy policy]</span>
         </li>
         <li>
-          <strong>Feature-usage counts.</strong> The extension counts how many times you use its
-          features (numbers only, tied to your account) to power free-tier limits. No page URLs and
-          no page content are ever included.
+          <strong>Feature-usage record.</strong> When you are signed in, the extension records each
+          use of its features and each browser session (the feature name and the time, tied to your
+          account) as a usage record on our server. Free-use limits are counted in your browser. No
+          page URLs and no page content are ever included.
         </li>
         <!-- module:billing:end -->
+        <!-- module:backend-firebase:start -->
+        <li>
+          <strong>Uninstall survey.</strong> When you remove the extension, a page asks why. If you
+          answer, we store your reason, any comment you write, and the extension version, browser,
+          plan and days installed, with no account identifier.
+        </li>
+        <!-- module:backend-firebase:end -->
       </ul>
 
       <h2>What the extension does not collect</h2>

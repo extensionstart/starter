@@ -8,6 +8,11 @@
 @source "../../../packages/ui/src";
 @source "../../../packages/paywall/src"; /* module:billing */
 
+/* Tests never ship. Skipping them keeps the CSS identical when an add-on
+   reviewer rebuilds from the sources zip, which leaves test files out. */
+@source not "../e2e";
+@source not "../test";
+
 /* Class-based dark mode, so the theme setting can override the OS:
    utils/theme.ts toggles `.dark` on the page's <html> (or on a content
    script's shadow wrapper). */
