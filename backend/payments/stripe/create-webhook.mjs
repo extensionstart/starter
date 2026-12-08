@@ -14,8 +14,8 @@ import { createWebhookEndpoint, EVENTS } from "./webhook.mjs";
 
 // The webhook URL is the selected project's, so the guard runs first: a
 // project that is not yours would send your Stripe events nowhere.
-const { assertBuyerProject } = await import("../../functions/scripts/check-project.mjs");
-const projectId = assertBuyerProject();
+const { assertOwnProject } = await import("../../functions/scripts/check-project.mjs");
+const projectId = assertOwnProject();
 const secretKey = await providerSecret("STRIPE_SECRET_KEY");
 
 const webhookUrl = `https://us-central1-${projectId}.cloudfunctions.net/api/billing/webhook`;

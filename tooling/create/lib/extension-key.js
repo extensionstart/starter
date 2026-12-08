@@ -57,7 +57,7 @@ export function generatePublicKey() {
 
 /**
  * Read the committed key, or create it when there is none. An existing key
- * is never replaced: swapping it changes the ID, which the buyer does on
+ * is never replaced: swapping it changes the ID, which you do on
  * purpose (with the store's key, at publish time).
  * @param {string} root repo root
  * @param {{ generate?: () => string, writeFile?: (path: string, content: string) => unknown }} [opts]

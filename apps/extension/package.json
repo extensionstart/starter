@@ -3,7 +3,7 @@
   "description": "ExtensionStart extension app (WXT + React 19 + Tailwind 4)",
   "private": true,
   "version": "0.0.0",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "wxt",

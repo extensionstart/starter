@@ -61,7 +61,7 @@ export function applyStringFields(source, fields) {
   return { output, changed };
 }
 
-/** The kit's own addresses: its demo uses them, and a buyer's extension must not. */
+/** The kit's own addresses: its demo uses them, and your extension must not. */
 export const KIT_ADDRESS_RE = /extensionstart\.com/;
 
 /** The first screen a signed-out user sees (`auth.signIn` in site.config.ts). */

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/extensionstart/starter/discussions
+    about: How do I, would it make sense to, and feature ideas.
+  - name: Docs
+    url: https://extensionstart.com/docs
+    about: Setup, guides and the reference.

@@ -1,9 +1,28 @@
 {
   "name": "create-extstart",
-  "version": "0.4.1",
-  "description": "ExtensionStart setup wizard: configures and prunes your clone of the kit in place. Run with `pnpm create extstart`.",
-  "homepage": "https://extensionstart.com",
-  "license": "UNLICENSED",
+  "version": "0.5.0",
+  "description": "ExtensionStart setup wizard: `pnpm create extstart my-extension` copies the free, open-source starter into a new folder and configures it. Inside a clone, it configures that clone in place.",
+  "homepage": "https://extensionstart.com/docs/getting-started/quickstart/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/extensionstart/starter.git",
+    "directory": "tooling/create"
+  },
+  "bugs": {
+    "url": "https://github.com/extensionstart/starter/issues"
+  },
+  "license": "MIT",
+  "keywords": [
+    "chrome-extension",
+    "browser-extension",
+    "manifest-v3",
+    "wxt",
+    "starter",
+    "boilerplate",
+    "stripe",
+    "firebase",
+    "supabase"
+  ],
   "type": "module",
   "bin": {
     "create-extstart": "./index.js"

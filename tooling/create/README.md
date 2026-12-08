@@ -1,15 +1,12 @@
 # create-extstart
 
-The setup wizard for [ExtensionStart](https://extensionstart.com), the browser extension starter kit with auth, payments, and store publishing built in.
-
-You get the full repo; the wizard configures **your clone in place**. It downloads no templates.
+The setup wizard for [ExtensionStart](https://extensionstart.com), the free, open-source (MIT) starter kit for browser extensions that charge money: sign-in, payments, a store-safe paywall and a backend you own.
 
 ```bash
-git clone https://github.com/extensionstart/starter.git my-extension && cd my-extension
-pnpm create extstart
+pnpm create extstart my-extension
 ```
 
-Inside a clone, the published wizard hands over to the copy that ships in the clone (`tooling/create`), so the questions always match the kit version you cloned. It needs Node 22.12 or newer (the clone's `.nvmrc`) and has no runtime dependencies.
+That copies the [starter](https://github.com/extensionstart/starter) into `my-extension` with git (the remote is named `upstream`, so you add your own `origin`), installs it, and runs the wizard that ships inside it. It downloads no templates: you get the full repository, and the wizard configures it in place. Inside a clone you already have, `pnpm create extstart` configures that clone. Either way the published wizard hands over to the clone's own copy (`tooling/create`), so the questions always match the version you cloned. It needs Node 22.12 or newer, git and pnpm, and has no runtime dependencies.
 
 It asks for the name, the color palette, the backend stack, the side panel, sign-in, the billing model (or free), the payment provider and the paywall recipe. Then it computes the whole plan before it writes anything, applies it (`git diff` reviews, `git checkout .` undoes), checks that the tree typechecks, and offers the Firebase or Supabase project step and the payments step. On a clone it has already configured, every question defaults to what the clone says now, so Enter changes nothing.
 

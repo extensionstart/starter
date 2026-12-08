@@ -58,7 +58,7 @@ const owns = (m, file) =>
 /**
  * Every `module:<id>` marker comment in the trees the pruner edits, as
  * [id, repo-relative file]. Files of seller-internal modules are skipped:
- * they never reach a buyer, and the seller docs quote the grammar.
+ * they never reach a clone, and the seller docs quote the grammar.
  */
 function markers(modules) {
   const internal = modules.filter((m) => m.internal === true);
@@ -215,7 +215,7 @@ test("every module.json follows tooling/config/module.schema.json, its paths the
   assert.deepEqual(validate({ id: "Bad", title: "t", description: "d", files: [], extra: 1 }, schema).length, 2);
 });
 
-/** Test files in the buyer-facing trees: whatever sits under a test* folder. */
+/** Test files in the trees a clone keeps: whatever sits under a test* folder. */
 function testFiles() {
   /** @type {string[]} */
   const found = [];

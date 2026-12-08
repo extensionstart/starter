@@ -1,34 +1,21 @@
-ExtensionStart License
+MIT License
 
-Copyright (c) 2026 West Wanted LLC. All rights reserved.
+Copyright (c) 2026 West Wanted LLC
 
-ExtensionStart is commercial software, licensed per developer to people who
-bought it at https://extensionstart.com. The full terms are at
-https://extensionstart.com/license/ and they govern; this file is their
-summary.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-With a license, you may:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-- Build and ship unlimited extensions and other end products with the kit,
-  free or paid, for yourself or for clients.
-- Change any part of the code, keep your products closed source, and ship
-  them without attribution.
-- Own everything you build on top of the kit.
-
-A license covers one developer. Each person who works with the kit's source
-code needs their own license.
-
-You may not:
-
-- Resell, sublicense, or redistribute the kit, or a starter kit, boilerplate,
-  template, or code generator made from it.
-- Publish the kit's source code, or substantial parts of it, for example in a
-  public repository or package registry.
-- Share this repository, or copies of its source code, with anyone who does
-  not hold their own license.
-
-The kit is provided "as is", without warranty of any kind. The license ends
-if you break these terms, or if your purchase is refunded or charged back;
-products you shipped in good faith before that stay yours.
-
-Questions about what the license allows: support@extensionstart.com
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

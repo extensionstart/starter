@@ -1,5 +1,5 @@
 /**
- * Guard: every palette in packages/ui/palettes, a buyer's own included,
+ * Guard: every palette in packages/ui/palettes, your own included,
  * reads in both themes, and the pages with marked colors carry the palette
  * the extension imports.
  */
@@ -54,7 +54,7 @@ const PAIRS = /** @type {const} */ ([
   ["accent-400", "neutral-950", 4.5, "dark"],
 ]);
 
-// Every palette in the folder, a buyer's own included, under the kit's
+// Every palette in the folder, your own included, under the kit's
 // gray and status roles (assets/tailwind.css), as the cascade stacks them.
 const kit = readThemes(readFileSync(join(ROOT, "apps/extension/assets/tailwind.css"), "utf8"));
 const palettes = readdirSync(PALETTE_DIR)

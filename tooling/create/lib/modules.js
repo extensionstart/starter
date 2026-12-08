@@ -76,11 +76,11 @@ export function discoverModules(root) {
  *
  * `exclude` names modules that must not ship (the backend stack not
  * chosen). They are dropped, and so is every module that needs one,
- * directly or through another, instead of pulling it back in; the ones the
- * buyer kept or cannot drop are listed in `forcedDrops`. `pinned` modules
+ * directly or through another, instead of pulling it back in; the ones you
+ * kept or cannot drop are listed in `forcedDrops`. `pinned` modules
  * stay whatever they need, because the wizard can no longer prune them.
  * @param {any[]} modules
- * @param {string[]} keepOptionalIds optional-module ids the buyer keeps
+ * @param {string[]} keepOptionalIds optional-module ids you keep
  * @param {{ exclude?: string[], pinned?: string[] }} [options]
  * @returns {{ keep: string[], drop: string[], forcedKeeps: string[], forcedDrops: string[] }}
  */

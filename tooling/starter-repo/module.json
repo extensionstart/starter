@@ -1,0 +1,10 @@
+{
+  "$schema": "../config/module.schema.json",
+  "id": "starter-repo",
+  "title": "The public starter repository's own files",
+  "description": "What github.com/extensionstart/starter shows a visitor: the introduction at the top of README.md, CONTRIBUTING.md, and the issue forms (bug report, showcase submission). The starter export keeps them; the setup wizard always prunes them, so your clone's README and issue forms are about your extension, not the kit.",
+  "removable": true,
+  "starterOnly": true,
+  "files": ["tooling/starter-repo/**", "CONTRIBUTING.md", ".github/ISSUE_TEMPLATE/**"],
+  "wiring": ["README.md", "AGENTS.md"]
+}

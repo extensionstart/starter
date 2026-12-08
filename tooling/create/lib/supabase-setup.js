@@ -7,7 +7,7 @@
  * extension needs (anonymous sign-ins, manual linking, email autoconfirm,
  * the extension's redirect URL). It ends on a checklist of only the
  * dashboard steps still open. Google sign-in needs an OAuth client the
- * buyer creates in Google Cloud; its id and secret reach the project
+ * you create in Google Cloud; its id and secret reach the project
  * through the same API.
  *
  * The access token comes from `supabase login` (the CLI's keychain entry or
@@ -175,7 +175,7 @@ export function mergeAllowList(current, uri) {
  * A database password for a project the wizard creates: 32 letters and
  * digits. It is never printed (a headless run's CI log would keep it) and
  * never saved: the kit never connects to Postgres directly, and the
- * dashboard resets it when the buyer needs one.
+ * dashboard resets it when you need one.
  * @param {(size: number) => Buffer} [random]
  */
 export function generateDbPassword(random = randomBytes) {
@@ -385,7 +385,7 @@ export function readCliToken({ env = process.env, exec = run, platform = process
 }
 
 /**
- * What the wizard reads while the buyer answers the first questions: is a
+ * What the wizard reads while you answer the first questions: is a
  * token saved on this machine, and where.
  * @param {Parameters<typeof readCliToken>[0]} [deps]
  */
@@ -598,7 +598,7 @@ export const RESET_EMAIL = {
  * the extension runs anonymous-first), manual linking (so sign-in upgrades
  * the guest in place), email sign-in without a confirmation mail, a
  * password reset email that carries a code (unless the template already
- * has one, so a buyer's own wording stays), and the extension's redirect
+ * has one, so your own wording stays), and the extension's redirect
  * URL on the allowlist. With a Google client id and secret, Google sign-in
  * too.
  * @param {string} token @param {string} ref

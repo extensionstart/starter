@@ -48,7 +48,7 @@ export function deployProjectId(env = process.env, firebasercPath = ".firebaserc
 }
 
 /** Exits 1 with the reason unless the project is usable. */
-export function assertBuyerProject(projectId = resolveProjectId()) {
+export function assertOwnProject(projectId = resolveProjectId()) {
   const error = projectGuardError(projectId);
   if (error) {
     console.error(`✗ ${error}`);
@@ -59,6 +59,6 @@ export function assertBuyerProject(projectId = resolveProjectId()) {
 
 // Run directly: the predeploy hooks.
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const projectId = assertBuyerProject(deployProjectId());
+  const projectId = assertOwnProject(deployProjectId());
   console.log(`✓ Firebase project: ${projectId}`);
 }

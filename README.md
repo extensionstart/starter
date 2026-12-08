@@ -1,5 +1,56 @@
 # ExtensionStart
 
+<!-- module:starter-repo:start -->
+A free, open-source starter kit for browser extensions that charge money. You get a working Manifest V3 extension with sign-in, payments, a paywall that follows Chrome Web Store policy, and a backend you own, plus a setup wizard that removes what you don't use.
+
+![pnpm create extstart my-extension runs the setup wizard; the extension's popup then counts free uses and opens the plan picker](https://extensionstart.com/media/first-run-960x540.gif)
+
+## Try it in two minutes
+
+No accounts needed, only Node 22.12+ and pnpm 11+:
+
+```sh
+pnpm create extstart my-extension --yes
+cd my-extension
+pnpm dev
+```
+
+Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and select `my-extension/apps/extension/.output/chrome-mv3-dev`. The popup runs: the free action counts down its free uses, the premium one asks for sign-in, and the Account tab names the file that turns sign-in on.
+
+`--yes` takes every default (Firebase, Stripe, the sample paywall) and skips the cloud steps. Connect them when you are ready, from inside the folder:
+
+```sh
+pnpm create extstart --firebase         # creates your Firebase project and turns on sign-in
+pnpm create extstart --payments-setup   # Stripe products and webhook, in test mode
+```
+
+## Set it up for your extension
+
+```sh
+pnpm create extstart my-extension
+```
+
+Without `--yes`, the setup wizard asks a few questions (name, color palette, backend, side panel, sign-in, free or paid, payment provider), removes what you don't use, then creates your Firebase or Supabase project and sets up payments. The [quickstart](https://extensionstart.com/docs/getting-started/quickstart/) walks through it, and the [demo extension](https://chromewebstore.google.com/detail/extensionstart-demo-exten/kelbnhfpnbmlnhgpffcelllgdflapnbn) shows the result in the Chrome Web Store.
+
+Made your copy with **Use this template**? Clone it, then run `pnpm install` and `pnpm create extstart` inside it.
+
+## What is inside
+
+- **Extension:** WXT, React 19, Tailwind 4 and Material 3 components; popup and side panel; builds for Chrome, Firefox and Edge.
+- **Sign-in:** Google (through `chrome.identity`) and email, with the session kept in the background service worker.
+- **Payments:** Stripe, or Polar and Paddle (beta), with subscriptions, lifetime plans and credits. Entitlements are written by the payment webhook on your server, never decided by the extension.
+- **Paywall:** one config file for what is free, limited or paid, and trials, with six tested recipes.
+- **Backend:** Firebase (Cloud Functions and Firestore) or Supabase (beta: Edge Functions and Postgres).
+- **Website template:** landing page, help center, privacy policy and terms, ready for the store listing.
+- **Checks and releases:** 200+ automated tests, CI, store zips on a version tag, and instructions for AI coding agents.
+
+[Docs](https://extensionstart.com/docs) · [Changelog](https://extensionstart.com/changelog/) · [Discussions](https://github.com/extensionstart/starter/discussions) · [Contributing](CONTRIBUTING.md) · MIT License (the fonts in `packages/ui/fonts/` are SIL OFL 1.1)
+
+---
+
+Everything below is the README your clone keeps after the wizard runs.
+
+<!-- module:starter-repo:end -->
 A browser extension built on the ExtensionStart starter kit: WXT + React 19 + Tailwind 4, Manifest V3, with its own backend.
 
 ## Get started
@@ -65,7 +116,7 @@ You rarely edit these. Each has one job:
 - `.gitignore`: what git never tracks, such as build output and `.env` files.
 - `AGENTS.md`, `CLAUDE.md`, `.claude/commands/`, `.mcp.json`: instructions and recipes for AI coding agents (below).
 - `.github/workflows/`: CI on every push (`ci.yml`), the store release on a version tag (`release.yml`), and the store upload you start by hand (`publish-to-stores.yml`).
-- `LICENSE`: the kit's license in short (one developer per license, unlimited products, the kit itself never redistributed); the full terms are at [extensionstart.com/license](https://extensionstart.com/license/).
+- `LICENSE`: the kit's MIT license. Keep it with the kit's code; what you build on top is yours to license as you like. The fonts in `packages/ui/fonts/` carry their own license, `OFL.txt`.
 - `SECURITY.md`: where to report a security problem in the kit.
 
 ## AI agents

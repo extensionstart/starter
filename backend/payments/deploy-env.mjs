@@ -82,8 +82,8 @@ export async function providerSecret(name) {
   // The Firebase project's Secret Manager, once the guard has checked the
   // project is yours (never the checked-in placeholder).
   if (existsSync(PROJECT_GUARD)) {
-    const { assertBuyerProject } = await import(PROJECT_GUARD.href);
-    assertBuyerProject();
+    const { assertOwnProject } = await import(PROJECT_GUARD.href);
+    assertOwnProject();
     return (
       firebaseSecret(name) ??
       fail(`${name} is not set: export it in the environment, or run \`firebase functions:secrets:set ${name}\` first.`)

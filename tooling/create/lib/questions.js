@@ -81,7 +81,7 @@ async function ask({ flag, current, prompter, title, choices, fallback = null, a
 
 /**
  * The brand colors of the extension and the website. The kit's palettes
- * come first, then any other file in packages/ui/palettes/ (a buyer's own).
+ * come first, then any other file in packages/ui/palettes/ (your own).
  * An explicit --palette always applies, even the one the clone has, so it
  * also recolors the pages with marked colors to match.
  * @param {Context} ctx
@@ -334,9 +334,12 @@ function selectModules(modules, { backend, availableBackends, billing, sidePanel
       .filter(([name, id]) => name !== provider && !locked.includes(id))
       .map(([, id]) => id),
   ];
-  // Seller-internal modules (module.json "internal": true) never ship.
+  // Seller-internal modules (module.json "internal": true) never ship, and
+  // the starter repository's own files ("starterOnly": true) leave every clone.
   const keepIds = modules
-    .filter((m) => m.removable !== false && m.internal !== true && !BACKEND_IDS.includes(m.id))
+    .filter(
+      (m) => m.removable !== false && m.internal !== true && m.starterOnly !== true && !BACKEND_IDS.includes(m.id),
+    )
     .map((m) => m.id)
     .filter((id) => !dropped.includes(id));
   if (availableBackends.includes(backendId)) keepIds.push(backendId);
@@ -370,7 +373,7 @@ export async function askQuestions(
 ) {
   /** @type {Context} */
   const ctx = { root, args, prompter, out };
-  // The Firebase CLI check runs while the buyer types the first answers,
+  // The Firebase CLI check runs while you type the first answers,
   // so its result is ready by the time the backend is chosen.
   const preflight = prompter
     ? preflights.firebase().catch(() => ({ installed: false, version: null, email: null }))

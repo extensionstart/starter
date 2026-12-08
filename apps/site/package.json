@@ -1,7 +1,7 @@
 {
   "name": "@extensionstart/site",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "astro dev",

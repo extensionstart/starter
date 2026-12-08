@@ -14,9 +14,12 @@
  * withholds the product's trial when the deploy offers none, and when the
  * entitlement doc says trialUsed (trial-once).
  *
- * Webhooks are signed with Standard Webhooks: an HMAC-SHA256 of
- * `${webhook-id}.${webhook-timestamp}.${rawBody}`, keyed with the endpoint
- * secret's UTF-8 bytes, in the `webhook-signature` header ("v1,<base64> …").
+ * Webhooks carry an HMAC-SHA256 of `${webhook-id}.${webhook-timestamp}.${rawBody}`
+ * in the `webhook-signature` header ("v1,<base64> …"). The key depends on
+ * when the endpoint secret was made: secrets from 2026-09-08 are Standard
+ * Webhooks (the key is the base64 after `whsec_`), older ones are "Polar
+ * HMAC" (the key is the UTF-8 bytes of the whole secret). Polar's own SDKs
+ * try both, and so does verifyPolarWebhook.
  * crypto.subtle.verify compares in constant time.
  */
 import { parseCredits, toCatalog } from "./catalog.js";
@@ -196,6 +199,24 @@ export function createPolarAdapter(config: PolarConfig): BillingAdapter {
   };
 }
 
+/**
+ * The signing keys an endpoint secret may use: the UTF-8 bytes of the whole
+ * secret ("Polar HMAC", secrets made before 2026-09-08), and for a
+ * `whsec_<base64>` secret the decoded base64 (Standard Webhooks, secrets
+ * made since).
+ */
+function polarSigningKeys(secret: string): Uint8Array<ArrayBuffer>[] {
+  const keys = [new TextEncoder().encode(secret)];
+  if (secret.startsWith("whsec_")) {
+    try {
+      keys.push(Uint8Array.from(atob(secret.slice("whsec_".length)), (char) => char.charCodeAt(0)));
+    } catch {
+      // Not base64 after the prefix: only the Polar HMAC key can apply.
+    }
+  }
+  return keys;
+}
+
 async function verifyPolarWebhook(
   rawBody: string | Uint8Array,
   headers: HeaderReader,
@@ -215,12 +236,10 @@ async function verifyPolarWebhook(
   }
 
   const body = typeof rawBody === "string" ? rawBody : new TextDecoder().decode(rawBody);
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["verify"],
+  const keys = await Promise.all(
+    polarSigningKeys(secret).map((raw) =>
+      crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["verify"]),
+    ),
   );
   const signedContent = new TextEncoder().encode(`${id}.${timestamp}.${body}`);
 
@@ -234,10 +253,13 @@ async function verifyPolarWebhook(
     } catch {
       continue;
     }
-    if (await crypto.subtle.verify("HMAC", key, bytes as unknown as ArrayBuffer, signedContent)) {
-      valid = true;
-      break;
+    for (const key of keys) {
+      if (await crypto.subtle.verify("HMAC", key, bytes as unknown as ArrayBuffer, signedContent)) {
+        valid = true;
+        break;
+      }
     }
+    if (valid) break;
   }
   if (!valid) {
     throw new WebhookVerificationError(

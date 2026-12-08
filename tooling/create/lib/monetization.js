@@ -7,7 +7,7 @@
  * from GET /billing/prices, so nothing here can drift from the catalog in
  * backend/payments/catalog.mjs that every provider's seed reads. The
  * catalog covers every model (seeding is idempotent by lookup key, and an
- * unused product is harmless), and the wizard tells the buyer which lookup
+ * unused product is harmless), and the wizard tells you which lookup
  * keys their model sells.
  */
 
@@ -67,7 +67,7 @@ const PLANS_RE = /^([ \t]*)plans:\s*\[[\s\S]*?^\1\],/m;
 
 /**
  * The model the plans in site.config.ts sell, matched by lookup keys (the
- * names and the order are the buyer's to change), or null for hand-edited
+ * names and the order are yours to change), or null for hand-edited
  * plans.
  * @param {string} siteSource content of apps/extension/site.config.ts
  * @returns {string | null}

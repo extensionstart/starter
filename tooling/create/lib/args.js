@@ -125,9 +125,11 @@ const usage = (/** @type {(typeof OPTIONS)[number]} */ o) =>
 const WIDTH = Math.max(...OPTIONS.map((o) => usage(o).length)) + 2;
 
 export const HELP = [
-  "create-extstart: configure your ExtensionStart clone in place",
+  "create-extstart: start a new ExtensionStart extension, or configure your clone in place",
   "",
-  "Usage: create-extstart [options]   (run anywhere inside the clone)",
+  "Usage: create-extstart [folder] [options]",
+  "  with a folder: copies the starter into it, then the questions there",
+  "  without one:   configures the clone you run it in",
   "",
   ...OPTIONS.map((o) => `  ${usage(o).padEnd(WIDTH)}${o.help}`),
   "",

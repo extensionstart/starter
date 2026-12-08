@@ -2,7 +2,7 @@
  * The "Next" list a wizard run ends with: only the commands still to run,
  * each with the docs section that explains it. A setup step that ran and
  * failed names its rerun and why; one that never ran names what it needs
- * first. Nothing repeats what the run read earlier, since the buyer may
+ * first. Nothing repeats what the run read earlier, since you may
  * have acted since.
  */
 

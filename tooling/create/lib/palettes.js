@@ -13,7 +13,7 @@
 
 /**
  * The palettes packages/ui/palettes/ ships, in menu order; ember is the
- * kit's own. A buyer's own palette is another file in that folder, offered
+ * kit's own. Your own palette is another file in that folder, offered
  * after these.
  */
 export const PALETTES = {

@@ -1,7 +1,7 @@
 /**
  * The Node the kit needs. astro 7 (the site template) and firebase-admin 14
  * (the Firebase backend) require 22.12, which the root package.json and
- * .nvmrc pin. The wizard checks first, so a buyer on an older Node hears it
+ * .nvmrc pin. The wizard checks first, so anyone on an older Node hears it
  * before an install or a deploy fails halfway.
  */
 import process from "node:process";

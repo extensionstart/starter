@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * create-extstart: configures a clone of the ExtensionStart kit in place.
- * It has no runtime dependencies, because the clone's copy runs before
- * `pnpm install`.
+ * create-extstart: starts a new extension from the ExtensionStart starter,
+ * or configures a clone of it in place. It has no runtime dependencies,
+ * because the clone's copy runs before `pnpm install`.
  *
+ *   pnpm create extstart my-extension                    (copies the starter into my-extension, then the questions)
  *   pnpm create extstart                                 (inside your clone)
  *   pnpm create extstart --yes --side-panel no           (headless: CI, audits)
  *
@@ -23,9 +24,10 @@ import { HELP, parseArgs } from "./lib/args.js";
 import { runFirebaseSetup } from "./lib/firebase-setup.js";
 import { buildPlan, discoverModules } from "./lib/modules.js";
 import { BILLING_MODELS } from "./lib/monetization.js";
+import { folderArg, startNewExtension } from "./lib/new-project.js";
 import { nextSteps, RULES_LATER } from "./lib/next-steps.js";
 import { nodeVersionProblem } from "./lib/node-version.js";
-import { createOutput, setVerbose, task } from "./lib/output.js";
+import { createOutput, printCaptured, setVerbose, task } from "./lib/output.js";
 import { PROVIDER_SPECS, runPaymentsSetup } from "./lib/payments-setup.js";
 import { placeholdersLeft } from "./lib/placeholders.js";
 import { color as c, createPrompter } from "./lib/prompts.js";
@@ -56,6 +58,8 @@ const STANDALONE_STEPS = [
 
 async function main() {
   const argv = process.argv.slice(2);
+  const start = folderArg(argv);
+  if (start !== null) return newExtension(start.folder, start.rest);
   const handedOver = handOverToClone(argv);
   if (handedOver !== null) return handedOver;
 
@@ -73,8 +77,8 @@ async function main() {
   const root = findRoot(process.cwd());
   if (!root) {
     console.error(
-      "This wizard configures an existing ExtensionStart clone in place.\n" +
-        "Run it from inside your clone (pnpm-workspace.yaml + apps/extension not found).",
+      "Start a new extension with `pnpm create extstart my-extension`: it copies the starter into my-extension\n" +
+        "and asks the setup questions there. To configure a clone you already have, run it inside the clone.",
     );
     return 1;
   }
@@ -99,6 +103,41 @@ async function main() {
   } finally {
     prompter?.close();
   }
+}
+
+/**
+ * `pnpm create extstart <folder> [options]`: the options are checked before
+ * anything is copied, so a typo stops the run with nothing on disk.
+ * @param {string} folder
+ * @param {string[]} rest
+ */
+async function newExtension(folder, rest) {
+  let args;
+  try {
+    args = parseArgs(rest);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    return 1;
+  }
+  setVerbose(args.verbose);
+  if (args.help) {
+    console.log(HELP);
+    return 0;
+  }
+  const nodeProblem = nodeVersionProblem();
+  if (nodeProblem !== null) {
+    console.error(nodeProblem);
+    return 1;
+  }
+  const clone = findRoot(process.cwd());
+  if (clone) {
+    console.error(
+      `You are inside a clone already (${clone}).\n` +
+        "Run `pnpm create extstart` with no folder name to configure it, or run it outside the clone to start a new extension.",
+    );
+    return 1;
+  }
+  return startNewExtension(folder, rest, { verbose: args.verbose, say, task, printCaptured });
 }
 
 /**
@@ -287,7 +326,11 @@ function printPlan(root, { answers, modules, plan, changes, listPlan, keepMarker
   const rel = (/** @type {string} */ p) => relative(root, p);
   const { selection, billingModel } = answers;
   const offered = new Set(
-    modules.filter((m) => m.removable !== false && m.internal !== true && !BACKEND_IDS.includes(m.id)).map((m) => m.id),
+    modules
+      .filter(
+        (m) => m.removable !== false && m.internal !== true && m.starterOnly !== true && !BACKEND_IDS.includes(m.id),
+      )
+      .map((m) => m.id),
   );
   const dropped = listPlan ? selection.drop : selection.drop.filter((id) => offered.has(id));
   if (listPlan || dropped.length > 0) say("");
@@ -401,7 +444,7 @@ async function runCloudSteps(root, { prompter, args, answers }) {
       supabase = await runSupabaseSetup(root, { prompter, args });
   }
 
-  // On Firebase the payments step reads the Blaze plan itself (the buyer may
+  // On Firebase the payments step reads the Blaze plan itself (you may
   // have upgraded while working through the checklist) and waits with the
   // upgrade link when it is off. On Supabase it reuses the project step's
   // access token.

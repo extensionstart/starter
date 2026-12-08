@@ -72,7 +72,7 @@ export const PLAIN = { bold: String, dim: String, accent: String };
  */
 
 /**
- * The steps a buyer does by hand in a dashboard: a count, then each step
+ * The steps you do by hand in a dashboard: a count, then each step
  * numbered, with a dim hint beside its title, the link that opens its
  * screen, and "·" bullets for what to click and why.
  * @param {ChecklistItem[]} items

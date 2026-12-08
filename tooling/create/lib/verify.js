@@ -40,7 +40,7 @@ async function pnpmQuiet(root, args) {
 /**
  * The prune edits package.json files and deletes workspace packages, so
  * pnpm-lock.yaml stops matching the tree and CI's
- * `pnpm install --frozen-lockfile` would refuse the buyer's first push.
+ * `pnpm install --frozen-lockfile` would refuse your first push.
  * Resync it when dependencies are installed; a clone without node_modules
  * gets a matching lockfile from its first `pnpm install` anyway.
  * @param {string} root repo root

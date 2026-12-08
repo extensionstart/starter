@@ -211,7 +211,7 @@ export const blazeUrl = (projectId) => `https://console.firebase.google.com/proj
 /**
  * The console steps no CLI can do, each linked to its screen, and only the
  * ones `opts.state` does not report done. Unknown (null or missing) counts
- * as open: better to show a step the buyer has done than to hide one they
+ * as open: better to show a step you have done than to hide one you
  * have not.
  * @param {string} projectId
  * @param {{
@@ -436,7 +436,7 @@ export function createFirebaseCli(exec = stdoutOf) {
 }
 
 /**
- * What the wizard reads while the buyer answers the first questions: is the
+ * What the wizard reads while you answer the first questions: is the
  * CLI installed, and who is logged in. Never throws and never prints.
  * Expired tokens do not show here; they fail the first real command, whose
  * message names `firebase login --reauth`.
@@ -702,7 +702,7 @@ export async function deployFirestoreRules(projectId, { cli, cwd, log = print, s
 }
 
 /**
- * The first broadcast, so the buyer sees broadcasts work end to end: one
+ * The first broadcast, so you see broadcasts work end to end: one
  * Firestore document, a banner in every open surface, dismissed with its X.
  */
 export const EXAMPLE_BROADCAST = {
@@ -770,7 +770,7 @@ const hostingSiteUrl = (/** @type {string} */ projectId) => `https://${projectId
  * Point the extension's Help & support, privacy and welcome links at the
  * site this project's Hosting serves, and set the site template's URL,
  * wherever they still hold the kit's addresses or placeholders (an address
- * the buyer set stays). Without the site template, whose /help/, /privacy/
+ * you set stays). Without the site template, whose /help/, /privacy/
  * and /welcome/ pages the links open, nothing changes.
  * @param {string} root repo root
  * @param {string} siteUrl e.g. https://my-project.web.app
@@ -882,8 +882,8 @@ export async function checkSignInReadiness(
 }
 
 /**
- * Check that the CLI is installed and logged in, and log in when the buyer
- * says so. Returns null when ready, else the reason, after saying what to
+ * Check that the CLI is installed and logged in, and log in when you
+ * say so. Returns null when ready, else the reason, after saying what to
  * run.
  * @param {ReturnType<typeof createFirebaseCli>} cli
  * @param {{ confirm: Function } | null} prompter
@@ -990,7 +990,7 @@ async function pickProject({ prompter, args, cli, log, siteName }) {
 /**
  * Write the project's web app config into utils/firebase.ts, the hosted
  * sign-in page, both .firebaserc files and apps/extension/.env. False when
- * the buyer keeps the config utils/firebase.ts already has.
+ * you keep the config utils/firebase.ts already has.
  * @param {string} root
  * @param {string} projectId
  * @param {{ prompter: { confirm: Function } | null, cli: ReturnType<typeof createFirebaseCli>, log: (line?: string) => void, siteName: string | null }} deps
@@ -1039,7 +1039,7 @@ async function writeConfig(root, projectId, { prompter, cli, log, siteName }) {
 
 /**
  * Read what the console still needs, switch on what the API can, write the
- * Google client id when Firebase has one (or the buyer pastes it), and
+ * Google client id when Firebase has one (or you paste it), and
  * list the rest.
  * @param {string} root
  * @param {string} projectId

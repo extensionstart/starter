@@ -115,7 +115,7 @@ export function detectRecipe(source) {
  * @param {string} name key of RECIPES
  * @returns {{ output: string, changed: boolean, previous: string | null, missing: string[] }}
  *   missing: the demo features with no one-line entry to rewrite (renamed
- *   or removed). The buyer's own features keep their values, and the
+ *   or removed). Your own features keep their values, and the
  *   wizard says so.
  */
 export function applyRecipe(source, name) {

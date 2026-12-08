@@ -1,0 +1,43 @@
+# "Built with ExtensionStart": linked from https://extensionstart.com/showcase/.
+# Accepted entries are listed on that page.
+name: Showcase submission
+description: Ship an extension on ExtensionStart? Submit it to be featured on extensionstart.com/showcase.
+title: "[Showcase] <extension name>"
+labels: ["showcase"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for shipping on ExtensionStart. We only feature extensions that
+        are **live in a store** and only **with your permission**. Prefer email?
+        Send the same details to support@extensionstart.com.
+  - type: input
+    id: extension-name
+    attributes:
+      label: Extension name
+      placeholder: e.g. TabTamer
+    validations:
+      required: true
+  - type: input
+    id: store-link
+    attributes:
+      label: Store link
+      description: Chrome Web Store, Firefox Add-ons, or Edge Add-ons listing URL.
+      placeholder: https://chromewebstore.google.com/detail/...
+    validations:
+      required: true
+  - type: input
+    id: description
+    attributes:
+      label: One-line description
+      description: How the listing should describe your extension (max ~120 characters).
+      placeholder: e.g. Keyboard-first tab manager for people with 400 tabs open
+    validations:
+      required: true
+  - type: checkboxes
+    id: permission
+    attributes:
+      label: Permission to feature
+      options:
+        - label: I built this extension and give ExtensionStart permission to feature its name, description, and store link on extensionstart.com.
+          required: true

@@ -1,7 +1,7 @@
 /**
  * The kit's placeholder assets a store listing must not ship: the mug
  * icon, and the sample product's pictures on the website template. Each is
- * known by its file's SHA-256, so a buyer's own file under the same name
+ * known by its file's SHA-256, so your own file under the same name
  * counts as replaced. prep-store-submission checks the icon by the same
  * hash (the wizard's test/placeholders.test.js keeps the three in step).
  */

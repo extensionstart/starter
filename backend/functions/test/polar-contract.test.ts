@@ -190,6 +190,33 @@ describe("Polar adapter specifics", () => {
     }
   });
 
+  it("a whsec_ secret verifies with either key Polar uses: Standard Webhooks or Polar HMAC", async () => {
+    // Secrets made since 2026-09-08 sign with the base64 after `whsec_`;
+    // older ones with the UTF-8 bytes of the whole string.
+    const decodedKey = Buffer.from("extensionstart-standard-webhooks-key");
+    const whsec = `whsec_${decodedKey.toString("base64")}`;
+    const withWhsec = makeAdapter({ webhookSecret: whsec });
+    const rawBody = JSON.stringify(encodePolar({ kind: "refund", uid: "u1", eventId: "e-key", at: 1_700_000_000_000 }));
+    const signWith = (key: Buffer | string) =>
+      `v1,${createHmac("sha256", key).update(`e-key.1700000000.${rawBody}`).digest("base64")}`;
+    for (const key of [decodedKey, whsec]) {
+      const headers: Record<string, string> = {
+        "webhook-id": "e-key",
+        "webhook-timestamp": "1700000000",
+        "webhook-signature": signWith(key),
+      };
+      await expect(withWhsec.handleWebhook(rawBody, (name) => headers[name.toLowerCase()])).resolves.toBeDefined();
+    }
+    const wrong: Record<string, string> = {
+      "webhook-id": "e-key",
+      "webhook-timestamp": "1700000000",
+      "webhook-signature": signWith("some-other-secret"),
+    };
+    await expect(withWhsec.handleWebhook(rawBody, (name) => wrong[name.toLowerCase()])).rejects.toThrow(
+      /signature verification failed/,
+    );
+  });
+
   it("credit-pack purchase grants from product metadata, never client input", async () => {
     const rawBody = JSON.stringify({
       type: "order.paid",

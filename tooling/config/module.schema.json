@@ -23,7 +23,12 @@
     "internal": {
       "type": "boolean",
       "default": false,
-      "description": "true: a seller-internal module (sales tooling, for example). The wizard never offers it and always prunes it from buyer clones."
+      "description": "true: a seller-internal module (sales tooling, for example). The wizard never offers it and always prunes it from clones."
+    },
+    "starterOnly": {
+      "type": "boolean",
+      "default": false,
+      "description": "true: the public starter repository's own files (its README introduction, CONTRIBUTING, issue templates). The starter export keeps them; the wizard never offers the module and always prunes it, so a configured clone is about your extension, not the kit."
     },
     "files": {
       "type": "array",
