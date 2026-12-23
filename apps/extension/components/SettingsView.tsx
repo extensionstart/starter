@@ -64,6 +64,8 @@ export default function SettingsView() {
         </Card>
       )}
       {/* module:billing:end */}
+
+      <p className="text-center text-xs text-muted-foreground">Version {browser.runtime.getManifest().version}</p>
     </div>
   );
 }

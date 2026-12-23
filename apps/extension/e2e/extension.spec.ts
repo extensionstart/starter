@@ -94,7 +94,7 @@ const CATALOG = {
     },
     {
       lookupKey: "premium_lifetime",
-      amount: 9900,
+      amount: 7900,
       currency: "usd",
       interval: null,
       intervalCount: 1,

@@ -41,7 +41,7 @@ export const PRODUCTS = {
 export const PLANS = [
   { lookupKey: "premium_monthly", product: "premium", name: "Premium Monthly", amount: 499, interval: "month" },
   { lookupKey: "premium_yearly", product: "premium", name: "Premium Yearly", amount: 3999, interval: "year" },
-  { lookupKey: "premium_lifetime", product: "premium", name: "Premium Lifetime", amount: 9900, interval: null },
+  { lookupKey: "premium_lifetime", product: "premium", name: "Premium Lifetime", amount: 7900, interval: null },
   // The hybrid-credits plan: a subscription with a monthly credit allowance.
   {
     lookupKey: "premium_metered_monthly",

@@ -10,7 +10,9 @@ Thanks for helping. Bug reports, fixes, docs corrections and showcase submission
 
 ## How a pull request lands
 
-This repository is published from ExtensionStart's source repository: every release arrives here as one commit, tagged `extensionstart-<version>`. So a pull request is not merged here directly. A change we take is applied to the source with you as co-author (a `Co-authored-by` trailer on the commit), ships in the next release, and the pull request is closed with a link to that release.
+This repository is published from ExtensionStart's source repository: every release arrives here as one commit, tagged `extensionstart-<version>`. A pull request we take goes into the source first. The next release contains the change and merges your pull request here, so it shows as Merged and your commits stay in this repository's history under your name.
+
+You get a reply on the pull request before that: a yes, a question, or a no with the reason. If a week passes without one, comment on it, because it means we missed it.
 
 ## Working on the starter
 

@@ -75,7 +75,7 @@ function fractionDigits(currency: string, locale: string | undefined): number {
   }
 }
 
-/** 499 + "usd" is "$4.99" in the viewer's locale; a whole amount drops the cents ("$99"). */
+/** 499 + "usd" is "$4.99" in the viewer's locale; a whole amount drops the cents ("$79"). */
 function formatAmount(amount: number, currency: string, locale?: string): string {
   const code = currency.toUpperCase();
   const digits = fractionDigits(code, locale);
