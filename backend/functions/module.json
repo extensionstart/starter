@@ -41,7 +41,7 @@
     "pnpm-workspace.yaml"
   ],
   "npmDependencies": {
-    "firebase": "^12.19.0"
+    "firebase": "^13.5.1"
   },
   "env": [
     {

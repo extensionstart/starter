@@ -159,7 +159,11 @@ describe("POST /billing/checkout", () => {
     const { call, seed, checkouts } = setup();
     seed("u1", { trialUsed: true, status: "active", paid: true, customerId: "cus_1" });
 
-    const response = await call("POST", "/billing/checkout", { auth: U1, body: { lookupKey: "premium_monthly" } });
+    const response = await call("POST", "/billing/checkout", {
+      auth: U1,
+      body: { lookupKey: "premium_monthly" },
+      headers: { "X-Forwarded-For": "203.0.113.7, 10.0.0.1" },
+    });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ url: "https://pay.example/checkout" });
 
@@ -171,9 +175,10 @@ describe("POST /billing/checkout", () => {
         trialEligible: false,
         hasPaidPlan: true,
         email: "a@example.com",
+        ip: "203.0.113.7",
         customerId: "cus_1",
       },
-      // No email and no customer: neither key is sent at all.
+      // No email, no address and no customer: none of the keys is sent at all.
       { uid: "u2", lookupKey: "premium_yearly", trialEligible: true, hasPaidPlan: false },
     ]);
   });

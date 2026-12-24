@@ -25,14 +25,13 @@ export default function SettingsView() {
         <CardHeader>
           <CardTitle>Appearance</CardTitle>
         </CardHeader>
-        <CardContent className="flex gap-2" role="radiogroup" aria-label="Theme">
+        <CardContent className="flex gap-2" role="group" aria-label="Theme">
           {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
             <Button
               key={value}
               variant={theme === value ? "default" : "outline"}
               size="sm"
-              role="radio"
-              aria-checked={theme === value}
+              aria-pressed={theme === value}
               className="flex-1 gap-1.5"
               onClick={() => setTheme(value)}
             >

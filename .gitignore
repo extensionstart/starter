@@ -28,6 +28,13 @@ web-ext.config.ts
 .env
 .env.*
 !.env.example
+# The extension's .env is the exception: its values are public (they ship in
+# the bundle), and the release workflow builds the store zips from it.
+!apps/extension/.env
+# module:starter-repo:start
+# Until the setup wizard has run, that file is a contributor's own.
+apps/extension/.env
+# module:starter-repo:end
 
 # module:backend-firebase:start
 # The Firebase stack: the deploy cache, compiled functions, emulator secrets,

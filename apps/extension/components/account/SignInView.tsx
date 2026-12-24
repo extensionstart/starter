@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { Button, TextField } from "@extensionstart/ui";
 import ResetCodeForm from "@/components/account/ResetCodeForm"; // module:backend-supabase
 import { useGoogleSignIn } from "@/hooks/useAuth";
+import useResetCodeSentTo from "@/hooks/useResetCodeSentTo"; // module:backend-supabase
 import { siteConfig } from "@/site.config";
 import { sendMessage } from "@/utils/messaging";
 
@@ -50,7 +51,7 @@ export default function SignInView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [codeSentTo, setCodeSentTo] = useState<string | null>(null); // module:backend-supabase
+  const [codeSentTo, setCodeSentTo] = useResetCodeSentTo(); // module:backend-supabase
 
   const handleGoogleClick = async () => {
     setError(null);
@@ -71,8 +72,12 @@ export default function SignInView() {
     setError(null);
     setNotice(null);
     try {
-      if (mode === "signup") await sendMessage("emailSignUp", { email, password });
-      else if (mode === "signin") await sendMessage("emailSignIn", { email, password });
+      if (mode === "signup") {
+        if ((await sendMessage("emailSignUp", { email, password })) === null) {
+          setMode("signin");
+          setNotice("Check your inbox: open the link to confirm your email, then sign in.");
+        }
+      } else if (mode === "signin") await sendMessage("emailSignIn", { email, password });
       else {
         await sendMessage("emailPasswordReset", { email });
         // module:backend-supabase:start
@@ -193,12 +198,7 @@ export default function SignInView() {
       {privacyUrl && (
         <p className="text-xs text-muted-foreground">
           By continuing, you agree to our{" "}
-          <a
-            href={privacyUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="text-primary underline-offset-2 hover:underline"
-          >
+          <a href={privacyUrl} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">
             Privacy Policy
           </a>
         </p>

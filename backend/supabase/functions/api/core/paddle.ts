@@ -2,8 +2,8 @@
 // Source of truth: backend/functions/src/billing/paddle.ts (CI fails on drift).
 
 /**
- * The Paddle Billing adapter: subscriptions, Lifetime, card-free trials and
- * credit packs on Paddle, a merchant of record. Paddle has no lookup_key
+ * The Paddle Billing adapter: subscriptions, Lifetime, trials and credit
+ * packs on Paddle, a merchant of record. Paddle has no lookup_key
  * field, so the kit's lookup key lives in the price's custom_data, and a
  * price id never appears in client input or env. Plain fetch and Web
  * Crypto, no SDK, so the same file runs on Node and on Deno.
@@ -24,7 +24,8 @@
  * Paddle sets trials on the price, so the seed makes two variants of each
  * recurring plan. Checkout picks the trial one (custom_data.trial = "true")
  * when BILLING_TRIAL_DAYS is above 0 and the account never had a trial,
- * else the base one.
+ * else the base one. The trial takes a card at the start: Paddle's checkout
+ * cannot open one without.
  *
  * Webhooks carry `Paddle-Signature: ts=<unix seconds>;h1=<hex>`, an
  * HMAC-SHA256 of `${ts}:${rawBody}` keyed with the notification
@@ -91,9 +92,11 @@ export function createPaddleAdapter(config: PaddleConfig): BillingAdapter {
 
   async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const response = await doFetch(`${base}${path}`, {
+      signal: AbortSignal.timeout(10_000),
       ...init,
       headers: {
         Authorization: `Bearer ${config.apiKey}`,
+        "Paddle-Version": "1",
         ...(init?.body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
     });

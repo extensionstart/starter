@@ -23,9 +23,9 @@ export default defineBackground(() => {
   });
 
   // module:sidepanel:start
-  // The toolbar icon opens the side panel. Chromium only: Firefox has no sidePanel API.
-  if (browser.sidePanel?.setPanelBehavior) {
-    void browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
-  }
+  // Without a popup, the toolbar icon opens the side panel. Chromium only:
+  // Firefox has no sidePanel API.
+  const { action } = browser.runtime.getManifest();
+  void browser.sidePanel?.setPanelBehavior({ openPanelOnActionClick: !action?.default_popup });
   // module:sidepanel:end
 });

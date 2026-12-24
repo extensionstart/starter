@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import Stripe from "stripe";
 import { describe, expect, it } from "vitest";
 import {
   createStripeAdapter,
@@ -236,6 +237,23 @@ describe("mapEvent: the webhook event table", () => {
     expect(deltas[0]?.purchase).toMatchObject({ currentPeriodEnd: trialEnd * 1000, plan: "premium_monthly" });
   });
 
+  it("a planned cancellation ends on its date: the portal sets cancel_at, classic billing mode the flag", () => {
+    const planned = (overrides: Record<string, unknown>) =>
+      mapEvent(event("customer.subscription.updated", subscription(overrides)))[0]?.purchase;
+    const end = CREATED + 20 * 86_400;
+    expect(planned({ cancel_at: end })).toMatchObject({
+      status: "active",
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: end * 1000,
+    });
+    expect(planned({ cancel_at_period_end: true })).toMatchObject({ cancelAtPeriodEnd: true });
+    // Taken back in the portal before that date, it renews again.
+    expect(planned({ cancel_at: null })).toMatchObject({
+      cancelAtPeriodEnd: false,
+      currentPeriodEnd: (CREATED + 30 * 86_400) * 1000,
+    });
+  });
+
   it("a metered plan's first invoice and every renewal reset the allowance, in either invoice shape", () => {
     const metadata = { uid: "u1", monthly_credits: "1000" };
     for (const shape of [{ subscription_details: { metadata } }, { parent: { subscription_details: { metadata } } }]) {
@@ -260,23 +278,33 @@ describe("mapEvent: the webhook event table", () => {
 });
 
 describe("webhook registration", () => {
-  it("pnpm stripe:webhook subscribes to every event mapEvent acts on", async (ctx) => {
+  it("pnpm stripe:webhook asks for every event mapEvent acts on, in the SDK's API version", async (ctx) => {
     const webhookModule = new URL("../../payments/stripe/webhook.mjs", import.meta.url);
     if (!existsSync(webhookModule)) {
       ctx.skip(); // clone without the billing module: nothing registers a webhook
       return;
     }
-    const { EVENTS } = (await import(webhookModule.href)) as { EVENTS: string[] };
-    for (const type of [
-      "checkout.session.completed",
-      "checkout.session.async_payment_succeeded",
-      "invoice.paid",
-      "customer.subscription.created",
-      "customer.subscription.updated",
-      "customer.subscription.deleted",
+    const { createWebhookEndpoint } = (await import(webhookModule.href)) as {
+      createWebhookEndpoint(opts: { secretKey: string; url: string; fetchImpl: typeof fetch }): Promise<unknown>;
+    };
+    let posted = new URLSearchParams();
+    await createWebhookEndpoint({
+      secretKey: "sk_test_fake",
+      url: "https://x.test/api/billing/webhook",
+      fetchImpl: (_url, init) => {
+        if (init?.method === "POST") posted = init.body as URLSearchParams;
+        return Promise.resolve(Response.json({ id: "we_1", secret: "whsec_fake", data: [] }));
+      },
+    });
+    expect(posted.get("api_version")).toBe(Stripe.API_VERSION);
+    expect(posted.getAll("enabled_events[]").sort()).toEqual([
       "charge.refunded",
-    ]) {
-      expect(EVENTS).toContain(type);
-    }
+      "checkout.session.async_payment_succeeded",
+      "checkout.session.completed",
+      "customer.subscription.created",
+      "customer.subscription.deleted",
+      "customer.subscription.updated",
+      "invoice.paid",
+    ]);
   });
 });

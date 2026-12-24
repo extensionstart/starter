@@ -7,7 +7,7 @@
  * It reads the build output on purpose, so it also catches what your
  * dependencies ship. Lint covers your own source.
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 
@@ -43,13 +43,14 @@ const BANNED_HTML = [
   ["remote <script src>", /<script[^>]+src\s*=\s*["']https?:/gi, "remote code is banned; bundle it"],
 ];
 
-function* walk(dir) {
-  for (const entry of readdirSync(dir)) {
-    const path = join(dir, entry);
-    if (statSync(path).isDirectory()) yield* walk(path);
-    else yield path;
-  }
-}
+/**
+ * The files of every build that can go to a store. `pnpm dev` leaves its own
+ * build in `chrome-mv3-dev`: it loads scripts from the dev server, and no
+ * store gets it.
+ */
+const builtFiles = existsSync(OUTPUT_DIR)
+  ? readdirSync(OUTPUT_DIR, { recursive: true }).filter((path) => !/^[^\\/]+-dev[\\/]/.test(path))
+  : [];
 
 function lineOf(content, index) {
   return content.slice(0, index).split("\n").length;
@@ -58,7 +59,7 @@ function lineOf(content, index) {
 const failures = [];
 
 let scanned = 0;
-for (const file of walk(OUTPUT_DIR)) {
+for (const file of builtFiles.map((path) => join(OUTPUT_DIR, path))) {
   const isJs = file.endsWith(".js");
   const isHtml = file.endsWith(".html");
   const isManifest = file.endsWith("manifest.json");
@@ -86,7 +87,7 @@ for (const file of walk(OUTPUT_DIR)) {
 }
 
 if (scanned === 0) {
-  console.error(`No build output found under ${OUTPUT_DIR}/: run \`pnpm build\` first.`);
+  console.error(`No store build found under ${OUTPUT_DIR}/: run \`pnpm zip\` first.`);
   process.exit(1);
 }
 

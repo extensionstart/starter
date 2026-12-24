@@ -39,6 +39,11 @@ import {
   type HeaderReader,
 } from "./types.ts";
 
+/**
+ * Polar removes a version about six months after its release, and answers
+ * 404 from then on. Raise it here, in the seed and on the webhook endpoint:
+ * https://extensionstart.com/docs/guides/payments/polar/#raise-the-api-version
+ */
 const API_VERSION = "2026-10";
 /** The Standard Webhooks default, the same as Polar's SDK. */
 const TIMESTAMP_TOLERANCE_MS = 5 * 60_000;
@@ -82,6 +87,7 @@ export function createPolarAdapter(config: PolarConfig): BillingAdapter {
 
   function send(path: string, init?: RequestInit): Promise<Response> {
     return doFetch(`${base}${path}`, {
+      signal: AbortSignal.timeout(10_000),
       ...init,
       headers: {
         Authorization: `Bearer ${config.accessToken}`,
@@ -91,9 +97,14 @@ export function createPolarAdapter(config: PolarConfig): BillingAdapter {
     });
   }
 
-  /** A failed API call, with the fix when Polar refused the token. */
+  /** A failed API call, with the fix when Polar refused the token or the API version. */
   function apiError(method: string, path: string, status: number, body: string): Error {
-    const hint = status === 401 ? " (check POLAR_ACCESS_TOKEN; a sandbox token also needs POLAR_SANDBOX=true)" : "";
+    const hint =
+      status === 401
+        ? " (check POLAR_ACCESS_TOKEN; a sandbox token also needs POLAR_SANDBOX=true)"
+        : status === 404
+          ? ` (Polar may have removed API version ${API_VERSION}: raise API_VERSION)`
+          : "";
     return new Error(`[polar] ${method} ${path} → ${status}${hint} ${body.slice(0, 300)}`);
   }
 
@@ -136,6 +147,8 @@ export function createPolarAdapter(config: PolarConfig): BillingAdapter {
           // and card fingerprint) backs it up.
           allow_trial: config.trialDays > 0 && input.trialEligible !== false,
           ...(input.email !== undefined ? { customer_email: input.email } : {}),
+          // Else Polar takes the server's country for the buyer's: wrong tax and currency.
+          ...(input.ip !== undefined ? { customer_ip_address: input.ip } : {}),
         }),
       });
       return { url: session.url };

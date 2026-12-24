@@ -1,5 +1,5 @@
 import { Home as HomeIcon, Settings as SettingsIcon, User as UserIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { TrialBanner, UsageMeter } from "@extensionstart/paywall/react"; // module:billing
 import { cn, Skeleton } from "@extensionstart/ui";
 import AccountMenu from "@/components/account/AccountMenu";
@@ -60,15 +60,25 @@ export default function AccountHub({ children }: { children?: ReactNode }) {
     );
   }
 
+  // Tab stops at the open tab, and the arrow keys move between them.
+  const onTabKey = (event: KeyboardEvent<HTMLElement>) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (step === undefined) return;
+    const index = (TABS.findIndex(({ id }) => id === tab) + step + TABS.length) % TABS.length;
+    setTab(TABS[index]!.id);
+    (event.currentTarget.children[index] as HTMLElement).focus();
+  };
+
   const hub = (panels: Record<TabId, ReactNode>) => (
     <>
-      <div role="tablist" aria-label="Views" className="flex border-b border-border">
+      <div role="tablist" aria-label="Views" onKeyDown={onTabKey} className="flex border-b border-border">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
             role="tab"
             aria-selected={tab === id}
+            tabIndex={tab === id ? 0 : -1}
             onClick={() => setTab(id)}
             className={cn(
               "focus-ring-inset flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-b-2 px-4 py-2.5 text-sm transition-colors duration-150 ease-standard",
@@ -100,6 +110,13 @@ export default function AccountHub({ children }: { children?: ReactNode }) {
     </div>
   );
 
+  const page = (content: ReactNode) => (
+    <main className="flex flex-1 flex-col min-w-90 bg-background text-foreground">
+      <h1 className="sr-only">{siteConfig.name}</h1>
+      {content}
+    </main>
+  );
+
   // While the backend config is still the placeholders, a sign-in form could
   // only fail, so the connect-your-project notice shows instead.
   const signInSurface = (
@@ -116,11 +133,11 @@ export default function AccountHub({ children }: { children?: ReactNode }) {
   // module:billing:end
   if (!signedIn || user === null) {
     if (siteConfig.auth.signIn === "first-screen") {
-      return (
-        <main aria-label={siteConfig.name} className="flex flex-1 flex-col min-w-90 bg-background text-foreground">
+      return page(
+        <>
           <div className="border-b border-border">{signInSurface}</div>
           {home}
-        </main>
+        </>,
       );
     }
     const guest = (
@@ -129,11 +146,7 @@ export default function AccountHub({ children }: { children?: ReactNode }) {
         <AccountMenu />
       </div>
     );
-    return (
-      <main aria-label={siteConfig.name} className="flex flex-1 flex-col min-w-90 bg-background text-foreground">
-        {hub({ home, account: guest, settings: <SettingsView /> })}
-      </main>
-    );
+    return page(hub({ home, account: guest, settings: <SettingsView /> }));
   }
 
   const account = (
@@ -144,10 +157,10 @@ export default function AccountHub({ children }: { children?: ReactNode }) {
     </div>
   );
 
-  return (
-    <main aria-label={siteConfig.name} className="flex flex-1 flex-col min-w-90 bg-background text-foreground">
+  return page(
+    <>
       {hub({ home, account, settings: <SettingsView /> })}
       {picker} {/* module:billing */}
-    </main>
+    </>,
   );
 }

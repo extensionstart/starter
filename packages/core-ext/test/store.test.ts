@@ -33,6 +33,18 @@ describe("defineStore", () => {
     expect(seen).toContain(5);
   });
 
+  it("a get() right after set() sees the patch, so quick uses in a row all count", async () => {
+    const key = nextKey();
+    const store = defineStore({ key, defaults: { count: 0 } });
+    await store.ready;
+    const seen: number[] = [];
+    store.subscribe(({ count }) => seen.push(count));
+    const use = () => store.set({ count: store.get().count + 1 });
+    await Promise.all([use(), use(), use()]);
+    expect(chromeMock.local.data[key]).toEqual({ count: 3 });
+    expect(seen).toEqual([1, 2, 3]); // no older write comes back in between
+  });
+
   it("picks up external changes via storage.onChanged (cross-context sync)", async () => {
     const key = nextKey();
     const store = defineStore({ key, defaults: { count: 0 } });

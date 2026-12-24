@@ -118,9 +118,14 @@ test("shadow UI on a hostile page: the status card keeps its size and can be hid
   }, hideLabel);
   expect(topmost).toBe("extensionstart-ui");
 
-  // The close control hides the card for this page view. (A first-run
-  // prompt may already be up; it closes first.)
+  // The close control hides the card for this page view, for the user and
+  // not for a script of the page. (A first-run prompt may already be up; it
+  // closes first.)
   await dismissWall(page);
+  await host.evaluate((el, label) => {
+    el.shadowRoot?.querySelector<HTMLElement>(`[aria-label="${label}"]`)?.click();
+  }, hideLabel);
+  await expect(action).toBeVisible();
   await page.getByRole("button", { name: hideLabel }).click();
   await expect(action).toBeHidden();
 });

@@ -138,11 +138,11 @@ describe("evaluateAccess", () => {
   });
 
   it("credit features ask the shell to consume, and wall when the balance is short", () => {
-    const consume = evaluateAccess(config, "ai-image", state(), { ...MEMBER, credits: 20 }, NOW);
+    const consume = evaluateAccess(config, "ai-image", state(), { ...MEMBER, credits: 5 }, NOW);
     expect(consume.consume).toBe(5);
     expect(consume.verdict.allowed).toBe(true);
-    const short = evaluateAccess(config, "ai-image", state(), { ...MEMBER, credits: 3 }, NOW);
-    expect(short.verdict).toMatchObject({ allowed: false, reason: "credits", remaining: 3 });
+    const short = evaluateAccess(config, "ai-image", state(), { ...MEMBER, credits: 4 }, NOW);
+    expect(short.verdict).toMatchObject({ allowed: false, reason: "credits", remaining: 4 });
     expect(short.wall).toMatchObject({ reason: "credits" });
     // Paid users with an empty balance still hit the top-up wall.
     const paidEmpty = evaluateAccess(config, "ai-image", state(), { ...PRO, credits: 0 }, NOW);

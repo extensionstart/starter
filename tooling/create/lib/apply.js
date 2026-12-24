@@ -18,15 +18,7 @@ import { ensureExtensionKey, KEY_FILE, KEY_WRITTEN } from "./extension-key.js";
 import { discoverModules, walkable, workspacePackages } from "./modules.js";
 import { applyBillingModel } from "./monetization.js";
 import { DOCS } from "./next-steps.js";
-import {
-  applyPalette,
-  PALETTE_FILES,
-  PALETTE_PAGES,
-  paletteFile,
-  readThemes,
-  recolor,
-  recolorEmbedded,
-} from "./palettes.js";
+import { applyPalette, PALETTE_FILES, PALETTE_PAGES, paletteFile, readThemes, recolor } from "./palettes.js";
 import { pruneEnvExample, prunePackageJson, removePermissions, stripAllMarkers, stripMarkers } from "./prune.js";
 import { applyPaidDisclosure, applyRecipe, PAID_DISCLOSURE } from "./recipes.js";
 import { applySignInPolicy, applyStringFields, SITE_CONFIG } from "./site-config.js";
@@ -400,17 +392,12 @@ function stageSiteTemplate({ at, draft, ok }, brand) {
   }
 }
 
-/**
- * The pages the backend hosts (the checkout returns and the uninstall
- * survey), and the Supabase function's copies of the return pages as JSON
- * strings. A clone has the ones its stack owns.
- */
-export const HOSTED_PAGES = [
+/** The pages Firebase Hosting serves: the checkout returns and the uninstall survey. */
+const HOSTED_PAGES = [
   "backend/firebase-hosting/public/success.html",
   "backend/firebase-hosting/public/cancel.html",
   "backend/firebase-hosting/public/portal.html",
   "backend/firebase-hosting/public/uninstall.html",
-  "backend/supabase/functions/api/return-pages.ts",
 ];
 
 /**
@@ -418,14 +405,12 @@ export const HOSTED_PAGES = [
  * (`<span class="brand-name">`) and after the `·` in its title.
  * @param {string} source
  * @param {string} name
- * @param {{ json?: boolean }} [options] json: the HTML sits in JSON strings (return-pages.ts)
  */
-export function brandHostedPage(source, name, { json = false } = {}) {
+function brandHostedPage(source, name) {
   const html = name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const text = json ? JSON.stringify(html).slice(1, -1) : html;
   return source
-    .replace(/(class=\\?"brand-name\\?">)[^<]*(<\/span>)/g, (_, open, close) => `${open}${text}${close}`)
-    .replace(/(<title>[^<]*? · )[^<]*(<\/title>)/g, (_, open, close) => `${open}${text}${close}`);
+    .replace(/(class="brand-name">)[^<]*(<\/span>)/g, (_, open, close) => `${open}${html}${close}`)
+    .replace(/(<title>[^<]*? · )[^<]*(<\/title>)/g, (_, open, close) => `${open}${html}${close}`);
 }
 
 /**
@@ -441,8 +426,7 @@ function stageHostedPages({ at, draft, ok }, name) {
     const path = at(page);
     const source = draft.read(path);
     if (source === null) continue;
-    if (draft.write(path, brandHostedPage(source, name, { json: page.endsWith(".ts") }), "branding"))
-      branded.push(page);
+    if (draft.write(path, brandHostedPage(source, name), "branding")) branded.push(page);
   }
   if (branded.length > 0) ok(`branded the hosted pages: ${branded.join(", ")}`);
 }
@@ -491,11 +475,11 @@ function stagePalette({ at, draft, need, ok }, palette) {
   /** @type {string[]} */
   const recolored = [];
   for (const page of PALETTE_PAGES) {
-    const path = at(page.path);
+    const path = at(page);
     const source = draft.read(path);
     if (source === null) continue;
-    const output = inFile(page.path, () => (page.embedded ? recolorEmbedded : recolor)(source, themes).output);
-    if (draft.write(path, output, "color palette")) recolored.push(page.path);
+    const output = inFile(page, () => recolor(source, themes).output);
+    if (draft.write(path, output, "color palette")) recolored.push(page);
   }
   if (recolored.length > 0) ok(`recolored for ${palette}: ${recolored.join(", ")}`);
 }
@@ -545,7 +529,7 @@ function stageEnvFile({ at, draft, ok }, template) {
   const env = at(APPLY_PATHS.env);
   if (draft.read(env) !== null) return;
   draft.write(env, template, "new");
-  ok("apps/extension/.env written");
+  ok("apps/extension/.env written (commit it: releases build the store zips from it)");
 }
 
 /**

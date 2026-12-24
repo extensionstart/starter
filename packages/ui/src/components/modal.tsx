@@ -33,8 +33,6 @@ interface ModalProps {
   closeLabel?: string | undefined;
   /** The confirming button, full width under the content; a footnote may follow it. */
   action?: ReactNode;
-  /** Disables both close controls while an action runs. */
-  busy?: boolean;
   /** The content under the header row: DialogBody and anything that goes above the actions. */
   children: ReactNode;
 }
@@ -44,10 +42,10 @@ interface ModalProps {
  * padding, on the blurred scrim) holding the header row (`mark`, the title,
  * the X), `children`, then the actions stacked full width: `action`, then
  * the `closeLabel` text button, so neither moves when a label changes.
- * Every dialog closes the same way: the X, the `closeLabel` button, and
- * Escape. The overlay is fixed in the local tree, no portal, so the same
- * markup renders in an extension page and in a content script's shadow
- * root.
+ * Every dialog closes the same way, also while its action runs: the X, the
+ * `closeLabel` button, and Escape. The overlay is fixed in the local tree,
+ * no portal, so the same markup renders in an extension page and in a
+ * content script's shadow root.
  *
  * A plain fixed overlay goes wrong in an extension popup, which the browser
  * sizes to its document: a fixed element never counts toward that size, so
@@ -58,18 +56,20 @@ interface ModalProps {
  * overlay scrolls. A host page's document is never touched: the content
  * script's shadow root lives in it.
  */
-export function Modal({ label, mark, onClose, closeLabel, action, busy = false, children }: ModalProps) {
+export function Modal({ label, mark, onClose, closeLabel, action, children }: ModalProps) {
   const box = useRef<HTMLDivElement>(null);
 
   // Focus moves into the dialog and back to where it was when it closes. On
-  // a host page it moves only when the page has nothing focused: a dialog
-  // must not take the text field someone is typing in.
+  // a host page it moves only from our own UI (which shows as its shadow
+  // host) or when nothing is focused: a dialog must not take the text field
+  // someone is typing in.
   useLayoutEffect(() => {
     const node = box.current;
     if (!node) return;
     const doc = node.ownerDocument;
-    const pageFocus = doc.activeElement;
-    if (!isExtensionDocument(doc) && pageFocus !== null && pageFocus !== doc.body) return;
+    const root = node.getRootNode();
+    const ours = [null, doc.body, root instanceof ShadowRoot ? root.host : null];
+    if (!isExtensionDocument(doc) && !ours.includes(doc.activeElement)) return;
     const previous = focusedIn(node);
     node.focus();
     return () => {
@@ -77,10 +77,18 @@ export function Modal({ label, mark, onClose, closeLabel, action, busy = false, 
     };
   }, []);
 
+  // A button that disables itself while it works drops the focus out of the
+  // dialog, and Escape and Tab with it: the box takes it.
+  useLayoutEffect(() => {
+    const node = box.current;
+    if (node && focusedIn(node)?.matches(":disabled")) node.focus();
+  });
+
   // Escape closes, and Tab cycles inside the dialog.
   const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "Escape" && !busy) {
+    if (event.key === "Escape") {
       event.stopPropagation();
+      event.preventDefault(); // or the browser closes the whole popup
       onClose();
       return;
     }
@@ -128,7 +136,7 @@ export function Modal({ label, mark, onClose, closeLabel, action, busy = false, 
   }, []);
 
   const dismiss = closeLabel ? (
-    <Button variant="ghost" className="text-muted-foreground" disabled={busy} onClick={onClose}>
+    <Button variant="ghost" className="text-muted-foreground" onClick={onClose}>
       {closeLabel}
     </Button>
   ) : null;
@@ -155,7 +163,6 @@ export function Modal({ label, mark, onClose, closeLabel, action, busy = false, 
             size="icon"
             aria-label="Close"
             className="-me-2 text-muted-foreground"
-            disabled={busy}
             onClick={onClose}
           >
             <svg

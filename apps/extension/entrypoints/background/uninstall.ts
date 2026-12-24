@@ -4,7 +4,8 @@
  * carries only anonymous context: version, browser, days installed, a coarse
  * plan tier, and the store listing for the page's reinstall button. Never a
  * uid or email: the page opens without consent, so anything identifying
- * would be a GDPR problem.
+ * would be a GDPR problem. Firefox asks the user before an extension may
+ * send even that anonymous context, so there only the listing goes along.
  *
  * Set again on every worker start: Firefox forgets the URL when its
  * background restarts, and the days-installed count goes stale. Browsers cap
@@ -35,12 +36,13 @@ async function refreshUninstallUrl(): Promise<void> {
     installedAt = Date.now();
     await browser.storage.local.set({ [INSTALLED_AT_KEY]: installedAt });
   }
-  const params = new URLSearchParams({
-    v: browser.runtime.getManifest().version,
-    b: import.meta.env.BROWSER,
-    d: String(Math.max(0, Math.floor((Date.now() - installedAt) / DAY_MS))),
-    p: planTier(stored["entitlements"]),
-  });
+  const params = new URLSearchParams();
+  if (import.meta.env.BROWSER !== "firefox") {
+    params.set("v", browser.runtime.getManifest().version);
+    params.set("b", import.meta.env.BROWSER);
+    params.set("d", String(Math.max(0, Math.floor((Date.now() - installedAt) / DAY_MS))));
+    params.set("p", planTier(stored["entitlements"]));
+  }
   if (siteConfig.urls.storeListing) params.set("s", siteConfig.urls.storeListing);
   await browser.runtime.setUninstallURL(`${HOSTING_URL}/uninstall?${params.toString()}`);
 }

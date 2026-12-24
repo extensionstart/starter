@@ -43,10 +43,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
-    "@types/node": "^22.20.5",
-    "eslint": "^10.12.0",
-    "globals": "^14.0.0",
-    "typescript": "^5.9.3"
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "typescript": "^6.0.3"
   },
   "files": [
     "index.js",
@@ -54,6 +54,6 @@
     "README.md"
   ],
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.13"
   }
 }

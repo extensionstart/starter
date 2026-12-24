@@ -34,18 +34,24 @@ beforeEach(() => {
 });
 
 const flow = () => googleWebAuthFlow({ clientId: "client-1.apps.googleusercontent.com" });
+const idToken = (nonce: string | null) => `header.${btoa(JSON.stringify({ nonce }))}.signature`;
 
 describe("googleWebAuthFlow", () => {
-  it("returns Google's tokens as a credential when the state matches", async () => {
+  it("returns Google's tokens as a credential when the state and the nonce match", async () => {
+    let token = "";
     redirect = (url) => {
-      const state = url.searchParams.get("state");
-      return `https://ext-id.chromiumapp.org/#state=${state}&id_token=id-1&access_token=at-1`;
+      token = idToken(url.searchParams.get("nonce"));
+      return `https://ext-id.chromiumapp.org/#state=${url.searchParams.get("state")}&id_token=${token}&access_token=at-1`;
     };
-    await expect(flow().getCredential()).resolves.toEqual({ idToken: "id-1", accessToken: "at-1" });
+    await expect(flow().getCredential()).resolves.toEqual({ idToken: token, accessToken: "at-1" });
   });
 
-  it("rejects a redirect whose state does not match", async () => {
-    redirect = () => "https://ext-id.chromiumapp.org/#state=forged&id_token=id-1";
+  it("rejects a redirect whose state, or whose token's nonce, is not the one it sent", async () => {
+    redirect = (url) =>
+      `https://ext-id.chromiumapp.org/#state=forged&id_token=${idToken(url.searchParams.get("nonce"))}`;
+    await expect(flow().getCredential()).rejects.toMatchObject({ code: "invalid-credential" });
+    redirect = (url) =>
+      `https://ext-id.chromiumapp.org/#state=${url.searchParams.get("state")}&id_token=${idToken("replayed")}`;
     await expect(flow().getCredential()).rejects.toMatchObject({ code: "invalid-credential" });
   });
 

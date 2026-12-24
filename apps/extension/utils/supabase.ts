@@ -16,6 +16,9 @@
  * - PKCE: sign-in runs through chrome.identity.launchWebAuthFlow and
  *   exchanges the code with the verifier this storage kept.
  * - detectSessionInUrl is off: a worker has no page URL.
+ * - Realtime's heartbeat runs every 40 seconds, past Chrome's 30-second idle
+ *   limit. The default, 25, would keep the worker up and one of the project's
+ *   Realtime connections taken for as long as the browser runs.
  */
 import { createClient } from "@supabase/supabase-js";
 
@@ -73,4 +76,5 @@ export const supabase = createClient(url || "https://placeholder.supabase.co", a
     detectSessionInUrl: false,
     flowType: "pkce",
   },
+  realtime: { heartbeatIntervalMs: 40_000 },
 });

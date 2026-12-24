@@ -15,6 +15,9 @@ interface BillingApi {
   idToken: string;
 }
 
+/** Chrome stops a worker whose fetch waits 30 seconds, and the click behind it would never get an answer. */
+const TIMEOUT_MS = 20_000;
+
 /** POSTs with the user's token. `payload` is `{}` when the response has no JSON body. */
 async function post<T>(api: BillingApi, path: string, body?: unknown) {
   const response = await fetch(`${api.apiUrl}${path}`, {
@@ -24,6 +27,7 @@ async function post<T>(api: BillingApi, path: string, body?: unknown) {
       "Content-Type": "application/json",
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const payload = (await response.json().catch(() => ({}))) as Partial<T> & { error?: string };
   return { response, payload };
@@ -85,7 +89,7 @@ export async function consumeCredits(
  * dropped.
  */
 export async function fetchPrices(apiUrl: string): Promise<CatalogPrice[]> {
-  const response = await fetch(`${apiUrl}/billing/prices`);
+  const response = await fetch(`${apiUrl}/billing/prices`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   const payload = (await response.json().catch(() => ({}))) as { prices?: unknown; error?: string };
   if (!response.ok) throw new Error(payload.error ?? `prices request failed (${response.status})`);
   if (!Array.isArray(payload.prices)) throw new Error("prices response has no prices");

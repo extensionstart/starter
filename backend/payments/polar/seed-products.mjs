@@ -30,7 +30,7 @@ async function polar(path, body) {
     method: body ? "POST" : "GET",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Polar-Version": "2026-10",
+      "Polar-Version": "2026-10", // the backend's API_VERSION (billing/polar.ts)
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),

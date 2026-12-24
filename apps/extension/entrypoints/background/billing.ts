@@ -22,14 +22,28 @@ async function billingApi() {
   return { apiUrl: API_URL, idToken: token };
 }
 
+/**
+ * Waits for the payment, 15 minutes at most: Chrome stops a worker after 30
+ * idle seconds, and paying takes longer. Any extension API call starts the 30
+ * seconds again. So an open side panel or web page shows the new plan by itself.
+ */
+async function awaitPayment(): Promise<void> {
+  for (let i = 0; i < 36; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 25_000));
+    await browser.runtime.getPlatformInfo();
+  }
+}
+
 // The provider's page opens in a tab of its own and returns to the hosted
 // /success, /cancel or /portal page, which the user closes.
 onMessage("billingCheckout", async ({ lookupKey }) => {
   await browser.tabs.create({ url: await createCheckoutSession(await billingApi(), lookupKey) });
+  void awaitPayment();
 });
 
 onMessage("billingPortal", async () => {
   await browser.tabs.create({ url: await createPortalSession(await billingApi()) });
+  void awaitPayment();
 });
 
 /**
@@ -39,8 +53,9 @@ onMessage("billingPortal", async () => {
  *
  * A failed request is sent once more with the same idempotency key: if the
  * first one committed before its answer was lost, the server replays that
- * outcome, so a use is neither denied nor charged twice. With no backend reachable the
- * use is denied, never queued: a queue would be free usage.
+ * outcome, so a use is neither denied nor charged twice. With no backend
+ * reachable the balance is null, and the feature's caller gets an error. The
+ * use is never queued: a queue would be free usage.
  */
 export async function consumeFeatureCredits(
   feature: string,
@@ -63,7 +78,7 @@ export async function consumeFeatureCredits(
     }
     return { ok: result.ok, balance: result.balance };
   } catch (error) {
-    console.warn("[billing] credits consume failed, so the use is denied:", error);
+    console.warn("[billing] credits consume failed, so the feature does not run:", error);
     return { ok: false, balance: null };
   }
 }

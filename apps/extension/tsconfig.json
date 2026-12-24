@@ -3,6 +3,7 @@
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
+    "types": ["chrome"],
     "noEmit": true,
     "paths": {
       // `paths` does not merge across extends, so WXT's aliases

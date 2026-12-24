@@ -9,7 +9,7 @@ import { cn } from "../lib/cn";
 const badgeVariants = cva("inline-flex items-center gap-1 rounded-full border px-2 py-px text-xs font-medium", {
   variants: {
     variant: {
-      default: "border-border bg-muted text-muted-foreground",
+      default: "border-border bg-muted text-foreground",
       success: "border-success-foreground/20 bg-success text-success-foreground",
       warning: "border-warning-foreground/20 bg-warning text-warning-foreground",
     },

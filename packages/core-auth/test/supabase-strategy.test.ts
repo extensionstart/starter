@@ -4,7 +4,7 @@
  * is needed) and a stubbed chrome.identity.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import type { SupabaseClient, User, UserIdentity } from "@supabase/supabase-js";
 import { createSupabaseAuthStrategy, toAuthUserFromSupabase } from "../src/supabase/strategy";
 import { confirmPasswordReset, signUpWithEmail } from "../src/supabase/email";
 
@@ -122,6 +122,45 @@ describe("createSupabaseAuthStrategy", () => {
     expect(user.uid).toBe("uid-existing");
   });
 
+  it("a No on Google's consent screen is `cancelled`, not an error", async () => {
+    launch.mockReturnValueOnce("https://ext.chromiumapp.org/?error=access_denied&error_description=");
+    await expect(createSupabaseAuthStrategy(makeClient(baseAuth(null))).signIn()).rejects.toMatchObject({
+      code: "cancelled",
+    });
+  });
+
+  it("offline, an expired session keeps its user, and signing out still works", async () => {
+    const auth = baseAuth(null);
+    let emit: (event: string, session: null) => void = () => undefined;
+    auth["onAuthStateChange"] = vi.fn((callback) => {
+      emit = callback;
+      return { data: { subscription: { unsubscribe: () => undefined } } };
+    });
+    const strategy = createSupabaseAuthStrategy(makeClient(auth));
+    const seen: Array<string | null> = [];
+    strategy.onAuthStateChanged((user) => seen.push(user?.uid ?? null));
+    const start = async () => {
+      emit("INITIAL_SESSION", null);
+      await vi.waitFor(() => expect(auth.getSession).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+
+    const offline = { data: { session: null }, error: new TypeError("Failed to fetch") };
+    auth["getSession"] = vi.fn(async () => offline);
+    await start();
+    expect(seen).toEqual([]);
+
+    auth["signOut"] = vi.fn(async () => offline);
+    await strategy.signOut();
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" });
+    emit("SIGNED_OUT", null);
+    expect(seen).toEqual([null]);
+
+    auth["getSession"] = vi.fn(async () => ok({ session: null }));
+    await start();
+    expect(seen, "no session at all is signed out").toEqual([null, null]);
+  });
+
   it("getToken reads the session token and force-refreshes on demand", async () => {
     const auth = baseAuth(session(supaUser(), "jwt-current"));
     const strategy = createSupabaseAuthStrategy(makeClient(auth));
@@ -144,7 +183,24 @@ describe("email flows", () => {
 
     expect(auth.updateUser).toHaveBeenCalledWith({ email: "a@b.test", password: "pw123456" });
     expect(auth.signUp).not.toHaveBeenCalled();
-    expect(user.uid).toBe("uid-anon");
+    expect(user?.uid).toBe("uid-anon");
+  });
+
+  it("signs nobody in until the address is confirmed, a guest included; a taken address says so", async () => {
+    const signUp = (answer: object, current: User | null = null) => {
+      const auth = baseAuth(current && session(current));
+      auth[current ? "updateUser" : "signUp"] = vi.fn(async () => ok(answer));
+      return signUpWithEmail(makeClient(auth), "a@b.test", "pw123456");
+    };
+    const user = supaUser({ identities: [{ id: "1" } as UserIdentity] });
+    const guest = supaUser({ email: "", is_anonymous: true });
+
+    await expect(signUp({ user, session: null })).resolves.toBeNull();
+    await expect(signUp({ user: guest }, guest)).resolves.toBeNull();
+    await expect(signUp({ user, session: session(user) })).resolves.toMatchObject({ uid: "uid-1" });
+    await expect(signUp({ user: supaUser({ identities: [] }), session: null })).rejects.toMatchObject({
+      code: "email-in-use",
+    });
   });
 });
 

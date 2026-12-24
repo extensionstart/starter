@@ -13,6 +13,9 @@
  * - Portals: an overlay portaled to document.body leaves the shadow root and
  *   its styles. `render(container)` gets the wrapper: pass it as the
  *   `container` of a Toaster or overlay.
+ * - Clicks: the page's scripts can reach into this shadow root, so only a
+ *   click the user made gets through. Without that, any page could press your
+ *   buttons and spend the user's free uses or credits.
  */
 import "~/assets/shadow-host.css";
 import type { ReactNode } from "react";
@@ -68,7 +71,11 @@ export async function mountShadowUi(
     position: "inline", // the host positions itself: assets/shadow-host.css
     anchor: options.anchor ?? "body",
     append: options.append ?? "last",
-    onMount: (container, _shadow, shadowHost) => {
+    onMount: (container, shadow, shadowHost) => {
+      const usersOnly = (event: Event) => {
+        if (!event.isTrusted) event.stopImmediatePropagation();
+      };
+      shadow.addEventListener("click", usersOnly, { capture: true });
       promoteToTopLayer(shadowHost);
       const wrapper = document.createElement("div");
       wrapper.style.fontSize = "16px"; // rem/em base, independent of the host

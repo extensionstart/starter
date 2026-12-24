@@ -7,8 +7,8 @@
  * through the ports below. Each stack's entry file wires them to its own
  * auth and storage, and adds the routes only that stack serves.
  */
-import { Hono, type Context } from "npm:hono@4.13.13";
-import { cors } from "npm:hono@4.13.13/cors";
+import { Hono, type Context } from "npm:hono@4.13.27";
+import { cors } from "npm:hono@4.13.27/cors";
 import { cachedPrices, sortCatalog } from "./catalog.ts";
 import { parseConsumeBody, type ConsumeRequest } from "./credits.ts";
 import { isPaidStatus, processWebhookResult } from "./entitlements.ts";
@@ -133,6 +133,8 @@ export function createApi(ports: ApiPorts, basePath = "/") {
     }
 
     const existing = await store.get(caller.uid);
+    // As the platform's proxy passes it on. A client can send its own, so it is a hint and proves nothing.
+    const ip = c.req.header("X-Forwarded-For")?.split(",")[0]?.trim();
     const { url } = await billing().createCheckout({
       uid: caller.uid,
       lookupKey,
@@ -141,6 +143,7 @@ export function createApi(ports: ApiPorts, basePath = "/") {
       // The adapter refuses a second subscription (a 409).
       hasPaidPlan: isPaidStatus(existing?.status ?? null),
       ...(caller.email !== undefined ? { email: caller.email } : {}),
+      ...(ip ? { ip } : {}),
       ...(existing?.customerId != null ? { customerId: existing.customerId } : {}),
     });
     return c.json({ url });

@@ -7,7 +7,7 @@
  * Google client id). The step ends on a checklist of only the console
  * steps still open, each linked to its screen.
  *
- * CLI behavior this file works around (firebase-tools 15):
+ * CLI behavior this file works around (firebase-tools 15 and 16):
  *   - spinner lines can come before the `--json` payload, so parseCliJson
  *     starts at the first "{"
  *   - `login:list` still reports a user whose tokens have expired; the next
@@ -295,7 +295,7 @@ export function buildChecklist(projectId, opts = {}, c = PLAIN) {
 
 /**
  * What a `firestore:databases:create` failure means, so the step can act
- * on it (firebase-tools 15):
+ * on it (firebase-tools 15 and 16):
  *   - 403 "Cloud Firestore API has not been used in project … or it is
  *     disabled": a new project starts with the API off, and no CLI command
  *     turns it on

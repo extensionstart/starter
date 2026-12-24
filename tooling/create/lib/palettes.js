@@ -3,10 +3,10 @@
  * is one CSS file in packages/ui/palettes/, imported on the first lines of
  * the extension's assets/tailwind.css and the website's global.css, and
  * choosing one rewrites those imports. The pages outside that build (the
- * hosted pages' page.css and the uninstall page, their Supabase copies in
- * return-pages.ts, the store asset templates) mark each palette color with
- * its token instead, `--eyebrow: #dd2c00; /* palette: accent-800 *\/`, and
- * choosing a palette rewrites the marked values from the palette file.
+ * hosted pages' page.css and the uninstall page, the store asset templates)
+ * mark each palette color with its token instead,
+ * `--eyebrow: #dd2c00; /* palette: accent-800 *\/`, and choosing a palette
+ * rewrites the marked values from the palette file.
  * guards/palettes.test.js checks every palette's contrast, and that the
  * marked pages match the palette the extension imports.
  */
@@ -33,17 +33,13 @@ export const PALETTE_FILES = ["apps/extension/assets/tailwind.css", "apps/site/s
 
 /**
  * Repo-relative files with marked palette colors. page.css styles the pages
- * Firebase Hosting serves, the uninstall page adds its own colors, and
- * return-pages.ts holds the Supabase function's generated copies of the
- * return pages as JSON strings, page.css inlined. A clone has the ones its
- * modules own.
- * @type {Array<{ path: string, embedded?: boolean }>}
+ * Firebase Hosting serves, and the uninstall page adds its own colors. A
+ * clone has the ones its modules own.
  */
 export const PALETTE_PAGES = [
-  { path: "backend/firebase-hosting/public/page.css" },
-  { path: "backend/firebase-hosting/public/uninstall.html" },
-  { path: "backend/supabase/functions/api/return-pages.ts", embedded: true },
-  { path: "apps/extension/store-assets/templates/store.css" },
+  "backend/firebase-hosting/public/page.css",
+  "backend/firebase-hosting/public/uninstall.html",
+  "apps/extension/store-assets/templates/store.css",
 ];
 
 const IMPORT = /^(@import\s+"[^"\n]*\/palettes\/)([a-z0-9-]+)(\.css";)/m;
@@ -262,20 +258,5 @@ export function recolor(source, themes) {
     }
     return `${property}${value}${mark}`;
   });
-  return { output, changed: output !== source };
-}
-
-/**
- * recolor() for a module of generated pages: each `  name: "<html>",` line
- * of backend/supabase/functions/api/return-pages.ts is a JSON string.
- * @param {string} source
- * @param {Themes} themes
- * @returns {{ output: string, changed: boolean }}
- */
-export function recolorEmbedded(source, themes) {
-  const output = source.replace(
-    /^(\s+[a-z]+: )(".*"),$/gm,
-    (_line, key, json) => `${key}${JSON.stringify(recolor(JSON.parse(json), themes).output)},`,
-  );
   return { output, changed: output !== source };
 }

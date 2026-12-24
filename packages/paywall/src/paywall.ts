@@ -62,7 +62,8 @@ export interface Paywall {
   /**
    * Checks, counts, and (for a credit feature) consumes on the server, in one
    * call, before the feature runs. `wall` is the wall to show, if any; it can
-   * come with an allowed verdict (the use that spent the allowance).
+   * come with an allowed verdict (the use that spent the allowance). Rejects
+   * when a credit feature cannot reach the server.
    */
   access(feature: string): Promise<AccessOutcome>;
   /** Re-evaluates the prompt on browser start, since day thresholds and trial ends pass while the browser is closed. */
@@ -87,6 +88,8 @@ const NOBODY: Identity = { signedIn: false, paid: false, credits: null, creditsA
 export function definePaywall(config: PaywallConfig, options: PaywallOptions = {}): Paywall {
   const resolved: ResolvedConfig = resolveConfig(config);
   const enabled = options.enabled !== false;
+  // Switched off, a credit feature must not ask for a balance either.
+  if (!enabled) for (const feature of Object.values(resolved.features)) feature.kind = "free";
   const now = options.now ?? Date.now;
   const getIdentity = options.getIdentity ?? (() => NOBODY);
 
@@ -97,8 +100,18 @@ export function definePaywall(config: PaywallConfig, options: PaywallOptions = {
     defaults: { installedAt: 0, ...EMPTY_STATE },
   });
 
+  // A no-card trial starts at install, or for older installs with the update
+  // that adds it: `trialStartedAt` is null while the config has none. States
+  // stored before this field existed count from the install.
+  const hasTrial = resolved.trial !== null && !resolved.trial.card;
   const ready = store.ready.then(async () => {
-    if (store.get().installedAt === 0) await store.set({ installedAt: now() });
+    const state = store.get();
+    const installedAt = state.installedAt || now();
+    const since = state.trialStartedAt === null ? now() : (state.trialStartedAt ?? installedAt);
+    const trialStartedAt = hasTrial ? since : (state.trialStartedAt ?? null);
+    if (installedAt !== state.installedAt || trialStartedAt !== state.trialStartedAt) {
+      await store.set({ installedAt, trialStartedAt });
+    }
   });
 
   const identityOrPro = async (): Promise<Identity> =>
@@ -130,9 +143,8 @@ export function definePaywall(config: PaywallConfig, options: PaywallOptions = {
           // wall follows it (the same rule as a spent allowance).
           return { verdict: { allowed: true, remaining: consumed.balance, resetsAt: null }, wall: fresh?.wall ?? null };
         }
-        if (fresh === null) {
-          return { verdict: { allowed: false, reason: "offline", remaining: null, resetsAt: null }, wall: null };
-        }
+        // No wall explains this one: the caller's error message does.
+        if (fresh === null) throw new Error("The credits could not be spent: the server did not answer");
         return { verdict: fresh.verdict, wall: fresh.wall };
       }
       return { verdict: result.verdict, wall: result.wall };
@@ -179,7 +191,7 @@ export function definePaywall(config: PaywallConfig, options: PaywallOptions = {
 
     async reset() {
       await ready;
-      await store.set({ installedAt: now(), ...EMPTY_STATE });
+      await store.set({ installedAt: now(), trialStartedAt: hasTrial ? now() : null, ...EMPTY_STATE });
     },
   };
 }

@@ -40,9 +40,9 @@ const { say, kv, ok, warn, step } = createOutput();
 
 /**
  * The steps that also run alone. Each writes only config files (the
- * Firebase config, .firebaserc, the gitignored .env files, the public key),
- * so none needs the questions, the prune or a clean tree, and each is safe
- * to rerun on a configured clone.
+ * Firebase config, .firebaserc, the .env files, the public key), so none
+ * needs the questions, the prune or a clean tree, and each is safe to rerun
+ * on a configured clone.
  */
 const STANDALONE_STEPS = [
   { flag: "firebase", run: runFirebaseSetup },

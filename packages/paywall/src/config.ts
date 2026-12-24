@@ -58,6 +58,11 @@ export interface PromptConfig {
   cooldown?: string;
 }
 
+/** paywall.config.ts registers your feature ids here, so a typo in useFeature or a badge fails to compile. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by declaration merging
+export interface Register {}
+export type FeatureId = Register extends { featureId: infer Id extends string } ? Id : string;
+
 export interface PaywallConfig<Id extends string = string> {
   features: Record<Id, FeatureRule>;
   /** @default false (no trial) */

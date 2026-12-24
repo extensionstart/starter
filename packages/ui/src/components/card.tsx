@@ -11,8 +11,8 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 /** M3 title medium: 16/24, medium weight. */
-function CardTitle({ className, ...props }: React.ComponentProps<"h3">) {
-  return <h3 className={cn("text-base leading-6 font-medium", className)} {...props} />;
+function CardTitle({ className, ...props }: React.ComponentProps<"h2">) {
+  return <h2 className={cn("text-base leading-6 font-medium", className)} {...props} />;
 }
 
 /** Body medium in muted-foreground. */

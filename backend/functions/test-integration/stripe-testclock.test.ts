@@ -105,9 +105,8 @@ describe.skipIf(!KEY)("Stripe test-clock lifecycle", () => {
   }, 180_000);
 
   it("cancel at period end → still paid, cancel-pending", async () => {
-    const subscription = await stripe.subscriptions.update(subscriptionId, {
-      cancel_at_period_end: true,
-    });
+    // What the customer portal does: a date in cancel_at, cancel_at_period_end stays false.
+    const subscription = await stripe.subscriptions.update(subscriptionId, { cancel_at: "min_period_end" });
     applySubscriptionEvent("customer.subscription.updated", subscription);
 
     expect(doc).toMatchObject({ paid: true, status: "active", cancelAtPeriodEnd: true });

@@ -1,12 +1,12 @@
 /**
- * The Node the kit needs. astro 7 (the site template) and firebase-admin 14
- * (the Firebase backend) require 22.12, which the root package.json and
- * .nvmrc pin. The wizard checks first, so anyone on an older Node hears it
- * before an install or a deploy fails halfway.
+ * The oldest Node the kit runs on, the same as "engines" in the root
+ * package.json: ESLint 10 requires 22.13. (.nvmrc names the one to install.)
+ * The wizard checks first, so anyone on an older Node hears it before an
+ * install or a deploy fails halfway.
  */
 import process from "node:process";
 
-export const REQUIRED_NODE = "22.12.0";
+export const REQUIRED_NODE = "22.13.0";
 
 /**
  * @param {string} [version] a Node version, process.versions.node by default

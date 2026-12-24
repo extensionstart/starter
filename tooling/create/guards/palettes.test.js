@@ -17,7 +17,6 @@ import {
   paletteFile,
   readThemes,
   recolor,
-  recolorEmbedded,
   resolveColor,
   stackThemes,
 } from "../lib/palettes.js";
@@ -41,17 +40,21 @@ function contrast(x, y) {
 const PAIRS = /** @type {const} */ ([
   ["foreground", "background", 4.5],
   ["foreground", "card", 4.5],
+  ["foreground", "muted", 4.5],
   ["muted-foreground", "background", 4.5],
   ["muted-foreground", "card", 4.5],
   ["primary", "background", 4.5],
   ["primary", "card", 4.5],
   ["brand-foreground", "brand", 4.5],
   ["secondary-foreground", "secondary", 4.5],
+  ["muted-foreground", "secondary", 4.5],
   ["destructive", "background", 4.5],
   ["input", "background", 3],
-  // The pages with marked colors: eyebrows and links.
+  // The pages with marked colors: eyebrows, links and small print.
   ["accent-800", "neutral-50", 4.5, "light"],
   ["accent-400", "neutral-950", 4.5, "dark"],
+  ["neutral-500", "neutral-50", 4.5, "light"],
+  ["neutral-400", "neutral-950", 4.5, "dark"],
 ]);
 
 // Every palette in the folder, your own included, under the kit's
@@ -87,16 +90,16 @@ const currentPalette = detectPalette(readFileSync(join(ROOT, PALETTE_FILES[0]), 
 test("the pages with marked colors match the palette the extension imports", () => {
   assert.ok(currentPalette !== null);
   const themes = readThemes(readFileSync(join(ROOT, paletteFile(currentPalette)), "utf8"));
-  const pages = PALETTE_PAGES.filter((page) => existsSync(join(ROOT, page.path)));
+  const pages = PALETTE_PAGES.filter((page) => existsSync(join(ROOT, page)));
   assert.ok(pages.length > 0, "the kit ships pages with marked colors");
   for (const page of pages) {
-    const source = readFileSync(join(ROOT, page.path), "utf8");
-    assert.ok(source.includes("/* palette"), `${page.path} has no marked colors`);
-    const { changed } = (page.embedded ? recolorEmbedded : recolor)(source, themes);
+    const source = readFileSync(join(ROOT, page), "utf8");
+    assert.ok(source.includes("/* palette"), `${page} has no marked colors`);
+    const { changed } = recolor(source, themes);
     assert.equal(
       changed,
       false,
-      `${page.path} has colors from another palette: rerun the wizard with --palette ${currentPalette}`,
+      `${page} has colors from another palette: rerun the wizard with --palette ${currentPalette}`,
     );
   }
 });

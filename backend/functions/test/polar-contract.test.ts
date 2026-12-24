@@ -6,6 +6,7 @@
  * endpoints.
  */
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createPolarAdapter, type PolarConfig } from "../src/billing/polar.js";
 import { WebhookVerificationError } from "../src/billing/types.js";
@@ -188,6 +189,11 @@ describe("Polar adapter specifics", () => {
     expect(lastCheckout?.["allow_trial"]).toBe(false);
   });
 
+  it("checkout passes on the buyer's address, or Polar would take the server's country for theirs", async () => {
+    await adapter.createCheckout({ uid: "u1", lookupKey: "premium_monthly", ip: "203.0.113.7" });
+    expect(lastCheckout?.["customer_ip_address"]).toBe("203.0.113.7");
+  });
+
   it("a tampered payload, or a signed one that is not an event, fails verification", async () => {
     const rawBody = JSON.stringify(encodePolar({ kind: "refund", uid: "u1", eventId: "e1", at: 1_700_000_000_000 }));
     const headers: Record<string, string> = {
@@ -318,6 +324,19 @@ describe("Polar adapter specifics", () => {
 });
 
 describe("Polar adapter catalog", () => {
+  it("the seed calls the API version the adapter calls", async () => {
+    let version: string | null = null;
+    const adapter = makeAdapter({
+      fetchImpl: (url, init) => {
+        version = new Headers(init?.headers).get("Polar-Version");
+        return fakeFetch(url, init);
+      },
+    });
+    await adapter.listPrices();
+    const seed = readFileSync(new URL("../../payments/polar/seed-products.mjs", import.meta.url), "utf8");
+    expect(seed).toContain(`"Polar-Version": "${version}"`);
+  });
+
   it("reads every page of the catalog, for the price list and for checkout", async () => {
     const requested: string[] = [];
     const pagedFetch: typeof fakeFetch = (url, init) => {

@@ -8,7 +8,7 @@ path), and row security keeps every purchasable field out of client reach.
 ## Layout
 
 - `functions/api/`: the Edge Function. `app.ts` wires the routes to
-  Supabase and adds the checkout return pages (a factory: `index.ts`, which
+  Supabase and adds the return pages (a factory: `index.ts`, which
   starts the function, passes it the client and the secrets); `store.ts`
   implements the EntitlementStore and ClaimsWriter ports on Postgres and
   auth admin, and pins the one npm package the function names by hand
@@ -16,21 +16,21 @@ path), and row security keeps every purchasable field out of client reach.
 - `functions/api/core/`: the routes both backends serve (`routes.ts`, a
   Hono app over small ports: token check, entitlement store, credit spend,
   usage, sign-out), and the billing and gate modules with the payment
-  providers; `functions/api/return-pages.ts` holds the checkout return pages.
-- `tests/`: the routes on this stack's wiring, the store against an
-  in-memory client that follows the migrations' compare-and-swap rules, and
-  the gateway's signature check. Run `DENO_NO_PACKAGE_JSON=1 deno test
+  providers.
+- `tests/`: the routes on this stack's wiring, the store and the
+  migrations, on a Postgres that runs in memory (PGlite), and the gateway's
+  signature check. Run `DENO_NO_PACKAGE_JSON=1 deno test --allow-read
   backend/supabase/tests` from the repo root (CI runs it). They sit outside
   `functions/api/`, so a deploy never uploads them.
-- `migrations/`: the schema, row security, and the RPCs
+- `migrations/`: the schema, who may read what (grants and row security),
+  and the RPCs
   (`apply_webhook_event` commits a webhook event's writes with its dedupe
   marker, `apply_customer_txn` is the compare-and-swap writer, and
   `increment_usage` adds to the usage counters).
 <!-- module:backend-firebase:start -->
 
-While the Firebase backend ships too, `functions/api/core/` and
-`return-pages.ts` are GENERATED: `scripts/sync-core.mjs` copies them from
-`backend/functions/src` and `backend/firebase-hosting/public` (`--check`
+While the Firebase backend ships too, `functions/api/core/` is GENERATED:
+`scripts/sync-core.mjs` copies it from `backend/functions/src` (`--check`
 runs in CI), pinning `hono` and `stripe` to the versions in
 `backend/functions/package-lock.json`. Edit the originals, then run
 `node scripts/sync-core.mjs` here; the routes are tested there once,
@@ -64,9 +64,10 @@ the function calls the RPCs they add.
 
 Secrets apply to the next request; no redeploy. Checkout returns to pages
 the function serves itself (`…/functions/v1/api/return/success`,
-`/return/cancel`, `/return/portal`); set BILLING_SUCCESS_URL,
-BILLING_CANCEL_URL, or BILLING_PORTAL_RETURN_URL to send users to your own
-site instead. The API base URL is
+`/return/cancel`, `/return/portal`), a line of plain text each: on its own
+domain Supabase shows a function's HTML as source. Set BILLING_SUCCESS_URL,
+BILLING_CANCEL_URL, or BILLING_PORTAL_RETURN_URL to send users to pages on
+your own site instead. The API base URL is
 `https://<project-ref>.supabase.co/functions/v1/api`: set it as
 `WXT_API_URL` in the extension env. Point the Stripe webhook at
 `…/functions/v1/api/billing/webhook` with the events in
@@ -86,8 +87,11 @@ The extension's Supabase client lives in `apps/extension/utils/supabase.ts`
 `chrome.identity.launchWebAuthFlow` against this project's authorize
 endpoint, anonymous-first linking with uid preserved, the kit's typed
 errors). Dashboard prerequisites: enable the Google provider, enable
-anonymous sign-ins and manual linking, and add the extension's
-`chrome.identity.getRedirectURL()` to the redirect allowlist.
+anonymous sign-ins and manual linking, leave "Confirm email" on, add the
+extension's `chrome.identity.getRedirectURL()` to the redirect allowlist,
+set the Site URL to `…/functions/v1/api/return/confirmed` (where a
+confirmation link ends), and connect your own email service: the built-in
+one writes only to members of your Supabase team.
 
 ## Extension build
 

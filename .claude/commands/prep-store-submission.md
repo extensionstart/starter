@@ -19,7 +19,7 @@ and report a pass/fail checklist at the end.
    zips never carry the manifest `key` (a new store item rejects it); unpacked builds keep
    it.
 3. **Remote-code audit** (the Chrome Web Store bans remotely hosted code in MV3):
-   `pnpm audit:remote-code` scans every build in `.output/`. It must pass clean. Remote
+   `pnpm audit:remote-code` scans every store build in `.output/`. It must pass clean. Remote
    *data* (broadcasts) is fine; remote *code* or obfuscation is not.
 4. **Store assets:** from the root,
    `pnpm build && pnpm store-assets:capture && pnpm store-assets` (`pnpm build` also builds
@@ -112,7 +112,7 @@ succeeds (a first submission skips it).
 ## Release pipeline
 
 ```
-1. git tag v1.0.1 && git push --tags
+1. git tag v1.0.1 && git push origin v1.0.1
      → .github/workflows/release.yml
          checks   the full CI workflow (ci.yml), e2e included
          package  wxt zip (chrome/firefox/edge) · remote-code audit
@@ -128,7 +128,10 @@ plan. (GitHub offers required reviewers on environments only for public reposito
 below Enterprise, so the kit does not rely on them.)
 
 After the one-time setup below, a release is: bump `version` in
-`apps/extension/wxt.config.ts`, tag, push, then run "Publish to stores" with the tag.
+`apps/extension/wxt.config.ts`, tag, push that one tag (`--tags` also sends the starter's,
+and GitHub starts no run for more than three at once), then run "Publish to stores" with
+the tag. The zips are built from the committed `apps/extension/.env`: it holds only public
+settings, and the run stops when it is not in the repository.
 
 | What | Where |
 | --- | --- |
@@ -138,27 +141,24 @@ After the one-time setup below, a release is: bump `version` in
 | Release notes | `apps/extension/scripts/release-notes.mjs`: the commits since the previous tag |
 
 Credential names are `publish-browser-extension`'s own env vars. Locally, export them
-(or `pnpm --filter @extensionstart/extension exec publish-extension init` writes a
-gitignored `.env`); in CI they are GitHub secrets. A store with none of its secrets set
+(or `pnpm --filter @extensionstart/extension exec publish-extension init` writes them to
+the gitignored `.env.submit`, which `pnpm submit` reads); in CI they are GitHub secrets. A store with none of its secrets set
 is skipped, so Chrome-only on day one is fine.
 
 ### Chrome Web Store (one-time)
 
 - A developer account ($5), and the item created once by hand: the first upload cannot
   go through the API (upload any `pnpm zip` output as a draft to get an item ID).
-- Use **API v2** (service account); v1.1 stops working 2026-10-15. Dev console →
+- The upload uses the store's API v2 with a service account. Dev console →
   Account → note the **Publisher ID**; follow https://developer.chrome.com/docs/webstore/using-api
   (Cloud project, enable the Chrome Web Store API, service account + JSON key, grant it
   access under Account → API access).
 - Secrets: `CHROME_EXTENSION_ID`, `CHROME_PUBLISHER_ID`,
-  `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL`, `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`. Legacy
-  v1.1 only: `CHROME_CLIENT_ID`, `CHROME_CLIENT_SECRET`, `CHROME_REFRESH_TOKEN` and the
-  repo variable `CHROME_API_VERSION=v1.1`.
-- Staged rollout: `publish-to-stores.yml` submits with the repo variable
-  `CHROME_DEPLOY_PERCENTAGE` (default 10), then ramp with
+  `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL`, `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`.
+- An update goes to every user. Above 10,000 users the store also allows a staged
+  rollout: set the repo variable `CHROME_DEPLOY_PERCENTAGE` to `10`, then ramp with
   `pnpm --filter @extensionstart/extension exec publish-extension set-deploy-percentage --chrome-deploy-percentage 50`.
-  CWS offers partial rollout only to items with more than 10,000 users: below that, set
-  the variable to `100` or the publish is rejected. To upload without publishing, set
+  Below 10,000 users the store rejects a publish that sets it. To upload without publishing, set
   `CHROME_PUBLISH_TYPE=STAGED_PUBLISH` in the workflow.
 
 ### Firefox Add-ons (one-time)
@@ -184,6 +184,6 @@ is skipped, so Chrome-only on day one is fine.
 ### GitHub settings (one-time)
 
 - **Secrets** (Settings → Secrets and variables → Actions): the store secrets above.
-- **Variables** (optional): `CHROME_DEPLOY_PERCENTAGE`, `CHROME_API_VERSION`.
+- **Variables** (optional): `CHROME_DEPLOY_PERCENTAGE`.
 - Nothing else: the store upload runs only when someone with write access to the repo
   starts "Publish to stores".

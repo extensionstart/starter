@@ -21,7 +21,7 @@ function productIsActive(product: string | Stripe.Product | Stripe.DeletedProduc
 
 /** `fetchImpl` points the SDK at a fake API in tests; production uses the global fetch. */
 export function createStripeGateway(secretKey: string, webhookSecret: string, fetchImpl?: typeof fetch): StripeGateway {
-  const stripe = new Stripe(secretKey, { httpClient: Stripe.createFetchHttpClient(fetchImpl) });
+  const stripe = new Stripe(secretKey, { timeout: 10_000, httpClient: Stripe.createFetchHttpClient(fetchImpl) });
 
   return {
     async findPriceByLookupKey(lookupKey) {
@@ -35,7 +35,11 @@ export function createStripeGateway(secretKey: string, webhookSecret: string, fe
       if (!price || !productIsActive(price.product)) return null;
       // The metadata carries the credit amounts (`credits`, `monthly_credits`).
       // You set them in Stripe, so no client can influence them.
-      return { id: price.id, type: price.type, metadata: price.metadata };
+      return {
+        id: price.id,
+        type: price.type === "recurring" ? "recurring" : "one_time",
+        metadata: price.metadata,
+      };
     },
 
     async listPrices() {
@@ -66,6 +70,10 @@ export function createStripeGateway(secretKey: string, webhookSecret: string, fe
         automatic_tax: { enabled: params.automaticTax },
         metadata: params.metadata,
         ...(params.customerId !== undefined ? { customer: params.customerId } : {}),
+        // Stripe refuses to tax a known customer without an address, unless checkout may save the one it asks for.
+        ...(params.customerId !== undefined && params.automaticTax
+          ? { customer_update: { address: "auto" as const } }
+          : {}),
         ...(params.customerEmail !== undefined ? { customer_email: params.customerEmail } : {}),
         ...(params.customerCreation !== undefined ? { customer_creation: params.customerCreation } : {}),
         ...(params.paymentMethodCollection !== undefined

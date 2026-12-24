@@ -10,17 +10,19 @@
 // The function's one hand-pinned npm package: supabase-js at the version
 // pnpm-lock.yaml resolves for the workspace, so a deploy never pulls a newer
 // one. app.ts and the tests take the client type from here.
-import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.112.4";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.1";
 import { hydrateDoc, type ClaimsWriter, type EntitlementDoc, type EntitlementStore } from "./core/types.ts";
 
 export type { SupabaseClient };
 
 export function createServiceClient(): SupabaseClient {
   const url = Deno.env.get("SUPABASE_URL");
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  // A project's secret keys by name, or on an older project its one legacy key.
+  const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}") as Record<string, string>;
+  const key = secretKeys["default"] ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) {
-    // Supabase sets both on every deployed function; a local run needs them in the environment.
-    throw new Error("[api] SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set");
+    // Supabase sets them on every deployed function; a local run needs them in the environment.
+    throw new Error("[api] SUPABASE_URL or SUPABASE_SECRET_KEYS is not set");
   }
   return createClient(url, key, { auth: { persistSession: false } });
 }
@@ -92,6 +94,7 @@ export function createSupabaseClaimsWriter(supabase: SupabaseClient): ClaimsWrit
     // JWT on the next token refresh.
     async setPaid(uid, paid) {
       const { data, error } = await supabase.auth.admin.getUserById(uid);
+      if (error?.status === 404) return; // The account was deleted. Its subscription still sends events.
       if (error) throw new Error(`[api] getUserById failed: ${error.message}`);
       const { error: updateError } = await supabase.auth.admin.updateUserById(uid, {
         app_metadata: { ...data.user.app_metadata, paid },

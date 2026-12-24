@@ -3,9 +3,10 @@
  *
  * Finds the zips `wxt zip` produced (named after the product and the manifest
  * version, e.g. `my-extension-1.0.0-chrome.zip`) and runs the CLI with one
- * target per store whose credentials are in the environment:
+ * target per store whose credentials are in the environment, or in the
+ * gitignored `.env.submit` that `pnpm exec publish-extension init` writes:
  *
- *   Chrome  → CHROME_EXTENSION_ID   (+ API v2 service account or v1.1 OAuth)
+ *   Chrome  → CHROME_EXTENSION_ID   (+ CHROME_PUBLISHER_ID and the service account's email and key)
  *   Firefox → FIREFOX_EXTENSION_ID  (+ FIREFOX_JWT_ISSUER / FIREFOX_JWT_SECRET)
  *   Edge    → EDGE_PRODUCT_ID       (+ EDGE_CLIENT_ID / EDGE_API_KEY)
  *
@@ -136,6 +137,10 @@ for (const [key, value] of Object.entries(process.env)) {
     delete process.env[key];
   }
 }
+
+// Chrome's API v2. Without this the CLI still picks v1.1, which Google
+// switched off on October 15, 2026.
+process.env.CHROME_API_VERSION ??= "v2";
 
 console.log(`\n${dryRun ? "Dry-run" : "Submitting"}: ${enabled.join(", ")}\n`);
 const cli = fileURLToPath(import.meta.resolve("publish-browser-extension/cli"));

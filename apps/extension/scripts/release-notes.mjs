@@ -1,5 +1,5 @@
 /**
- * Release notes: the commits since the previous tag, grouped by area (the
+ * Release notes: the commits since the previous v* tag, grouped by area (the
  * text before the colon in `<area>: <what changed>`), as markdown on
  * stdout. Zero dependencies (git only).
  *
@@ -19,18 +19,20 @@ function git(...args) {
 }
 
 // The tag being released: CLI arg, else the tag pointing at HEAD, else HEAD.
-const endRef = process.argv[2] ?? (git("tag", "--points-at", "HEAD").split("\n")[0] || "HEAD");
+const endRef = process.argv[2] ?? (git("tag", "--points-at", "HEAD", "--list", "v*").split("\n")[0] || "HEAD");
 
-// Previous tag (the one before endRef), if any.
+// Previous tag (the one before endRef), if any. Your clone also has the
+// starter's extensionstart-* tags; those are not releases of yours.
 let previousTag = "";
 try {
-  previousTag = git("describe", "--tags", "--abbrev=0", `${endRef}^`);
+  previousTag = git("describe", "--tags", "--abbrev=0", "--match", "v*", `${endRef}^`);
 } catch {
   // The first release: no earlier tag, so the whole history is included.
 }
 
 const range = previousTag ? `${previousTag}..${endRef}` : endRef;
-const log = git("log", range, "--no-merges", "--pretty=format:%h%x09%s");
+// The starter's own releases (they carry a Kit-Commit line) stay out.
+const log = git("log", range, "--no-merges", "--invert-grep", "--grep=^Kit-Commit: ", "--pretty=format:%h%x09%s");
 
 /** Area → its lines, in the order the areas first appear (newest first). */
 const groups = new Map();

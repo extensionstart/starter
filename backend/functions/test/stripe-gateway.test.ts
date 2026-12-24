@@ -1,7 +1,8 @@
 /**
  * The Stripe gateway with the real SDK and no network: against a fetch that
- * answers like api.stripe.com, so the SDK's own behavior (list pagination)
- * is what runs, and against webhooks the SDK signs itself.
+ * answers like api.stripe.com, so the SDK's own behavior (list pagination,
+ * the request it writes) is what runs, and against webhooks the SDK signs
+ * itself.
  */
 import Stripe from "stripe";
 import { describe, expect, it } from "vitest";
@@ -44,6 +45,73 @@ describe("createStripeGateway", () => {
     expect(rows.map((row) => row.lookupKey)).toEqual(["premium_monthly", "credits_pack_small"]);
     expect(requested).toHaveLength(2);
     expect(requested[1]).toContain("starting_after=price_1");
+  });
+
+  it("findPriceByLookupKey finds nothing to sell once the product is archived", async () => {
+    const row = price("price_1", "premium_monthly");
+    const gateway = createStripeGateway("sk_test_fake", "whsec_fake", (() =>
+      Promise.resolve(Response.json({ data: [row] }))) as typeof fetch);
+    await expect(gateway.findPriceByLookupKey("premium_monthly")).resolves.toMatchObject({ id: "price_1" });
+    row.product.active = false;
+    await expect(gateway.findPriceByLookupKey("premium_monthly")).resolves.toBeNull();
+  });
+
+  it("createCheckoutSession sends the uid, the trial and the known customer as Stripe reads them", async () => {
+    let sent: Record<string, string> = {};
+    const gateway = createStripeGateway("sk_test_fake", "whsec_fake", ((_url: string, init: RequestInit) => {
+      sent = Object.fromEntries(new URLSearchParams(init.body as string));
+      return Promise.resolve(Response.json({ url: "https://checkout.stripe.test" }));
+    }) as typeof fetch);
+    const session = {
+      priceId: "price_1",
+      successUrl: "https://s.test",
+      cancelUrl: "https://c.test",
+      allowPromotionCodes: true,
+      metadata: { uid: "u1" },
+    };
+    const common = {
+      "line_items[0][price]": "price_1",
+      "line_items[0][quantity]": "1",
+      success_url: "https://s.test",
+      cancel_url: "https://c.test",
+      allow_promotion_codes: "true",
+      "metadata[uid]": "u1",
+    };
+
+    await gateway.createCheckoutSession({
+      ...session,
+      mode: "subscription",
+      automaticTax: false,
+      customerEmail: "a@example.com",
+      paymentMethodCollection: "if_required",
+      subscription: { metadata: { uid: "u1" }, trialDays: 7 },
+    });
+    expect(sent).toEqual({
+      ...common,
+      mode: "subscription",
+      "automatic_tax[enabled]": "false",
+      customer_email: "a@example.com",
+      payment_method_collection: "if_required",
+      "subscription_data[metadata][uid]": "u1",
+      "subscription_data[trial_period_days]": "7",
+      "subscription_data[trial_settings][end_behavior][missing_payment_method]": "cancel",
+    });
+
+    await gateway.createCheckoutSession({
+      ...session,
+      mode: "payment",
+      automaticTax: true,
+      customerId: "cus_1",
+      paymentIntentMetadata: { uid: "u1" },
+    });
+    expect(sent).toEqual({
+      ...common,
+      mode: "payment",
+      "automatic_tax[enabled]": "true",
+      customer: "cus_1",
+      "customer_update[address]": "auto",
+      "payment_intent_data[metadata][uid]": "u1",
+    });
   });
 
   it("verifyWebhook accepts a correctly signed event, as text or bytes, and nothing else", async () => {

@@ -16,7 +16,7 @@
  */
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, DialogBody, Modal, cn } from "@extensionstart/ui";
-import type { Period } from "./config";
+import type { FeatureId, Period } from "./config";
 import { daysUntil, type Access, type FeatureAccess, type Plan, type Wall } from "./evaluator";
 import { paywallCopy } from "./copy";
 import { accessSource, paywallSource } from "./storage";
@@ -86,7 +86,7 @@ const OPEN: FeatureAccess = {
  * One feature's access for rendering: `const { locked, remaining, limit } = useFeature("summarize")`.
  * An id the config does not list reads as open, like the engine treats it.
  */
-export function useFeature(feature: string): FeatureView {
+export function useFeature(feature: FeatureId): FeatureView {
   const access = useAccess();
   const entry = access?.features[feature] ?? OPEN;
   return { ...entry, locked: !entry.allowed, loading: access === null };
@@ -116,7 +116,6 @@ export function Paywall({ wall, onSignIn, onDismiss, busy = false, error = null,
       mark={mark}
       onClose={onDismiss}
       closeLabel={dismiss}
-      busy={busy}
       action={
         <Button disabled={busy} onClick={onSignIn}>
           {busy ? "Processing..." : "Sign in"}
@@ -134,7 +133,7 @@ export function Paywall({ wall, onSignIn, onDismiss, busy = false, error = null,
 }
 
 interface LockBadgeProps {
-  feature: string;
+  feature: FeatureId;
   className?: string;
 }
 
@@ -175,7 +174,7 @@ interface UsageMeterProps {
    * `relative overflow-hidden`. A credits feature shows its cost per use
    * ("1 credit"). Omit it to show the credit balance.
    */
-  feature?: string;
+  feature?: FeatureId;
   className?: string;
 }
 
@@ -187,30 +186,11 @@ const METER_PERIOD: Record<Period, string> = {
   ever: "",
 };
 
-/** A progress track on secondary; the indicator in primary, destructive when `warn`. */
-function Bar({
-  label,
-  value,
-  max,
-  warn,
-  className,
-}: {
-  label: string;
-  value: number;
-  max: number;
-  warn: boolean;
-  className: string;
-}) {
+/** A track on secondary with the rest in primary, destructive when `warn`. For the eye: the count beside it says the same. */
+function Bar({ value, max, warn, className }: { value: number; max: number; warn: boolean; className: string }) {
   const clamped = Math.max(0, Math.min(value, max));
   return (
-    <span
-      role="progressbar"
-      aria-label={label}
-      aria-valuenow={clamped}
-      aria-valuemin={0}
-      aria-valuemax={max}
-      className={cn("block overflow-hidden bg-secondary", className)}
-    >
+    <span aria-hidden="true" className={cn("block overflow-hidden bg-secondary", className)}>
       <span
         className={cn("block h-full rounded-[inherit]", warn ? "bg-destructive" : "bg-primary")}
         style={{ width: `${max > 0 ? (clamped / max) * 100 : 0}%` }}
@@ -272,13 +252,7 @@ export function UsageMeter({ feature, className }: UsageMeterProps) {
           </span>
           <span className="sr-only">{spoken}</span>
         </span>
-        <Bar
-          label="Free uses"
-          value={left}
-          max={view.limit}
-          warn={warn}
-          className="absolute inset-x-0 bottom-0 h-[3px]"
-        />
+        <Bar value={left} max={view.limit} warn={warn} className="absolute inset-x-0 bottom-0 h-[3px]" />
       </>
     );
   }
@@ -306,7 +280,7 @@ export function UsageMeter({ feature, className }: UsageMeterProps) {
         <span className="text-muted-foreground">Credits</span>
         {count(`${left} / ${allowance.toLocaleString()}`)}
       </div>
-      <Bar label="Credits" value={remaining} max={allowance} warn={warn} className="h-1 rounded-full" />
+      <Bar value={remaining} max={allowance} warn={warn} className="h-1 rounded-full" />
     </div>
   );
 }

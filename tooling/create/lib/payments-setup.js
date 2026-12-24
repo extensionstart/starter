@@ -56,8 +56,8 @@ export const PROVIDER_SPECS = {
     label: "Stripe",
     secret: "STRIPE_SECRET_KEY",
     keyLabel: "Stripe secret key",
-    keyHint: "sk_test_… from https://dashboard.stripe.com/test/apikeys",
-    keyPattern: /^(sk_(?:test|live)_)[A-Za-z0-9]{8,}$/,
+    keyHint: "sk_test_… or rk_test_… from https://dashboard.stripe.com/test/apikeys",
+    keyPattern: /^([sr]k_(?:test|live)_)[A-Za-z0-9]{8,}$/,
     webhookSecret: "STRIPE_WEBHOOK_SECRET",
     webhookWhere: null,
     sandboxVar: null,
@@ -580,7 +580,7 @@ async function registerWebhook(root, provider, key, stack, { prompter, log, webh
   }
   if (result.status !== "created") {
     log(
-      `  webhook already registered for ${url}; nothing to do (to rotate its secret: delete it in the Stripe dashboard and rerun)`,
+      `  webhook already registered for ${url}; nothing to do (its secret was never stored, or you want a new one: delete it in the Stripe dashboard and rerun)`,
     );
   } else if (await storeSecret(result.secret)) {
     log(`  ${color.ok("✓")} webhook ${result.id} created for ${url}; ${spec.webhookSecret} stored`);

@@ -2,9 +2,8 @@
  * Google sign-in through chrome.identity.launchWebAuthFlow, the path that
  * works in MV3 (signInWithRedirect never does, and signInWithPopup only via
  * the offscreen fallback). It uses the implicit flow, so no client secret
- * ships anywhere: Google puts the tokens (`token id_token`, requested with a
- * nonce) in the redirect, and the returned state must match the one sent. It
- * works on every Chromium browser and Firefox. Use a "Web application" OAuth
+ * ships anywhere: Google puts the tokens (`token id_token`) in the redirect,
+ * and the returned state and nonce must match the ones sent. It works on every Chromium browser and Firefox. Use a "Web application" OAuth
  * client whose redirect URI is `https://<extension-id>.chromiumapp.org/`.
  *
  * chrome.identity.getAuthToken is not used on purpose: it needs a "Chrome
@@ -31,17 +30,24 @@ function randomToken(): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** The nonce inside an ID token. Firebase checks the token's signature when the credential is used. */
+function nonceOf(idToken: string): unknown {
+  const payload = (idToken.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+  return (JSON.parse(atob(payload)) as { nonce?: unknown }).nonce;
+}
+
 export function googleWebAuthFlow(options: GoogleWebAuthFlowOptions): InteractiveCredentialProvider {
   return {
     async getCredential(): Promise<AuthCredential> {
       const state = randomToken();
+      const nonce = randomToken();
       const params = new URLSearchParams({
         client_id: options.clientId,
         response_type: "token id_token",
         redirect_uri: chrome.identity.getRedirectURL(),
         scope: "openid email profile",
         state,
-        nonce: randomToken(),
+        nonce,
         prompt: "select_account",
       });
       const redirectUrl = await launchWebAuthFlow(`${AUTH_ENDPOINT}?${params.toString()}`);
@@ -54,8 +60,11 @@ export function googleWebAuthFlow(options: GoogleWebAuthFlowOptions): Interactiv
       }
       const idToken = fragment.get("id_token");
       const accessToken = fragment.get("access_token");
-      if (!idToken && !accessToken) {
+      if (!idToken) {
         throw new AuthError("unknown", `OAuth error: ${fragment.get("error") ?? "no tokens in redirect"}`);
+      }
+      if (nonceOf(idToken) !== nonce) {
+        throw new AuthError("invalid-credential", "OAuth nonce mismatch");
       }
       return GoogleAuthProvider.credential(idToken, accessToken);
     },

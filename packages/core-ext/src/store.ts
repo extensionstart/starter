@@ -40,6 +40,8 @@ export function defineStore<T extends object>(options: StoreOptions<T>): Store<T
 
   let cache: T = { ...defaults };
   let hydrated = false;
+  /** Own writes under way: until they are stored, a change event is older than the cache. */
+  let writing = 0;
   const listeners = new Set<(value: T) => void>();
 
   const notify = () => {
@@ -50,7 +52,7 @@ export function defineStore<T extends object>(options: StoreOptions<T>): Store<T
   chrome.storage.onChanged.addListener((changes, changedArea) => {
     if (changedArea !== areaName) return;
     const change = changes[key];
-    if (!change) return;
+    if (!change || writing > 0) return;
     cache = { ...defaults, ...(change.newValue as Partial<T> | undefined) };
     notify();
   });
@@ -86,10 +88,12 @@ export function defineStore<T extends object>(options: StoreOptions<T>): Store<T
       return cache;
     },
     async set(patch) {
-      await ready;
+      // No await once hydrated: a get() right after this call sees the patch.
+      if (!hydrated) await ready;
       cache = { ...cache, ...patch };
       notify();
-      await persist(cache);
+      writing++;
+      await persist(cache).finally(() => writing--);
     },
     subscribe(listener) {
       listeners.add(listener);

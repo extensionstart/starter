@@ -43,12 +43,14 @@ const SUPABASE_CODES: Record<string, AuthErrorCode> = {
   email_exists: "email-in-use",
   user_already_exists: "email-in-use",
   identity_already_exists: "email-in-use",
+  email_not_confirmed: "email-not-confirmed",
   weak_password: "weak-password",
   same_password: "weak-password",
   // GoTrue answers otp_expired for a wrong code and an old one alike.
   otp_expired: "invalid-code",
   user_not_found: "user-not-found",
   over_request_rate_limit: "rate-limited",
+  over_email_send_rate_limit: "rate-limited",
 };
 
 export function mapSupabaseAuthError(error: unknown): AuthError {
@@ -66,6 +68,8 @@ function parseAuthCode(redirectUrl: string): string {
   const code = query.get("code");
   if (code !== null && code.length > 0) return code;
   const conflictCode = query.get("error_code") ?? "";
+  // The user said no on Google's own screen. Supabase's refusals carry an error_code.
+  if (query.get("error") === "access_denied" && conflictCode === "") throw new AuthError("cancelled");
   const description = query.get("error_description") ?? query.get("error") ?? "no code in redirect";
   throw conflictCode === "identity_already_exists"
     ? Object.assign(new Error(description), { code: conflictCode })
@@ -86,6 +90,12 @@ export function createSupabaseAuthStrategy(client: SupabaseClient): AuthStrategy
     const { data, error } = await client.auth.getSession();
     if (error) throw mapSupabaseAuthError(error);
     return data.session;
+  }
+
+  async function getUser(): Promise<AuthUser | null> {
+    await ready();
+    const session = await currentSession();
+    return session ? toAuthUserFromSupabase(session.user) : null;
   }
 
   // The redirect must be on the Supabase project's redirect allowlist.
@@ -163,16 +173,13 @@ export function createSupabaseAuthStrategy(client: SupabaseClient): AuthStrategy
     async signOut() {
       await ready();
       // This browser only, as on every stack. Logout everywhere is the
-      // backend's POST /auth/revoke, which the app calls before this.
-      const { error } = await client.auth.signOut({ scope: "local" });
-      if (error) throw mapSupabaseAuthError(error);
+      // backend's POST /auth/revoke, which the app calls before this. An
+      // error in the answer means the server was not told (offline): the
+      // session on this browser is gone either way.
+      await client.auth.signOut({ scope: "local" });
     },
 
-    async getUser() {
-      await ready();
-      const session = await currentSession();
-      return session ? toAuthUserFromSupabase(session.user) : null;
-    },
+    getUser,
 
     async getToken(forceRefresh = false) {
       await ready();
@@ -187,8 +194,12 @@ export function createSupabaseAuthStrategy(client: SupabaseClient): AuthStrategy
     },
 
     onAuthStateChanged(listener) {
-      const { data } = client.auth.onAuthStateChange((_event, session) => {
-        listener(session ? toAuthUserFromSupabase(session.user) : null);
+      const { data } = client.auth.onAuthStateChange((event, session) => {
+        if (event !== "INITIAL_SESSION") return listener(session ? toAuthUserFromSupabase(session.user) : null);
+        // The first event reports null both for a signed-out browser and for
+        // a session it could not refresh offline. getUser() rejects for the
+        // second, and that user stays signed in.
+        void getUser().then(listener, () => undefined);
       });
       return () => data.subscription.unsubscribe();
     },

@@ -38,7 +38,10 @@ export default function StatusCard() {
       toast.add({ title: "Done" });
     } catch (error) {
       console.error("The action failed:", error);
-      toast.add({ title: "Something went wrong. Try again.", type: "danger" });
+      // An update leaves open pages with the old content script, cut off from the extension.
+      const updated = browser.runtime?.id === undefined;
+      const title = updated ? "The extension was updated. Reload this page." : "Something went wrong. Try again.";
+      toast.add({ title, type: "danger" });
     } finally {
       setBusy(null);
     }

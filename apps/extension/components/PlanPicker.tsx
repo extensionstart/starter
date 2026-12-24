@@ -131,7 +131,6 @@ export default function PlanPicker({
       mark={<BrandMark />}
       onClose={onClose}
       closeLabel={closeLabel}
-      busy={isProcessing}
       action={
         catalog.status !== "unavailable" && (
           <>

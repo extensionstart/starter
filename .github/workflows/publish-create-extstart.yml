@@ -1,0 +1,36 @@
+# Publishes the `create-extstart` command to npm from tooling/create. npm
+# trusts this workflow by name (npmjs.com, create-extstart, Settings, Trusted
+# publisher), so there is no token to keep, and the package page shows which
+# commit it was built from. The new version is only staged: a maintainer
+# approves it on npmjs.com before anyone can install it. Bump the version in
+# tooling/create/package.json first, then run it by hand (Actions, "Publish
+# create-extstart").
+#
+# For the public starter repository only: the setup wizard removes this file.
+name: Publish create-extstart
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    name: Stage the new version on npm
+    if: github.repository == 'extensionstart/starter'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # proves to npm which workflow is asking
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm stage publish
+        working-directory: tooling/create

@@ -1,0 +1,3 @@
+# The same line endings in every checkout: Git for Windows would otherwise
+# convert them, and the format check and the tests compare whole files.
+* text=auto eol=lf

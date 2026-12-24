@@ -1,7 +1,7 @@
 /**
  * The Firestore security rules against the emulator, outside the normal
  * `pnpm test` run: `pnpm test:rules` (it wraps `firebase emulators:exec`
- * and needs Java). CI runs it in the `rules` job.
+ * and needs Java 25). CI runs it in the `rules` job.
  */
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";

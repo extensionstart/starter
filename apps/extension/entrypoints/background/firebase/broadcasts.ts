@@ -1,7 +1,8 @@
 /**
  * Mirrors the public `broadcasts` collection into storage.local.broadcasts,
- * where every surface reads it: one Firestore listener, no auth needed.
- * Firestore serves its cache while offline.
+ * where every surface reads it: one Firestore listener, no auth needed. The
+ * stored list stays until the server answers: the cache of a worker that
+ * starts offline is empty.
  *
  * It reads the whole collection, unordered: documents carry no creation
  * time, so a cap could drop a new notice. Delete retired broadcasts to keep
@@ -15,7 +16,9 @@ import { BROADCASTS_STORAGE_KEY, normalizeBroadcast, type Broadcast } from "@/ut
 if (firebaseConfigured) {
   onSnapshot(
     collection(db, "broadcasts"),
+    { includeMetadataChanges: true }, // reports the server's answer even when it matches the cache
     (snapshot) => {
+      if (snapshot.metadata.fromCache) return;
       const broadcasts = snapshot.docs
         .map((doc) => normalizeBroadcast(doc.id, doc.data()))
         .filter((b): b is Broadcast => b !== null);

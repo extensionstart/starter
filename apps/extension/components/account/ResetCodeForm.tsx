@@ -5,7 +5,7 @@ import { sendMessage } from "@/utils/messaging";
 interface ResetCodeFormProps {
   /** Where the reset email went. */
   email: string;
-  /** Leaves this step for the sign-in form: "reset" sends a new code, "signin" goes back. */
+  /** Leaves this step: "reset" sends a new code, "signin" is the sign-in form (or the account, once signed in). */
   onExit: (mode: "reset" | "signin") => void;
 }
 
@@ -26,6 +26,7 @@ export default function ResetCodeForm({ email, onExit }: ResetCodeFormProps) {
     setError(null);
     try {
       await sendMessage("emailConfirmPasswordReset", { email, code, password });
+      onExit("signin");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

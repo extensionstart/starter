@@ -15,10 +15,12 @@ import type { Context } from "hono";
 import { createApi } from "./routes.js";
 import { parseUninstallFeedback } from "./uninstall-feedback.js";
 import { usageMerge } from "./usage-merge.js";
-import { consumeFromDoc, consumeLedgerId } from "./billing/credits.js";
-import { createAuthClaimsWriter, createFirestoreEntitlementStore } from "./billing/firestore-store.js";
+import {
+  consumeFirestoreCredits,
+  createAuthClaimsWriter,
+  createFirestoreEntitlementStore,
+} from "./billing/firestore-store.js";
 import { billingFromEnv } from "./billing/provider.js";
-import { hydrateDoc } from "./billing/types.js";
 
 initializeApp();
 
@@ -80,35 +82,7 @@ const app = createApi({
 
   store: createFirestoreEntitlementStore(),
   claims: createAuthClaimsWriter(),
-
-  // The ledger entry (customers/{uid}/credit_ledger/consume_<key>) and the
-  // spent doc commit in one transaction, so a retried key finds its entry
-  // and replays it.
-  consumeCredits(uid, request) {
-    const db = getFirestore();
-    const customerRef = db.doc(`customers/${uid}`);
-    const ledgerRef = customerRef.collection("credit_ledger").doc(consumeLedgerId(request.idempotencyKey));
-    return db.runTransaction(async (tx) => {
-      const [ledgerSnapshot, customerSnapshot] = await Promise.all([tx.get(ledgerRef), tx.get(customerRef)]);
-      if (ledgerSnapshot.exists) {
-        const entry = ledgerSnapshot.data() as { balanceAfter: number; allowance: number | null };
-        return { ok: true, balance: entry.balanceAfter, allowance: entry.allowance };
-      }
-      const doc = hydrateDoc(customerSnapshot.data());
-      const outcome = consumeFromDoc(doc, request.amount);
-      if (!outcome.ok) return { ok: false, balance: outcome.balance, allowance: doc.creditsAllowance };
-      tx.set(customerRef, outcome.doc);
-      tx.set(ledgerRef, {
-        type: "consume",
-        feature: request.feature,
-        amount: request.amount,
-        balanceAfter: outcome.doc.creditsRemaining,
-        allowance: outcome.doc.creditsAllowance,
-        at: FieldValue.serverTimestamp(),
-      });
-      return { ok: true, balance: outcome.doc.creditsRemaining, allowance: outcome.doc.creditsAllowance };
-    });
-  },
+  consumeCredits: consumeFirestoreCredits,
 
   // Into usage/{uid}. The transaction is for lastEventAt only: Firestore has
   // no max transform, and a batch that arrives late must not move it back.

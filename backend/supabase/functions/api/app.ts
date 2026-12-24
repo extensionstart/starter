@@ -1,8 +1,8 @@
 /**
- * The API (core/routes.ts) on a Supabase Edge Function, plus the checkout
- * return pages at /return/success, /return/cancel and /return/portal, so
- * checkout needs no website. This file wires the routes' ports to Postgres,
- * auth app_metadata and Supabase Auth.
+ * The API (core/routes.ts) on a Supabase Edge Function, plus the pages
+ * checkout and a confirmation email end on (/return/…), so neither needs a
+ * website. This file wires the routes' ports to Postgres, auth app_metadata
+ * and Supabase Auth.
  *
  * The platform's JWT check is off (config.toml) because not every caller
  * has a Supabase token: the webhook proves itself with the provider's
@@ -16,7 +16,6 @@ import { consumeFromDoc, consumeLedgerId } from "./core/credits.ts";
 import { billingFromEnv } from "./core/provider.ts";
 import { createApi } from "./core/routes.ts";
 import { DEFAULT_ENTITLEMENTS, type BillingAdapter } from "./core/types.ts";
-import { RETURN_PAGES } from "./return-pages.ts";
 import {
   applyCustomerTxn,
   createSupabaseClaimsWriter,
@@ -25,6 +24,16 @@ import {
   readCustomer,
   type SupabaseClient,
 } from "./store.ts";
+
+/** One plain sentence or two each: on its own domain Supabase shows a function's HTML as source. */
+const RETURN_PAGES: Record<string, string> = {
+  success: "Payment successful. Your purchase reaches the extension within a few seconds. You can close this tab.",
+  cancel: "Checkout canceled. No charge was made and your plan has not changed. You can close this tab.",
+  portal: "Billing is up to date. Your changes reach the extension within a few seconds. You can close this tab.",
+  confirmed: "Your email is confirmed. Go back to the extension and sign in. You can close this tab.",
+  expired:
+    "This link has expired or was used before. Go back to the extension and try to sign in. If that does not work, create the account again to get a new link.",
+};
 
 export interface AppDeps {
   /** The service-role client: auth admin, the tables, and their RPCs. */
@@ -141,15 +150,18 @@ export function createApp({ supabase, env, adapter }: AppDeps) {
 
   /**
    * Where the provider sends the user after paying, canceling, or leaving
-   * the customer portal. The user closes the tab.
+   * the customer portal, and where the link in a confirmation email ends
+   * (the project's Site URL, which the setup wizard points at
+   * /return/confirmed). The user closes the tab.
    */
   app.get("/return/:page", (c) => {
-    const name = c.req.param("page");
+    // Supabase Auth adds an error to the address when the link is too old or was used.
+    const name = c.req.query("error_code") === undefined ? c.req.param("page") : "expired";
     // Own keys only: "constructor" must 404, not reach the prototype.
     const page = Object.hasOwn(RETURN_PAGES, name) ? RETURN_PAGES[name] : undefined;
     if (page === undefined) return c.text("Not found", 404);
     c.header("Cache-Control", "no-store");
-    return c.html(page);
+    return c.text(page);
   });
 
   return app;

@@ -93,9 +93,8 @@ it that way) asks no project at all.
 
 The extension's checked-in Firebase config is placeholders (paste your own
 into `apps/extension/utils/firebase.ts`, the one obvious way). A CI or e2e
-build can inject it through the environment instead: set these in
-`apps/extension/.env` (gitignored) and never commit real values anywhere
-in the repo:
+build can use another project's config through the environment instead: set
+these there, or in `apps/extension/.env.local`, which git ignores:
 
 ```sh
 WXT_FIREBASE_API_KEY=…

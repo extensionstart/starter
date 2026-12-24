@@ -9,7 +9,7 @@
  */
 import { execFileSync } from "node:child_process";
 import process from "node:process";
-import { fail, providerSecret } from "../deploy-env.mjs";
+import { fail, firebaseSecret, providerSecret } from "../deploy-env.mjs";
 import { createWebhookEndpoint, EVENTS } from "./webhook.mjs";
 
 // The webhook URL is the selected project's, so the guard runs first: a
@@ -28,6 +28,9 @@ try {
 }
 
 if (result.status === "exists") {
+  if (firebaseSecret("STRIPE_WEBHOOK_SECRET") === null) {
+    fail(`${webhookUrl} is registered, but its secret was never stored: delete it in the Stripe dashboard and rerun.`);
+  }
   console.log(`✓ Webhook already registered for ${webhookUrl}: nothing to do.`);
   console.log("  (To rotate its secret: delete it in the Stripe dashboard and rerun.)");
   process.exit(0);

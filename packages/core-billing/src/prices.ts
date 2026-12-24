@@ -66,29 +66,29 @@ export function isPricesCacheStale(cache: PricesCache | null, now: number = Date
   return cache === null || now - cache.fetchedAt > PRICES_MAX_AGE_MS;
 }
 
-/** The currency's minor-unit digits per Intl (2 for usd, 0 for jpy, 3 for kwd), the unit providers store amounts in. */
-function fractionDigits(currency: string, locale: string | undefined): number {
-  try {
-    return new Intl.NumberFormat(locale, { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
-}
+/**
+ * Providers count these currencies in whole units or thousandths, and every
+ * other one in cents (https://docs.stripe.com/currencies#zero-decimal). Intl
+ * disagrees: it knows no cents for RSD, ISK or UGX, where 49900 means 499.
+ */
+const WHOLE_UNITS = new Set("bif clp djf gnf jpy kmf krw mga pyg rwf vnd vuv xaf xof xpf".split(" "));
+const THOUSANDTHS = new Set("bhd jod kwd omr tnd".split(" "));
 
 /** 499 + "usd" is "$4.99" in the viewer's locale; a whole amount drops the cents ("$79"). */
 function formatAmount(amount: number, currency: string, locale?: string): string {
-  const code = currency.toUpperCase();
-  const digits = fractionDigits(code, locale);
+  const digits = WHOLE_UNITS.has(currency) ? 0 : THOUSANDTHS.has(currency) ? 3 : 2;
   const major = amount / 10 ** digits;
+  const fraction = Number.isInteger(major) ? 0 : digits;
+  const code = currency.toUpperCase();
   try {
     return new Intl.NumberFormat(locale, {
       style: "currency",
       currency: code,
-      minimumFractionDigits: Number.isInteger(major) ? 0 : digits,
-      maximumFractionDigits: digits,
+      minimumFractionDigits: fraction,
+      maximumFractionDigits: fraction,
     }).format(major);
   } catch {
-    return `${major.toFixed(digits)} ${code}`;
+    return `${major.toFixed(fraction)} ${code}`;
   }
 }
 

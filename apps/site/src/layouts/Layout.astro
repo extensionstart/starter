@@ -83,6 +83,9 @@ const footerColumns = [
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
     <meta property="og:site_name" content={siteConfig.name} />
+    <meta property="og:image" content={new URL(siteConfig.stage.image, siteConfig.url).href} />
+    <meta property="og:image:alt" content={siteConfig.stage.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body
     class="flex min-h-full flex-col bg-white font-sans text-neutral-800 antialiased dark:bg-neutral-950 dark:text-neutral-200"
@@ -180,7 +183,7 @@ const footerColumns = [
             <nav aria-label="Footer" class="flex flex-wrap gap-x-14 gap-y-8 text-sm">
               {footerColumns.map((column) => (
                 <div>
-                  <p class="font-mono text-xs font-medium tracking-wider text-neutral-500 uppercase">{column.heading}</p>
+                  <p class="font-mono text-xs font-medium tracking-wider text-neutral-500 uppercase dark:text-neutral-400">{column.heading}</p>
                   <ul class="mt-3.5 space-y-2.5">
                     {column.links.map((link) => (
                       <li>

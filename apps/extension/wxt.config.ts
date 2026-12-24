@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig, defineWebExtConfig } from "wxt";
 import tailwindcss from "@tailwindcss/vite";
 import { siteConfig } from "./site.config";
@@ -44,7 +45,7 @@ const remToPx = {
  * The backend stack: `#backend` resolves to exactly one stack folder
  * (entrypoints/background/<stack>) at build time, so no other stack's SDK
  * enters the bundle and background listeners still register synchronously.
- * WXT_BACKEND picks the stack; unset (CI has no .env), it is the first stack
+ * WXT_BACKEND picks the stack; unset (no .env yet), it is the first stack
  * this clone ships. tsconfig.json's `#backend` path falls back the same way.
  */
 const STACKS = [
@@ -73,7 +74,7 @@ export default defineConfig({
     css: { postcss: { plugins: [remToPx] } },
     resolve: {
       alias: {
-        "#backend": new URL(`./entrypoints/background/${BACKEND}/index.ts`, import.meta.url).pathname,
+        "#backend": fileURLToPath(new URL(`./entrypoints/background/${BACKEND}/index.ts`, import.meta.url)),
       },
     },
   }),
@@ -116,7 +117,7 @@ export default defineConfig({
     // packages/ and tooling/ that apps/extension imports. Of the dotfiles only
     // .gitignore goes in (Tailwind skips what it lists, so the CSS matches);
     // .env and the rest stay out, and the reviewer notes carry the build values.
-    sourcesRoot: new URL("../..", import.meta.url).pathname,
+    sourcesRoot: fileURLToPath(new URL("../..", import.meta.url)),
     includeSources: ["**/*", "**/.gitignore"],
     excludeSources: ["**/dist/**", "**/*.zip", "**/coverage/**", "**/test-results/**", "**/playwright-report/**"],
   },
@@ -172,6 +173,8 @@ export default defineConfig({
             },
           }
         : {}),
+      // The first Chrome with runtime.getContexts, which the background calls.
+      ...(chromium ? { minimum_chrome_version: "116" } : {}),
       ...(chromium && MANIFEST_KEY ? { key: MANIFEST_KEY } : {}),
     };
   },

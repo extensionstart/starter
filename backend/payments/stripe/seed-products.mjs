@@ -12,22 +12,10 @@
 import process from "node:process";
 import { CURRENCY, PLANS, PRODUCTS } from "../catalog.mjs";
 import { fail, providerSecret } from "../deploy-env.mjs";
+import { stripeApi } from "./api.mjs";
 
 const secretKey = await providerSecret("STRIPE_SECRET_KEY");
-
-async function stripe(path, params) {
-  const response = await fetch(`https://api.stripe.com/v1/${path}`, {
-    method: params ? "POST" : "GET",
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${secretKey}:`).toString("base64")}`,
-      ...(params ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
-    },
-    ...(params ? { body: params.toString() } : {}),
-  });
-  const data = await response.json();
-  if (!response.ok) fail(`Stripe: ${data.error?.message ?? response.status}`);
-  return data;
-}
+const stripe = (path, params) => stripeApi(secretKey, path, params).catch((error) => fail(error.message));
 
 const keys = PLANS.map((plan) => plan.lookupKey);
 const query = keys.map((k) => `lookup_keys[]=${k}`).join("&");

@@ -37,7 +37,7 @@
     --line: oklch(0.269 0.009 70); /* palette: neutral-800 */
     --ink: oklch(0.922 0.008 88); /* palette: neutral-200 */
     --body: oklch(0.708 0.011 80); /* palette: neutral-400 */
-    --muted: oklch(0.556 0.011 78); /* palette: neutral-500 */
+    --muted: oklch(0.708 0.011 80); /* palette: neutral-400 */
     --eyebrow: #ff9e2c; /* palette: accent-400 */
     --glow: rgba(255, 138, 0, 0.09); /* palette: accent-500 / 9% */
     --glow-far: rgba(255, 196, 0, 0.045); /* palette: accent-300 / 4.5% */

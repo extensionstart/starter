@@ -3,7 +3,7 @@
     {
       "source": ".",
       "codebase": "default",
-      "runtime": "nodejs22",
+      "runtime": "nodejs24",
       "predeploy": ["node scripts/check-project.mjs", "pnpm build"],
       "ignore": [
         "node_modules",

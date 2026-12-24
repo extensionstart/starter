@@ -40,6 +40,7 @@ const AUTH_ERROR_MESSAGES = {
   "rate-limited": "Too many attempts. Try again in a few minutes.",
   "invalid-credential": "Invalid email or password.",
   "email-in-use": "An account with this email already exists.",
+  "email-not-confirmed": "Confirm your email first: open the link we sent you.",
   "weak-password": "Choose a different password with at least 6 characters.",
   "invalid-code": "That code is wrong or has expired. Send a new one.",
   "user-not-found": "No account found with this email.",

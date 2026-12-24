@@ -76,6 +76,7 @@ function flushQueue(): Promise<void> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ events: queue }),
+      signal: AbortSignal.timeout(20_000), // Chrome stops a worker whose fetch waits 30 seconds
     });
     if (response.ok) await browser.storage.local.remove(USAGE_EVENT_QUEUE_KEY);
     else console.warn(`[usage] POST /gate/events failed (${response.status}); the queue is kept for the next flush.`);

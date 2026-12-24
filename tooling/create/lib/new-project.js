@@ -108,6 +108,8 @@ export async function startNewExtension(
       },
     );
     run("git", ["-C", target, "remote", "rename", "origin", "upstream"], { stdio: "ignore" });
+    // Or a plain `git push` would still aim at the starter.
+    run("git", ["-C", target, "branch", "--unset-upstream"], { stdio: "ignore" });
     await task(
       "Installing dependencies",
       () => runCaptured("pnpm", ["install", "--frozen-lockfile"], { cwd: target, inherit: verbose }),

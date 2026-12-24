@@ -4,21 +4,20 @@ import { useToast } from "@extensionstart/ui";
 import { siteConfig } from "@/site.config";
 import { sendMessage } from "@/utils/messaging";
 
-/**
- * Server error codes the billing routes answer with, in the user's words.
- * Anything else (a client-side "Sign in before purchasing", a missing
- * WXT_API_URL) is shown as is; the raw cause always goes to the console.
- */
+/** The billing routes' error codes, in the user's words. The raw cause always goes to the console. */
 const ERROR_COPY: Record<string, string> = {
   "plan unavailable": "This plan isn't available right now. Try another plan, or come back later.",
   "already subscribed": `You already have ${siteConfig.pricing.paidPlanName}. To change your plan, use Manage billing in Account.`,
-  internal: "Checkout couldn't start. Try again in a moment.",
+  unauthenticated: "Your session has ended. Sign out, sign in again, then retry.",
+  internal: "The billing server had a problem. Try again in a moment.",
 };
 
 function describeBillingError(cause: unknown): string {
   const message = cause instanceof Error ? cause.message : "";
-  if (message === "") return "Something went wrong";
-  return ERROR_COPY[message] ?? message;
+  if (message in ERROR_COPY) return ERROR_COPY[message]!;
+  // `pnpm dev` shows you the cause (a missing WXT_API_URL, a route that is not deployed).
+  if (import.meta.env.DEV && message !== "") return message;
+  return "Something went wrong. Check your connection and try again.";
 }
 
 /**

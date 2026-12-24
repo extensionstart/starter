@@ -136,9 +136,9 @@ export async function dismissWall(page: Page, expected = false): Promise<void> {
 }
 
 /**
- * The demo actions' state for the recipe in paywall.config.ts: the count and
- * progress line inside "Free action" and the lock both read the engine's
- * snapshot, so a recipe change can never leave either card stale.
+ * The demo actions' state for the recipe in paywall.config.ts: the count
+ * inside "Free action" and the lock both read the engine's snapshot, so a
+ * recipe change can never leave either card stale.
  */
 export async function expectDemoActions(page: Page, paywallRecipe: string): Promise<void> {
   const core = page.getByRole("button", { name: FREE_ACTION });
@@ -147,22 +147,18 @@ export async function expectDemoActions(page: Page, paywallRecipe: string): Prom
   switch (paywallRecipe) {
     case "freemium":
       await expect(core).toContainText("10/10");
-      await expect(core.getByRole("progressbar")).toBeVisible();
       await expect(core.getByText(/^pro$/i)).toBeHidden();
       break;
     case "daily-limit":
       await expect(core).toContainText("5/5 today");
-      await expect(core.getByRole("progressbar")).toBeVisible();
       break;
     case "credits":
       await expect(core).not.toContainText(/\d+\/\d+/);
-      await expect(page.getByRole("progressbar")).toHaveCount(0);
       // The credit feature carries its cost instead of a lock.
       await expect(premium).toContainText(/1 credit/);
       break;
     case "manual":
       await expect(core).not.toContainText(/\d+\/\d+/);
-      await expect(page.getByRole("progressbar")).toHaveCount(0);
       await expect(premium.getByText(/^pro$/i)).toBeVisible();
       break;
     case "first-run":

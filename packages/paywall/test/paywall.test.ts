@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { definePaywall, PAYWALL_STATE_KEY, type PaywallOptions } from "../src/paywall";
 import type { PaywallConfig } from "../src/config";
-import type { Identity } from "../src/evaluator";
+import { DAY_MS, type Identity } from "../src/evaluator";
 import { chromeMock } from "@extensionstart/core-ext/testing/setup";
 
 const NOW = 1_700_000_000_000;
@@ -29,6 +29,27 @@ describe("definePaywall", () => {
     const paywall = make();
     await paywall.ready;
     expect((chromeMock.local.data[PAYWALL_STATE_KEY] as { installedAt: number }).installedAt).toBe(NOW - 1000);
+  });
+
+  it("a no-card trial added in an update starts with the update, not at the install", async () => {
+    const withTrial = { ...CONFIG, trial: { days: 14 } };
+    const now = () => NOW + 100 * DAY_MS;
+    await make().ready; // installed while the config had no trial
+    const updated = make(MEMBER, { now }, withTrial);
+    expect(await updated.snapshot()).toMatchObject({ plan: "pro", trialEndsAt: NOW + 114 * DAY_MS });
+    // State from a kit older than `trialStartedAt`: that trial has run since the install.
+    chromeMock.local.data[PAYWALL_STATE_KEY] = { installedAt: NOW };
+    const older = make(MEMBER, { now }, withTrial);
+    expect(await older.snapshot()).toMatchObject({ plan: "free", trialEndsAt: NOW + 14 * DAY_MS });
+  });
+
+  it("switched off, nothing is gated: a credit feature runs without spending", async () => {
+    const consumeCredits = vi.fn(async () => ({ ok: true, balance: 0 }));
+    const off = make(GUEST, { enabled: false, consumeCredits });
+    for (const feature of ["export", "image"]) {
+      expect(await off.access(feature)).toMatchObject({ verdict: { allowed: true }, wall: null });
+    }
+    expect(consumeCredits).not.toHaveBeenCalled();
   });
 
   it("access counts free uses, persists them, and raises the prompt at the threshold", async () => {
@@ -68,14 +89,14 @@ describe("definePaywall", () => {
     expect(consumeCredits).not.toHaveBeenCalled();
   });
 
-  it("an exhausted server answer walls with the fresh balance; unreachable denies offline", async () => {
+  it("an exhausted server answer walls with the fresh balance; no answer is an error, not a silent no", async () => {
     const exhausted = make({ ...MEMBER, credits: 10 }, { consumeCredits: async () => ({ ok: false, balance: 0 }) });
     const walled = await exhausted.access("image");
     expect(walled.verdict).toMatchObject({ allowed: false, reason: "credits" });
     expect(walled.wall).toMatchObject({ reason: "credits", feature: "image" });
 
     const offline = make({ ...MEMBER, credits: 10 }, { consumeCredits: async () => ({ ok: false, balance: null }) });
-    expect((await offline.access("image")).verdict).toMatchObject({ allowed: false, reason: "offline" });
+    await expect(offline.access("image")).rejects.toThrow();
   });
 
   it("revalidate clears walls the identity change satisfied", async () => {
@@ -99,5 +120,7 @@ describe("definePaywall", () => {
         chainedFrom: "pro",
       }),
     ).toMatchObject({ reason: "pro" });
+    // A feature that only needs an account: signing in closes its wall.
+    expect(await member.revalidate({ reason: "signin", feature: "highlight" })).toBeNull();
   });
 });

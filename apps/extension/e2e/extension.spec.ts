@@ -281,7 +281,9 @@ test("entitlement flip: paid state unlocks the open UI live", async ({
   await expect(page.getByText(/^Renews /)).toBeVisible();
   await expect(page.getByRole("button", { name: /manage billing/i })).toBeVisible();
 
-  // A paid user never sees a wall from the demo feature (back on Home).
+  // A paid user never sees a wall from the demo feature (back on Home),
+  // unless it costs credits, which this one has not bought.
+  if (paywallRecipe === "credits") return;
   await page.getByRole("tab").first().click();
   await page.getByRole("button", { name: PREMIUM_BUTTON }).click();
   await expect(modals(page)).toBeHidden();
@@ -365,7 +367,7 @@ test("theme via the Settings tab: dark applies across surfaces and survives SW d
   await dismissWall(popup); // module:billing
 
   await popup.getByRole("tab", { name: /settings/i }).click();
-  await popup.getByRole("radio", { name: /dark/i }).click();
+  await popup.getByRole("button", { name: /dark/i }).click();
   await expect(popup.locator("html")).toHaveClass(/dark/);
 
   await stopServiceWorkers(context);
@@ -528,7 +530,7 @@ async function seedSignedIn(
   await page.getByRole("tab").first().click();
 }
 
-test("a11y: the plan picker holds focus, closes on Escape, and its plans are keyboard radios", async ({
+test("a11y: arrow keys move through the tabs; the plan picker holds focus and closes on Escape", async ({
   context,
   extensionId,
   paywallRecipe,
@@ -545,6 +547,9 @@ test("a11y: the plan picker holds focus, closes on Escape, and its plans are key
   await seedStorage(context, { user: PAID_USER.user, prices: CATALOG });
   await dismissWall(page);
   await page.getByRole("tab", { name: /account/i }).click();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("tab").first()).toBeFocused();
+  await page.keyboard.press("ArrowRight");
   const upgrade = page.getByRole("button", { name: /^upgrade$/i });
   await upgrade.click();
   const dialog = modals(page, PLAN_PICKER);

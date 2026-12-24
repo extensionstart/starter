@@ -24,18 +24,24 @@ export const hubOpenSource = defineStorageView(HUB_OPEN_KEY, (raw) => raw === tr
  * so its close is still seen, and so does a side panel where the browser
  * does not report side panel closes. Chrome 142 and later do
  * (sidePanel.onClosed starts the worker), so there the side panel stays
- * disconnected: it can be open all day, and each reconnect would start the
- * idle worker again.
+ * disconnected until someone uses it again: it can be open all day, and each
+ * reconnect would start the idle worker again.
  */
 export function connectHub(surface: "popup" | "sidepanel"): void {
   const reconnect = surface === "popup" || browser.sidePanel?.onClosed === undefined;
+  let connected = false;
   const connect = () => {
+    if (connected) return;
+    connected = true;
     const port = browser.runtime.connect({ name: HUB_PORT });
     port.onDisconnect.addListener(() => {
+      connected = false;
       // The worker stopped (idle or an update) while the page is still open.
       // A page that is closing takes this timer with it.
       if (reconnect) setTimeout(connect, 250);
     });
   };
   connect();
+  // Starts a stopped worker, which catches up on the plan and today's counts.
+  window.addEventListener("focus", connect);
 }

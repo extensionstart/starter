@@ -5,10 +5,6 @@
 # Lockfiles.
 pnpm-lock.yaml
 **/package-lock.json
-# module:backend-supabase:start
-# The return pages sync-core embeds as strings.
-backend/supabase/functions/api/return-pages.ts
-# module:backend-supabase:end
 
 # Prose and page templates are written by hand.
 **/*.md

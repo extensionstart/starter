@@ -16,7 +16,8 @@ export interface Backend {
   strategy: AuthStrategy;
   watchEntitlements(uid: string, onChange: (snapshot: EntitlementSnapshot) => void): () => void; // module:billing
   signInWithEmail(email: string, password: string): Promise<AuthUser>;
-  signUpWithEmail(email: string, password: string): Promise<AuthUser>;
+  /** null: the stack emailed a link to confirm the address, and signing in works once it is open. */
+  signUpWithEmail(email: string, password: string): Promise<AuthUser | null>;
   /** Emails a password reset, the stack's way: a link to a hosted page, or a code to type in. */
   sendPasswordReset(email: string): Promise<void>;
 }

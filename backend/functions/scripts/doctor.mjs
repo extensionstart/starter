@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import process from "node:process";
 import { parseEnv } from "node:util";
 import { firebaseSecret } from "../../payments/deploy-env.mjs";
+import { stripeApi } from "../../payments/stripe/api.mjs";
 import { EVENTS } from "../../payments/stripe/webhook.mjs";
 import { projectGuardError, resolveProjectId } from "./check-project.mjs";
 import {
@@ -185,33 +186,31 @@ if (apiLive && !billingDisabled) {
 // for the monthly credit allowance, say) never receives it.
 if (stripeKey && apiUrl && !billingDisabled) {
   try {
-    const response = await fetch("https://api.stripe.com/v1/webhook_endpoints?limit=100", {
-      headers: { Authorization: `Basic ${Buffer.from(`${stripeKey}:`).toString("base64")}` },
-    });
-    const endpoints = await response.json();
-    if (!response.ok) {
+    const { data: endpoints } = await stripeApi(stripeKey, "webhook_endpoints?limit=100");
+    const registered = endpoints.find((endpoint) => endpoint.url === `${apiUrl}/billing/webhook`);
+    if (!registered) {
+      bad("Stripe webhook not registered for this API URL", "pnpm stripe:webhook");
+    } else if (registered.status === "disabled") {
       bad(
-        `Stripe refused the webhook list: ${endpoints.error?.message ?? response.status}`,
-        "check the STRIPE_SECRET_KEY secret: firebase functions:secrets:set STRIPE_SECRET_KEY",
+        `Stripe webhook disabled (${registered.id}): a payment unlocks nothing`,
+        "enable it in the Stripe dashboard (Developers → Webhooks), then resend the events it missed",
       );
     } else {
-      const registered = (endpoints.data ?? []).find((e) => e.url === `${apiUrl}/billing/webhook`);
-      if (!registered) {
-        bad("Stripe webhook not registered for this API URL", "pnpm stripe:webhook");
-      } else {
-        const enabled = registered.enabled_events ?? [];
-        ok(`Stripe webhook registered (${registered.id}, ${enabled.length} events)`);
-        const missingEvents = missingWebhookEvents(enabled, EVENTS);
-        if (missingEvents.length > 0) {
-          bad(
-            `Webhook missing events: ${missingEvents.join(", ")}`,
-            "add them to the endpoint in the Stripe dashboard (Developers → Webhooks; the signing secret stays), or delete it and rerun `pnpm stripe:webhook`",
-          );
-        }
+      const enabled = registered.enabled_events ?? [];
+      ok(`Stripe webhook registered (${registered.id}, ${enabled.length} events)`);
+      const missingEvents = missingWebhookEvents(enabled, EVENTS);
+      if (missingEvents.length > 0) {
+        bad(
+          `Webhook missing events: ${missingEvents.join(", ")}`,
+          "add them to the endpoint in the Stripe dashboard (Developers → Webhooks; the signing secret stays), or delete it and rerun `pnpm stripe:webhook`",
+        );
       }
     }
   } catch (error) {
-    bad(`Stripe API unreachable: ${error.message}`);
+    bad(
+      `The Stripe webhook could not be checked: ${error.message}`,
+      "if Stripe refuses the key, set it again: firebase functions:secrets:set STRIPE_SECRET_KEY",
+    );
   }
 }
 

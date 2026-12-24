@@ -27,6 +27,8 @@ export const DAY_MS = 86_400_000;
 
 export interface PaywallState {
   installedAt: number;
+  /** When the no-card trial started; null while the config has none, unset in states older than the field. */
+  trialStartedAt?: number | null;
   /** Free-plan uses of free/limited features, toward the prompt threshold. */
   actions: number;
   /** Per-feature use inside the current period (limited features). */
@@ -45,8 +47,8 @@ export interface Identity {
   trialUsed?: boolean;
 }
 
-/** Why access was denied. "offline": the server could not be reached to consume a credit feature's credits. */
-export type DenyReason = "pro" | "limit" | "credits" | "signin" | "offline";
+/** Why access was denied. */
+export type DenyReason = "pro" | "limit" | "credits" | "signin";
 
 export type Verdict =
   | { allowed: true; remaining: number | null; resetsAt: number | null }
@@ -123,7 +125,7 @@ export function resolvePlan(config: ResolvedConfig, state: PaywallState, identit
   }
   const trial = config.trial;
   if (trial !== null && !trial.card) {
-    const endsAt = state.installedAt + trial.days * DAY_MS;
+    const endsAt = (state.trialStartedAt ?? state.installedAt) + trial.days * DAY_MS;
     if (now < endsAt) {
       return {
         plan: "pro",

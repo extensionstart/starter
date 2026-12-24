@@ -17,23 +17,35 @@ export async function signInWithEmail(client: SupabaseClient, email: string, pas
   }
 }
 
-export async function signUpWithEmail(client: SupabaseClient, email: string, password: string): Promise<AuthUser> {
+/**
+ * Creates the account. A guest gets the email and password in place instead
+ * (updateUser), so the uid is kept. An email that already has an account
+ * throws `email-in-use` and the UI points the user to sign in: accounts are
+ * never merged.
+ *
+ * Returns null while the address waits to be confirmed: Supabase emailed a
+ * link, and signing in works once it is open. Keep "Confirm email" on.
+ * Without it anyone can register someone else's address, and when that
+ * person later signs in with Google, both share one account.
+ */
+export async function signUpWithEmail(
+  client: SupabaseClient,
+  email: string,
+  password: string,
+): Promise<AuthUser | null> {
   try {
-    // A guest upgrades in place: updateUser attaches the email and password
-    // to the same user, so the uid is kept. If the email already has an
-    // account, this throws `email-in-use` and the UI points the user to sign
-    // in instead: accounts are never merged.
     const { data: sessionData } = await client.auth.getSession();
     if (sessionData.session?.user.is_anonymous === true) {
       const { data, error } = await client.auth.updateUser({ email, password });
       if (error) throw error;
-      return toAuthUserFromSupabase(data.user);
+      return data.user.is_anonymous === true ? null : toAuthUserFromSupabase(data.user);
     }
 
     const { data, error } = await client.auth.signUp({ email, password });
     if (error) throw error;
-    if (!data.user) throw new AuthError("unknown", "Sign-up returned no user");
-    return toAuthUserFromSupabase(data.user);
+    // For an address that has an account Supabase reports no error, only a user without identities.
+    if (data.user?.identities?.length === 0) throw new AuthError("email-in-use");
+    return data.session === null ? null : toAuthUserFromSupabase(data.session.user);
   } catch (error) {
     throw mapSupabaseAuthError(error);
   }

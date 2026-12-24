@@ -5,9 +5,6 @@
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
-  "engines": {
-    "node": "22"
-  },
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit && tsc -p test",
@@ -25,23 +22,18 @@
     "doctor": "node scripts/doctor.mjs"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.5",
-    "firebase-admin": "^14.5.0",
-    "firebase-functions": "^7.4.0",
-    "hono": "^4.13.13",
-    "stripe": "^20.4.0"
+    "@hono/node-server": "^2.1.13",
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1",
+    "hono": "^4.13.27",
+    "stripe": "^23.4.0"
   },
   "devDependencies": {
-    "@firebase/rules-unit-testing": "^5.0.2",
-    "@types/node": "^22.20.5",
-    "eslint": "^10.12.0",
-    "firebase": "^12.19.0",
-    "typescript": "^5.9.3",
-    "vitest": "^4.1.12"
-  },
-  "overrides": {
-    "@firebase/firestore": {
-      "@grpc/grpc-js": "^1.14.6"
-    }
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "firebase": "^13.5.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   }
 }

@@ -7,6 +7,7 @@ import AppProviders from "@/components/AppProviders";
 import BroadcastBanner from "@/components/BroadcastBanner";
 import PaywallOverlay from "@/components/PaywallOverlay"; // module:billing
 import YourFeature from "@/components/YourFeature";
+import { siteConfig } from "@/site.config";
 import { connectHub } from "@/utils/hub-presence"; // module:billing
 
 /**
@@ -16,6 +17,7 @@ import { connectHub } from "@/utils/hub-presence"; // module:billing
  * sizes to its content.
  */
 export function mountHub(surface: "popup" | "sidepanel"): void {
+  document.title = siteConfig.name; // screen readers announce it when the page opens
   // module:billing:start
   // Walls render over this page, and while it is open they stay off web
   // pages (utils/hub-presence.ts).

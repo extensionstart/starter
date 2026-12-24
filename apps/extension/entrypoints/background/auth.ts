@@ -31,21 +31,21 @@ strategy.onAuthStateChanged((user) => {
   else void browser.storage.local.remove("user");
 });
 
-// Anonymous-first: with WXT_ANONYMOUS_AUTH=true every install gets a guest
-// uid right away. Signing in later links the account in place, so the uid
-// and everything keyed on it survive. It waits for the stored session, so an
-// existing one is kept.
-const ANONYMOUS_AUTH = import.meta.env.WXT_ANONYMOUS_AUTH === "true";
-if (ANONYMOUS_AUTH && backend.configured) {
-  void strategy
-    .ready()
-    .then(async () => {
-      if ((await strategy.getUser()) === null) await strategy.signInAnonymously();
-    })
-    .catch((error: unknown) => {
-      console.error("Anonymous sign-in failed:", error);
-    });
+/**
+ * Anonymous-first: with WXT_ANONYMOUS_AUTH=true every install gets a guest
+ * uid right away. Signing in later links the account in place, so the uid
+ * and everything keyed on it survive. A stored session is kept. Offline it
+ * logs, and the next worker start tries again.
+ */
+async function signInGuest(): Promise<void> {
+  if (import.meta.env.WXT_ANONYMOUS_AUTH !== "true" || !backend.configured) return;
+  try {
+    if ((await strategy.getUser()) === null) await strategy.signInAnonymously();
+  } catch (error) {
+    console.error("Anonymous sign-in failed:", error);
+  }
 }
+void signInGuest();
 
 onMessage("signIn", () => {
   assertConfigured();
@@ -68,6 +68,7 @@ async function revokeAllSessions(): Promise<void> {
     const response = await fetch(`${API_URL}/auth/revoke`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5_000), // signing out must not hang on a slow server
     });
     if (!response.ok) console.warn(`Session revocation failed (${response.status}); signed out locally anyway.`);
   } catch (error) {
@@ -76,12 +77,12 @@ async function revokeAllSessions(): Promise<void> {
 }
 
 onMessage("signOut", async () => {
-  const user = await strategy.getUser();
+  // Offline, an expired session cannot be read. Signing out here still works.
+  const user = await strategy.getUser().catch(() => null);
   // A guest has nothing to revoke.
   if (user && !user.isAnonymous) await revokeAllSessions();
   await strategy.signOut();
-  // An anonymous-first install drops back to a fresh guest.
-  if (ANONYMOUS_AUTH && backend.configured) await strategy.signInAnonymously();
+  await signInGuest();
 });
 
 onMessage("emailSignIn", ({ email, password }) => {

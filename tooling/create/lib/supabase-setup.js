@@ -4,9 +4,9 @@
  * or picks a project, waits for it to come up, writes its URL and
  * publishable key into apps/extension/.env, applies the kit's migrations,
  * deploys the Edge Function, and switches on the auth settings the
- * extension needs (anonymous sign-ins, manual linking, email autoconfirm,
+ * extension needs (anonymous sign-ins, manual linking, confirmed emails,
  * the extension's redirect URL). It ends on a checklist of only the
- * dashboard steps still open. Google sign-in needs an OAuth client the
+ * dashboard steps still open. Google sign-in needs an OAuth client that
  * you create in Google Cloud; its id and secret reach the project
  * through the same API.
  *
@@ -113,6 +113,8 @@ export function validateRegion(region) {
 export const projectUrl = (ref) => `https://${ref}.supabase.co`;
 /** Where the Google OAuth client must send the browser back to. @param {string} ref */
 export const authCallbackUrl = (ref) => `${projectUrl(ref)}/auth/v1/callback`;
+/** The API's page where the link in a confirmation email ends (functions/api/app.ts). @param {string} ref */
+export const confirmedUrl = (ref) => `${projectUrl(ref)}/functions/v1/api/return/confirmed`;
 /** @param {string} ref */
 const dashboardUrl = (ref) => `https://supabase.com/dashboard/project/${ref}`;
 
@@ -281,7 +283,7 @@ export function buildDeployForm(files, { verifyJwt }, read = (path) => readFileS
  * Google Cloud) or that failed through the API, each linked to its screen,
  * and only while open. Unknown (null or missing) counts as open.
  * @param {string} ref
- * @param {{ extensionId?: string, state?: { google?: boolean | null, anonKeyInEnv?: boolean | null, redirectAllowed?: boolean | null } }} [opts]
+ * @param {{ extensionId?: string, state?: { google?: boolean | null, anonKeyInEnv?: boolean | null, redirectAllowed?: boolean | null, mailSender?: boolean | null } }} [opts]
  * @param {import("./output.js").Palette} [c]
  * @returns {string[]}
  */
@@ -323,10 +325,22 @@ export function buildChecklist(ref, opts = {}, c = PLAIN) {
       link: `${dashboardUrl(ref)}/auth/url-configuration`,
       bullets: [
         ["Redirect URLs → Add URL:", `  ${c.accent(uri)}`],
+        ["Site URL, where the link in a confirmation email ends:", `  ${c.accent(confirmedUrl(ref))}`],
+        ["Also under Authentication → Sign In / Providers: allow anonymous sign-ins and manual linking."],
+      ],
+    });
+  }
+  if (state.mailSender !== true) {
+    items.push({
+      title: "Connect your own email service before you launch",
+      hint: "SMTP: Resend, Postmark, Amazon SES, Brevo",
+      link: `${dashboardUrl(ref)}/auth/smtp`,
+      bullets: [
         [
-          "Also under Authentication → Sign In / Providers: allow anonymous sign-ins and manual linking,",
-          "and under Email turn off Confirm email.",
+          "Supabase's built-in one writes only to members of your Supabase team, two emails an hour:",
+          "nobody else can confirm an account or reset a password. Google sign-in needs no email.",
         ],
+        ["Connected? Rerun --supabase: it puts the code into the password reset email."],
       ],
     });
   }
@@ -337,7 +351,7 @@ export function buildChecklist(ref, opts = {}, c = PLAIN) {
       many: "steps outside the wizard.",
       none: [
         "Nothing left in the dashboard:",
-        "Google sign-in is on, the keys are in .env, and the extension's redirect URL is allowed.",
+        "Google sign-in, the keys, the redirect URL and your email service are all set.",
       ],
     },
     c,
@@ -578,6 +592,9 @@ export async function deployApi(token, ref, root, { api, log = print }) {
   return false;
 }
 
+/** What Supabase gives a new project: the link in an email would end on the developer's own machine. */
+const DEFAULT_SITE_URL = "http://localhost:3000";
+
 /**
  * The password reset email with the code (`{{ .Token }}`) the extension's
  * sign-in form takes. Supabase's default sends a link, which opens a web
@@ -596,11 +613,15 @@ export const RESET_EMAIL = {
 /**
  * Switch on the auth settings the extension needs: anonymous sign-ins (when
  * the extension runs anonymous-first), manual linking (so sign-in upgrades
- * the guest in place), email sign-in without a confirmation mail, a
- * password reset email that carries a code (unless the template already
- * has one, so your own wording stays), and the extension's redirect
- * URL on the allowlist. With a Google client id and secret, Google sign-in
- * too.
+ * the guest in place), email sign-in with a confirmed address, a page for
+ * the confirmation link to end on (unless you set a Site URL), a password
+ * reset email that carries a code (unless the template already has one, so
+ * your own wording stays), and the extension's redirect URL on the
+ * allowlist. With a Google client id and secret, Google sign-in too.
+ *
+ * "Confirm email" stays on: without it anyone can register someone else's
+ * address, and Supabase later links that person's Google sign-in to the
+ * same account.
  * @param {string} token @param {string} ref
  * @param {{
  *   api: ReturnType<typeof createSupabaseApi>,
@@ -609,26 +630,24 @@ export const RESET_EMAIL = {
  *   google?: { clientId: string, secret: string } | null,
  *   log?: (line?: string) => void,
  * }} deps
- * @returns {Promise<{ ok: boolean, google: boolean | null, redirectAllowed: boolean | null }>}
+ * @returns {Promise<{ ok: boolean, google: boolean | null, redirectAllowed: boolean | null, mailSender: boolean | null }>}
  */
 export async function configureAuth(token, ref, { api, anonymous, redirect, google = null, log = print }) {
   const current = await task("Reading the auth settings", () => api.getAuthConfig(token, ref), { done: null, log });
   if (!current.ok) {
     log(`  could not read the auth settings: ${apiErrorMessage(current)}`);
-    return { ok: false, google: null, redirectAllowed: null };
+    return { ok: false, google: null, redirectAllowed: null, mailSender: null };
   }
   const config = current.data ?? {};
-  // An empty template means Supabase's default, which sends only a link.
-  const resetByLink = !String(config.mailer_templates_recovery_content ?? "").includes("{{ .Token }}");
+  const mailSender = Boolean(config.smtp_host) || config.hook_send_email_enabled === true;
+  const siteUrl = String(config.site_url ?? "").replace(/\/$/, "");
   /** @type {Record<string, unknown>} */
   const patch = {
     external_email_enabled: true,
-    mailer_autoconfirm: true,
+    mailer_autoconfirm: false,
     security_manual_linking_enabled: true,
     ...(anonymous ? { external_anonymous_users_enabled: true } : {}),
-    ...(resetByLink
-      ? { mailer_subjects_recovery: RESET_EMAIL.subject, mailer_templates_recovery_content: RESET_EMAIL.content }
-      : {}),
+    ...(siteUrl === "" || siteUrl === DEFAULT_SITE_URL ? { site_url: confirmedUrl(ref) } : {}),
     ...(redirect ? { uri_allow_list: mergeAllowList(config.uri_allow_list, redirect) } : {}),
     ...(google
       ? {
@@ -644,13 +663,32 @@ export async function configureAuth(token, ref, { api, anonymous, redirect, goog
   });
   if (!result.ok) {
     log(`  could not update the auth settings: ${apiErrorMessage(result)}`);
-    return { ok: false, google: config.external_google_enabled === true ? true : null, redirectAllowed: null };
+    return {
+      ok: false,
+      google: config.external_google_enabled === true ? true : null,
+      redirectAllowed: null,
+      mailSender,
+    };
   }
   const settled = result.data && typeof result.data === "object" ? result.data : { ...config, ...patch };
+
+  // The reset email goes in a request of its own: a free project may change
+  // its templates only once it has its own email service, and Supabase
+  // refuses a whole request over one setting. An empty template is the
+  // default, which sends a link.
+  let resetByCode = String(config.mailer_templates_recovery_content ?? "").includes("{{ .Token }}");
+  if (!resetByCode) {
+    const reset = await api.patchAuthConfig(token, ref, {
+      mailer_subjects_recovery: RESET_EMAIL.subject,
+      mailer_templates_recovery_content: RESET_EMAIL.content,
+    });
+    resetByCode = reset.ok;
+    if (!reset.ok && mailSender) log(`  could not set the password reset email: ${apiErrorMessage(reset)}`);
+  }
   const on = [
-    "email sign-in without confirmation mail",
+    "email sign-in with a confirmed address",
     "manual linking",
-    "password reset by code",
+    ...(resetByCode ? ["password reset by code"] : []),
     ...(anonymous ? ["anonymous sign-ins"] : []),
     ...(redirect ? ["the extension's redirect URL"] : []),
     ...(google ? ["Google sign-in"] : []),
@@ -663,6 +701,7 @@ export async function configureAuth(token, ref, { api, anonymous, redirect, goog
     ok: true,
     google: settled.external_google_enabled === true,
     redirectAllowed: redirect === null || allowed.includes(redirect),
+    mailSender,
   };
 }
 
@@ -879,7 +918,8 @@ export async function runSupabaseSetup(
 
     const printChecklist = () => {
       log("");
-      const dashboard = { google: auth.google, anonKeyInEnv: anonKey !== null, redirectAllowed: auth.redirectAllowed };
+      const { google, redirectAllowed, mailSender } = auth;
+      const dashboard = { google, anonKeyInEnv: anonKey !== null, redirectAllowed, mailSender };
       for (const line of buildChecklist(ref, { extensionId: id ?? undefined, state: dashboard }, color)) log(line);
     };
     printChecklist();

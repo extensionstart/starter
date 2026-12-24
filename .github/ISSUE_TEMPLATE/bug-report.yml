@@ -35,4 +35,4 @@ body:
     attributes:
       label: Environment
       description: OS, Node and pnpm versions, browser and version.
-      placeholder: macOS 15, Node 22.14, pnpm 12.6, Chrome 142
+      placeholder: macOS 15, Node 24.24, pnpm 12.30, Chrome 142

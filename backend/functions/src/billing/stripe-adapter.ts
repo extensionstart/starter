@@ -86,6 +86,8 @@ interface SubscriptionObject {
   status: string;
   customer: string;
   cancel_at_period_end?: boolean;
+  /** When a planned cancellation takes effect, else null. */
+  cancel_at?: number | null;
   /** API versions before 2025-03-31; later ones carry it on the items. */
   current_period_end?: number;
   metadata?: Record<string, string>;
@@ -221,16 +223,19 @@ export function mapEvent(event: StripeEvent): EntitlementDelta[] {
       const status = event.type === "customer.subscription.deleted" ? "canceled" : subscriptionStatus(sub.status);
       if (uid === undefined || status === undefined) return [];
       const item = sub.items?.data?.[0];
-      // Webhooks render in the account's API version. From 2025-03-31 the
-      // billing period (a trial's end, the next renewal) lives on the item.
-      const periodEnd = sub.current_period_end ?? item?.current_period_end;
+      // The customer portal cancels a subscription by setting cancel_at, and
+      // cancel_at_period_end stays false (in flexible billing mode, which
+      // Checkout uses; the older classic mode sets the flag). Until then the
+      // date is the period's end: a trial's end, or the next renewal.
+      const cancelAt = sub.cancel_at ?? undefined;
+      const periodEnd = cancelAt ?? sub.current_period_end ?? item?.current_period_end;
       return [
         subscriptionDelta(uid, occurredAt, {
           id: sub.id,
           status,
           plan: item?.price?.lookup_key ?? null,
           currentPeriodEnd: periodEnd !== undefined ? periodEnd * 1000 : null,
-          cancelAtPeriodEnd: sub.cancel_at_period_end ?? false,
+          cancelAtPeriodEnd: cancelAt !== undefined || sub.cancel_at_period_end === true,
           customerId: sub.customer,
         }),
       ];

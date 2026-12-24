@@ -22,6 +22,7 @@ it("checkout sends the lookup key only, never a price id or an amount", async ()
     method: "POST",
     headers: { Authorization: "Bearer id-token", "Content-Type": "application/json" },
     body: JSON.stringify({ lookupKey: "premium_monthly" }),
+    signal: expect.any(AbortSignal),
   });
 });
 

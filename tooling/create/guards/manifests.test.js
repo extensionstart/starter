@@ -138,12 +138,13 @@ test("wxt.config.ts requests exactly the permissions the modules declare", () =>
     assert.deepEqual(
       [...requested].filter((p) => !declared.has(p)),
       [],
-      `${key} no module owns: the pruner can never remove it`,
+      `wxt.config.ts asks for ${key} that no module.json names. Add them to "${field}" in the module.json of the ` +
+        `feature that needs them. A feature of your own gets one: https://extensionstart.com/docs/guides/modules/`,
     );
     assert.deepEqual(
       [...declared].filter((p) => !requested.has(p)),
       [],
-      `module ${field} wxt.config.ts does not request`,
+      `A module.json names ${field} that wxt.config.ts does not ask for. Add them there, or remove them from the manifest`,
     );
   }
   assert.ok(manifestPermissions("permissions").has("storage"), "the parser finds the arrays");
@@ -157,7 +158,7 @@ test("the extension env template and the modules name the same WXT_ variables, c
   assert.deepEqual(
     declared.filter((name) => !template.includes(name)),
     [],
-    "a module env var the extension env template lacks",
+    "A module.json names WXT_ variables that apps/extension/.env.example lacks. Add a line for each there",
   );
   const owned = new Set(modules.flatMap((m) => (m.env ?? []).map((e) => e.name)));
   const names = template
@@ -169,7 +170,7 @@ test("the extension env template and the modules name the same WXT_ variables, c
   assert.deepEqual(
     names.filter((name) => !owned.has(name)),
     [],
-    "the env pruner can never remove these",
+    'apps/extension/.env.example has WXT_ variables that no module.json names. Add them to "env" in the module.json of the feature that reads them',
   );
 });
 

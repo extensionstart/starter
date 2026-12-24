@@ -78,7 +78,8 @@ export const siteConfig: SiteConfig = {
 
   /**
    * The hero picture: your first store screenshot, framed as a browser
-   * window. `address` and `tabs` are the fake address bar and tab titles.
+   * window. A shared link shows it too. `address` and `tabs` are the fake
+   * address bar and tab titles.
    */
   stage: {
     image: "/screenshots/ask.webp",

@@ -154,6 +154,8 @@ export interface CatalogPrice {
 export interface CheckoutInput {
   uid: string;
   email?: string;
+  /** The buyer's address, for a provider that guesses the country from it. */
+  ip?: string;
   /** Resolved to a price on the server. A client never sends a price id. */
   lookupKey: string;
   /** The provider customer to reuse, when one is recorded. */

@@ -27,9 +27,9 @@ export interface ExtensionProtocol {
   signIn(data: void): AuthUser;
   /** UI → background: revoke the account's sessions, sign out, and clear the stored user. */
   signOut(data: void): void;
-  /** UI → background: email/password flows. */
+  /** UI → background: email/password flows. A sign-up answers null while its address waits to be confirmed. */
   emailSignIn(data: { email: string; password: string }): AuthUser;
-  emailSignUp(data: { email: string; password: string }): AuthUser;
+  emailSignUp(data: { email: string; password: string }): AuthUser | null;
   emailPasswordReset(data: { email: string }): void;
   // module:backend-supabase:start
   /** Supabase: the reset email's code and the new password; signs the user in. */

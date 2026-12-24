@@ -9,7 +9,7 @@
  * lookup key and credit amounts in each price's custom_data. Paddle sets
  * trials on the price, so while BILLING_TRIAL_DAYS is above 0 (it must
  * match a `trial: { days, card: true }` in paywall.config.ts) each
- * recurring plan gets two prices: a card-free trial variant
+ * recurring plan gets two prices: a trial variant
  * (custom_data.trial = "true") and the base price, which checkout sells to
  * accounts that already had a trial.
  *
@@ -31,6 +31,7 @@ async function paddle(path, body) {
     method: body ? "POST" : "GET",
     headers: {
       Authorization: `Bearer ${apiKey}`,
+      "Paddle-Version": "1",
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
@@ -115,8 +116,6 @@ for (const plan of PLANS) {
             trial_period: {
               interval: "day",
               frequency: TRIAL_DAYS,
-              // Card-free, like the Stripe trial.
-              requires_payment_method: false,
             },
           }
         : {}),

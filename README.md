@@ -7,7 +7,7 @@ A free, open-source starter kit for browser extensions that charge money. You ge
 
 ## Try it in two minutes
 
-No accounts needed, only Node 22.12+ and pnpm 11+:
+No accounts needed, only Node 22.13+ and pnpm 11+:
 
 ```sh
 pnpm create extstart my-extension --yes
@@ -43,6 +43,8 @@ Made your copy with **Use this template**? Clone it, then run `pnpm install` and
 - **Backend:** Firebase (Cloud Functions and Firestore) or Supabase (beta: Edge Functions and Postgres).
 - **Website template:** landing page, help center, privacy policy and terms, ready for the store listing.
 - **Checks and releases:** 200+ automated tests, CI, store zips on a version tag, and instructions for AI coding agents.
+
+You already have an extension? The free [payments skill](https://github.com/extensionstart/skills) helps your coding agent add Stripe, Polar or Paddle to it, without this kit.
 
 [Docs](https://extensionstart.com/docs) · [Changelog](https://extensionstart.com/changelog/) · [Discussions](https://github.com/extensionstart/starter/discussions) · [Contributing](CONTRIBUTING.md) · MIT License (the fonts in `packages/ui/fonts/` are SIL OFL 1.1)
 
@@ -103,7 +105,7 @@ The wizard removes what you didn't choose, writes `apps/extension/.env`, and can
 
 Before you commit: `pnpm format`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm e2e` (the extension in a real Chromium). CI runs the same on every push.
 
-To release: bump `version` in `apps/extension/wxt.config.ts`, then push a `v1.2.3` tag. `release.yml` runs CI and builds the store zips into a GitHub Release. When you are ready, run "Publish to stores" in the Actions tab with that tag to upload them. The one-time store and GitHub setup is in `.claude/commands/prep-store-submission.md`.
+To release: bump `version` in `apps/extension/wxt.config.ts`, then tag it: `git tag v1.2.3 && git push origin v1.2.3`. `release.yml` runs CI and builds the store zips into a GitHub Release, from the committed `apps/extension/.env`. When you are ready, run "Publish to stores" in the Actions tab with that tag to upload them. The one-time store and GitHub setup is in `.claude/commands/prep-store-submission.md`.
 
 ## The files at the root
 
@@ -113,7 +115,8 @@ You rarely edit these. Each has one job:
 - `.prettierignore`, `.editorconfig`: formatting (`pnpm format`; the settings are the `prettier` key in `package.json`).
 - `eslint.config.js`: the lint rules for `packages/` (`pnpm lint`).
 - `.nvmrc`: the Node version.
-- `.gitignore`: what git never tracks, such as build output and `.env` files.
+- `.gitignore`: what git never tracks, such as build output and the backend's `.env` files.
+- `.gitattributes`: the same line endings on every computer.
 - `AGENTS.md`, `CLAUDE.md`, `.claude/commands/`, `.mcp.json`: instructions and recipes for AI coding agents (below).
 - `.github/workflows/`: CI on every push (`ci.yml`), the store release on a version tag (`release.yml`), and the store upload you start by hand (`publish-to-stores.yml`).
 - `LICENSE`: the kit's MIT license. Keep it with the kit's code; what you build on top is yours to license as you like. The fonts in `packages/ui/fonts/` carry their own license, `OFL.txt`.

@@ -42,3 +42,8 @@ export const paywallConfig = {
 
 /** The feature ids, typed, so a typo at a call site fails to compile instead of gating nothing. */
 export type FeatureId = keyof typeof paywallConfig.features;
+declare module "@extensionstart/paywall" {
+  interface Register {
+    featureId: FeatureId;
+  }
+}
