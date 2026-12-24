@@ -20,6 +20,7 @@ import {
   expect,
   expectBrowsingLeavesWorkerStopped,
   readStorage,
+  seedSignedIn,
   seedStorage,
   stopServiceWorkers,
   test,
@@ -204,17 +205,13 @@ test("a signed-in user's paywall is the plan picker, the same dialog Account's U
   context,
   extensionId,
   paywallRecipe,
-  signInFirst,
 }) => {
   test.skip(paywallRecipe === "trial", "a running trial opens Pro features");
   test.skip(paywallRecipe === "credits", "the premium action costs a credit instead of a plan");
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await dismissWall(page, paywallRecipe === "first-run");
-  // Seed only after the background settles signed out (see seedSignedIn).
-  if (!signInFirst) await page.getByRole("tab", { name: /account/i }).click();
-  await expect(page.getByRole("heading", { name: CONNECT_NOTICE })).toBeVisible();
-  await seedStorage(context, { user: PAID_USER.user, prices: CATALOG });
+  await seedSignedIn(page, { user: PAID_USER.user, prices: CATALOG });
   await dismissWall(page);
 
   // A locked click opens the plans directly, headed by the reason.
@@ -258,21 +255,13 @@ test("walls render on the sidepanel surface too (same decision everywhere)", asy
 });
 // module:sidepanel:end
 
-test("entitlement flip: paid state unlocks the open UI live", async ({
-  context,
-  extensionId,
-  paywallRecipe,
-  signInFirst,
-}) => {
+test("entitlement flip: paid state unlocks the open UI live", async ({ context, extensionId, paywallRecipe }) => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await dismissWall(page, paywallRecipe === "first-run");
-  // Let auth settle signed out first (see seedSignedIn).
-  if (!signInFirst) await page.getByRole("tab", { name: /account/i }).click();
-  await expect(page.getByRole("heading", { name: CONNECT_NOTICE })).toBeVisible();
 
   // What a sign-in and a paid webhook produce: the open popup flips with no reload.
-  await seedStorage(context, PAID_USER);
+  await seedSignedIn(page, PAID_USER);
 
   await page.getByRole("tab", { name: /account/i }).click();
   await expect(page.getByText("E2E User")).toBeVisible();
@@ -293,16 +282,13 @@ test("the plans close by themselves once checkout turns the plan paid (a trial c
   context,
   extensionId,
   paywallRecipe,
-  signInFirst,
 }) => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await dismissWall(page, paywallRecipe === "first-run");
-  if (!signInFirst) await page.getByRole("tab", { name: /account/i }).click();
-  await expect(page.getByRole("heading", { name: CONNECT_NOTICE })).toBeVisible();
 
   // Signed in on the free plan: Account's Upgrade opens the plans.
-  await seedStorage(context, { user: PAID_USER.user, prices: CATALOG });
+  await seedSignedIn(page, { user: PAID_USER.user, prices: CATALOG });
   await dismissWall(page);
   await page.getByRole("tab", { name: /account/i }).click();
   await page.getByRole("button", { name: /^upgrade$/i }).click();
@@ -354,16 +340,12 @@ test("theme via the Settings tab: dark applies across surfaces and survives SW d
   context,
   extensionId,
   paywallRecipe, // module:billing
-  signInFirst,
 }) => {
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await dismissWall(popup, paywallRecipe === "first-run"); // module:billing
-  // Let auth settle signed out (its first callback would wipe an earlier
-  // seed), then sign a user in, so the tabs exist in every sign-in mode.
-  if (!signInFirst) await popup.getByRole("tab", { name: /account/i }).click();
-  await expect(popup.getByRole("heading", { name: CONNECT_NOTICE })).toBeVisible();
-  await seedStorage(context, { user: PAID_USER.user });
+  // Signed in, so the tabs exist in every sign-in mode.
+  await seedSignedIn(popup, { user: PAID_USER.user });
   await dismissWall(popup); // module:billing
 
   await popup.getByRole("tab", { name: /settings/i }).click();
@@ -512,39 +494,18 @@ test("a stopped background stays stopped while the user browses", async ({ conte
 });
 
 // module:billing:start
-/**
- * Signed in on the free plan, with prices cached, back on Home. It seeds only
- * after the background settled signed out (the connect-your-project notice
- * shows): its first auth callback removes `user`, so a seed written earlier
- * would be wiped, as on a real worker start.
- */
-async function seedSignedIn(
-  page: import("@playwright/test").Page,
-  context: import("@playwright/test").BrowserContext,
-  signInFirst: boolean,
-): Promise<void> {
-  if (!signInFirst) await page.getByRole("tab", { name: /account/i }).click();
-  await expect(page.getByRole("heading", { name: CONNECT_NOTICE })).toBeVisible();
-  await seedStorage(context, { user: PAID_USER.user, prices: CATALOG });
-  await dismissWall(page);
-  await page.getByRole("tab").first().click();
-}
-
 test("a11y: arrow keys move through the tabs; the plan picker holds focus and closes on Escape", async ({
   context,
   extensionId,
   paywallRecipe,
   subscriptionCatalog,
-  signInFirst,
 }) => {
   test.skip(!subscriptionCatalog, "--billing-model rewrote the plan list this spec asserts");
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await dismissWall(page, paywallRecipe === "first-run");
-  if (!signInFirst) await page.getByRole("tab", { name: /account/i }).click();
-  await expect(page.getByRole("heading", { name: CONNECT_NOTICE })).toBeVisible();
   // Signed in on the free plan, the Account tab's plan row offers Upgrade.
-  await seedStorage(context, { user: PAID_USER.user, prices: CATALOG });
+  await seedSignedIn(page, { user: PAID_USER.user, prices: CATALOG });
   await dismissWall(page);
   await page.getByRole("tab", { name: /account/i }).click();
   await page.keyboard.press("ArrowLeft");
@@ -584,14 +545,14 @@ test("popup: a dialog taller than the popup sizes the document so the popup grow
   extensionId,
   paywallRecipe,
   subscriptionCatalog,
-  signInFirst,
 }) => {
   test.skip(!subscriptionCatalog, "--billing-model rewrote the plan list this spec measures");
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await expect(page.getByRole("button", { name: PREMIUM_BUTTON })).toBeVisible();
   await dismissWall(page, paywallRecipe === "first-run");
-  await seedSignedIn(page, context, signInFirst);
+  await seedSignedIn(page, { user: PAID_USER.user, prices: CATALOG });
+  await dismissWall(page);
 
   // Chrome sizes a popup window to its document, which a fixed overlay does
   // not count toward. A tab does not resize, so the viewport stands in for
@@ -632,7 +593,6 @@ test("popup: a dialog that grows refits the popup without a ResizeObserver loop"
   context,
   extensionId,
   paywallRecipe,
-  signInFirst,
 }) => {
   const page = await context.newPage();
   // The browser reports the loop as an error event on the window, not as a
@@ -646,7 +606,8 @@ test("popup: a dialog that grows refits the popup without a ResizeObserver loop"
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await expect(page.getByRole("button", { name: PREMIUM_BUTTON })).toBeVisible();
   await dismissWall(page, paywallRecipe === "first-run");
-  await seedSignedIn(page, context, signInFirst);
+  await seedSignedIn(page, { user: PAID_USER.user, prices: CATALOG });
+  await dismissWall(page);
   await page.getByRole("tab", { name: /account/i }).click();
   await page.getByRole("button", { name: /^upgrade$/i }).click();
   const picker = modals(page, PLAN_PICKER);

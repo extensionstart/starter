@@ -6,9 +6,11 @@
  *   any z-index the page sets; without the API, the host's maximum z-index
  *   applies (assets/shadow-host.css). UI inside positions itself with
  *   `fixed` against the viewport, like the status card.
+ * - Text: the wrapper sets the font, size and color an extension page gets
+ *   from its <html>. The isolation clears them, which leaves black Times.
  * - Font size: rem resolves against the page's <html> font size even inside
  *   a shadow root. The build converts rem to px (wxt.config.ts), and the
- *   wrapper pins 16px for any em math left.
+ *   wrapper's 16px (text-base) covers any em math left.
  * - Theme: the wrapper follows the settings store, never the page's classes.
  * - Portals: an overlay portaled to document.body leaves the shadow root and
  *   its styles. `render(container)` gets the wrapper: pass it as the
@@ -78,7 +80,7 @@ export async function mountShadowUi(
       shadow.addEventListener("click", usersOnly, { capture: true });
       promoteToTopLayer(shadowHost);
       const wrapper = document.createElement("div");
-      wrapper.style.fontSize = "16px"; // rem/em base, independent of the host
+      wrapper.className = "font-sans text-base text-foreground";
       container.append(wrapper);
       const stopTheme = followTheme(wrapper);
       const root = ReactDOM.createRoot(wrapper);

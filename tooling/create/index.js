@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
  * create-extstart: starts a new extension from the ExtensionStart starter,
- * or configures a clone of it in place. It has no runtime dependencies,
- * because the clone's copy runs before `pnpm install`.
+ * configures a clone of it in place, or updates one. It has no runtime
+ * dependencies, because the clone's copy runs before `pnpm install`.
  *
  *   pnpm create extstart my-extension                    (copies the starter into my-extension, then the questions)
  *   pnpm create extstart                                 (inside your clone)
  *   pnpm create extstart --yes --side-panel no           (headless: CI, audits)
+ *   pnpm create extstart --update                        (inside your clone: the newest release, as one commit)
  *
  * A full run: the questions, the plan (computed in full before anything is
  * written), the write, the typecheck, the Firebase or Supabase project step
@@ -34,20 +35,22 @@ import { color as c, createPrompter } from "./lib/prompts.js";
 import { askQuestions, BACKEND_IDS } from "./lib/questions.js";
 import { run } from "./lib/run.js";
 import { runSupabaseSetup } from "./lib/supabase-setup.js";
+import { runUpdate } from "./lib/update.js";
 import { formatWritten, runVerify, syncLockfile } from "./lib/verify.js";
 
 const { say, kv, ok, warn, step } = createOutput();
 
 /**
- * The steps that also run alone. Each writes only config files (the
- * Firebase config, .firebaserc, the .env files, the public key), so none
- * needs the questions, the prune or a clean tree, and each is safe to rerun
- * on a configured clone.
+ * The runs without the questions and the prune. The three setup steps write
+ * only config files (the Firebase config, .firebaserc, the .env files, the
+ * public key), so none needs a clean tree, and each is safe to rerun on a
+ * configured clone. The update makes one commit, and checks the tree itself.
  */
 const STANDALONE_STEPS = [
   { flag: "firebase", run: runFirebaseSetup },
   { flag: "supabase", run: runSupabaseSetup },
   { flag: "paymentsSetup", run: runPaymentsSetup },
+  { flag: "update", run: runUpdate },
 ];
 
 /**
@@ -84,7 +87,7 @@ async function main() {
   }
 
   const standalone = STANDALONE_STEPS.find(
-    (s) => args[/** @type {"firebase" | "supabase" | "paymentsSetup"} */ (s.flag)],
+    (s) => args[/** @type {"firebase" | "supabase" | "paymentsSetup" | "update"} */ (s.flag)],
   );
   if (standalone) return runStandalone(root, standalone, args);
 
@@ -127,6 +130,10 @@ async function newExtension(folder, rest) {
   const nodeProblem = nodeVersionProblem();
   if (nodeProblem !== null) {
     console.error(nodeProblem);
+    return 1;
+  }
+  if (args.update) {
+    console.error(`Run the update inside the project: cd ${folder}, then pnpm create extstart --update`);
     return 1;
   }
   const clone = findRoot(process.cwd());
@@ -236,7 +243,7 @@ async function configure(root, { args, prompter, modules }) {
 }
 
 /**
- * A step run on its own (`--firebase`, `--supabase`, `--payments-setup`).
+ * A step run on its own (`--firebase`, `--supabase`, `--payments-setup`, `--update`).
  * @param {string} root
  * @param {(typeof STANDALONE_STEPS)[number]} standalone
  * @param {Args} args
@@ -244,7 +251,7 @@ async function configure(root, { args, prompter, modules }) {
 async function runStandalone(root, standalone, args) {
   if (args.dryRun) {
     say(
-      "--dry-run previews the prune plan only; the Firebase, Supabase and payments steps have none. Nothing changed.",
+      "--dry-run previews the prune plan only; the Firebase, Supabase, payments and update steps have none. Nothing changed.",
     );
     return 0;
   }
@@ -288,11 +295,13 @@ function gitDirty(root) {
  * `pnpm create extstart` runs the copy published on npm, which can be older
  * than the clone. The clone's own copy (tooling/create) matches its module
  * layout, so a copy running from outside the clone hands over to it and a
- * stale release never prunes the wrong files. Returns the child's exit
+ * stale release never prunes the wrong files. An update is the exception:
+ * the clone's copy can be older than the command. Returns the child's exit
  * code, or null when there is nothing to hand over to.
  * @param {string[]} argv
  */
 function handOverToClone(argv) {
+  if (argv.includes("--update")) return null;
   const root = findRoot(process.cwd());
   if (!root) return null;
   const thisFile = resolve(fileURLToPath(import.meta.url));

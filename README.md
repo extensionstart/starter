@@ -42,7 +42,7 @@ Made your copy with **Use this template**? Clone it, then run `pnpm install` and
 - **Paywall:** one config file for what is free, limited or paid, and trials, with six tested recipes.
 - **Backend:** Firebase (Cloud Functions and Firestore) or Supabase (beta: Edge Functions and Postgres).
 - **Website template:** landing page, help center, privacy policy and terms, ready for the store listing.
-- **Checks and releases:** 200+ automated tests, CI, store zips on a version tag, and instructions for AI coding agents.
+- **Checks and releases:** 250+ automated tests, CI, store zips on a version tag, and instructions for AI coding agents.
 
 You already have an extension? The free [payments skill](https://github.com/extensionstart/skills) helps your coding agent add Stripe, Polar or Paddle to it, without this kit.
 
@@ -107,6 +107,8 @@ Before you commit: `pnpm format`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, an
 
 To release: bump `version` in `apps/extension/wxt.config.ts`, then tag it: `git tag v1.2.3 && git push origin v1.2.3`. `release.yml` runs CI and builds the store zips into a GitHub Release, from the committed `apps/extension/.env`. When you are ready, run "Publish to stores" in the Actions tab with that tag to upload them. The one-time store and GitHub setup is in `.claude/commands/prep-store-submission.md`.
 
+To bring a new release of the kit into your project, follow [Kit updates](https://extensionstart.com/docs/guides/updates/).
+
 ## The files at the root
 
 You rarely edit these. Each has one job:
@@ -124,4 +126,4 @@ You rarely edit these. Each has one job:
 
 ## AI agents
 
-Agent instructions live in `AGENTS.md`, which Cursor, Codex and Copilot read as is; `CLAUDE.md` is a symlink to it for Claude Code. Tested agent recipes for common tasks live in `.claude/commands/`: slash commands in Claude Code, copy-paste prompts anywhere else. `.mcp.json` preconfigures the [chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp) server, which lets an agent drive a live Chrome to debug the extension. Claude Code picks it up on first run; see the [AI agents guide](https://extensionstart.com/docs/guides/ai-agents/).
+Agent instructions live in `AGENTS.md`, which Cursor, Codex and Copilot read as is; `CLAUDE.md` imports it for Claude Code. Tested agent recipes for common tasks live in `.claude/commands/`: slash commands in Claude Code, copy-paste prompts anywhere else. `.mcp.json` preconfigures the [chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp) server, which lets an agent drive a live Chrome to debug the extension. Claude Code picks it up on first run; see the [AI agents guide](https://extensionstart.com/docs/guides/ai-agents/).

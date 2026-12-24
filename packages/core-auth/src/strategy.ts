@@ -5,9 +5,7 @@
  *
  * Every call waits for `auth.authStateReady()`. After a service-worker wake,
  * Firebase needs a moment to restore the persisted session, and a check that
- * runs before that sees a signed-out user who is really signed in. Needs
- * firebase 10.4 or later (authStateReady and the web-extension persistence
- * fixes); the kit pins ^12.
+ * runs before that sees a signed-out user who is really signed in.
  */
 import {
   linkWithCredential,

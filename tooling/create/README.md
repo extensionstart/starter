@@ -18,6 +18,12 @@ pnpm create extstart --supabase        # project, keys, schema, Edge Function, a
 pnpm create extstart --payments-setup  # provider key, products, webhook, deploy or secrets
 ```
 
+A new release of the kit comes into your project as one commit, with only what it changes for your answers ([updates guide](https://extensionstart.com/docs/guides/updates/)):
+
+```bash
+pnpm create extstart --update
+```
+
 Headless runs (CI, prune audits) take flags; `--dry-run` prints the prune plan and changes nothing:
 
 ```bash

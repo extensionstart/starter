@@ -8,3 +8,19 @@ project_id = "extensionstart"
 # the /return pages are public. The platform's JWT check would block the
 # webhook and the public routes.
 verify_jwt = false
+
+# For `supabase start`, which runs Supabase on your computer: the auth
+# settings the setup wizard makes on your project.
+[auth]
+site_url = "http://127.0.0.1:54321/functions/v1/api/return/confirmed"
+enable_manual_linking = true
+# With WXT_ANONYMOUS_AUTH=true in the extension's .env:
+# enable_anonymous_sign_ins = true
+
+[auth.email]
+enable_confirmations = true
+
+# The extension's form takes a code. Supabase's own email sends a link.
+[auth.email.template.recovery]
+subject = "Your password reset code"
+content_path = "./supabase/templates/recovery.html"

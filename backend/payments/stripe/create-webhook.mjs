@@ -7,9 +7,8 @@
  * this works before the first deploy, and one deploy then picks up both
  * secrets. No secret is printed.
  */
-import { execFileSync } from "node:child_process";
 import process from "node:process";
-import { fail, firebaseSecret, providerSecret } from "../deploy-env.mjs";
+import { fail, firebaseSecret, providerSecret, setFirebaseSecret } from "../deploy-env.mjs";
 import { createWebhookEndpoint, EVENTS } from "./webhook.mjs";
 
 // The webhook URL is the selected project's, so the guard runs first: a
@@ -36,10 +35,7 @@ if (result.status === "exists") {
   process.exit(0);
 }
 
-execFileSync("firebase", ["functions:secrets:set", "STRIPE_WEBHOOK_SECRET", "--data-file", "-"], {
-  input: result.secret,
-  stdio: ["pipe", "ignore", "inherit"],
-});
+setFirebaseSecret("STRIPE_WEBHOOK_SECRET", result.secret);
 
 console.log(`✓ Webhook ${result.id} created for ${webhookUrl} (${EVENTS.length} events)`);
 console.log("✓ Signing secret stored as STRIPE_WEBHOOK_SECRET");

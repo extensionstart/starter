@@ -7,7 +7,7 @@
 // which `firebase deploy` reads and a plain `node` script does not, so the
 // seeds load it here, and a secret the environment does not hold comes from
 // the project's Secret Manager.
-import { execFileSync } from "node:child_process";
+import { execSync } from "node:child_process";
 // module:backend-firebase:end
 import { existsSync } from "node:fs";
 import process from "node:process";
@@ -52,6 +52,11 @@ export function trialDays() {
 }
 
 // module:backend-firebase:start
+/*
+ * The Firebase CLI runs through a shell (execSync): on Windows npm installs
+ * it as `firebase.cmd`, which cannot be started directly.
+ */
+
 /**
  * A secret from the selected Firebase project's Secret Manager, or null
  * when it has none (or the Firebase CLI cannot reach it).
@@ -60,13 +65,26 @@ export function trialDays() {
  */
 export function firebaseSecret(name) {
   try {
-    return execFileSync("firebase", ["functions:secrets:access", name], {
+    return execSync(`firebase functions:secrets:access ${name}`, {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
   } catch {
     return null;
   }
+}
+
+/**
+ * Stores a secret there. The value goes in through stdin, so it never
+ * appears in a process list.
+ * @param {string} name
+ * @param {string} value
+ */
+export function setFirebaseSecret(name, value) {
+  execSync(`firebase functions:secrets:set ${name} --data-file -`, {
+    input: value,
+    stdio: ["pipe", "ignore", "inherit"],
+  });
 }
 // module:backend-firebase:end
 

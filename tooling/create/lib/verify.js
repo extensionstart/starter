@@ -5,7 +5,9 @@
  * only when it fails (--verbose streams it).
  */
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
+import process from "node:process";
 import { isVerbose, print, printCaptured, task } from "./output.js";
 import { runCaptured } from "./run.js";
 
@@ -71,6 +73,36 @@ export async function formatWritten(root, files, run = pnpmQuiet) {
   return (await run(root, ["exec", "prettier", "--write", "--ignore-unknown", "--log-level", "warn", ...present]))
     ? "formatted"
     : "failed";
+}
+
+/**
+ * Format files of another folder with the Prettier installed in `root`.
+ * The folder's own config and .prettierignore apply. Throws when Prettier
+ * fails; the error carries what it printed.
+ * @param {string} root the repo whose Prettier runs
+ * @param {string} tree the folder to format in
+ * @param {string[]} files relative to `tree`
+ */
+export async function formatTree(root, tree, files) {
+  if (files.length === 0) return;
+  const prettier = createRequire(join(root, "package.json")).resolve("prettier/bin/prettier.cjs");
+  await runCaptured(process.execPath, [prettier, "--write", "--ignore-unknown", "--log-level", "warn", ...files], {
+    cwd: tree,
+    inherit: isVerbose(),
+  });
+}
+
+/**
+ * Bring pnpm-lock.yaml in line with the package.json files, without
+ * installing anything. Throws when pnpm fails; the error carries what it
+ * printed.
+ * @param {string} tree
+ * @param {string[]} [flags]
+ */
+export async function lockTree(tree, flags = []) {
+  // --no-frozen-lockfile for the same reason as in syncLockfile.
+  const args = ["install", "--lockfile-only", "--no-frozen-lockfile", "--prefer-offline", ...flags];
+  await runCaptured("pnpm", args, { cwd: tree, inherit: isVerbose() });
 }
 
 /**

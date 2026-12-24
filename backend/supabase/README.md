@@ -22,6 +22,10 @@ path), and row security keeps every purchasable field out of client reach.
   signature check. Run `DENO_NO_PACKAGE_JSON=1 deno test --allow-read
   backend/supabase/tests` from the repo root (CI runs it). They sit outside
   `functions/api/`, so a deploy never uploads them.
+- `templates/`: the password reset email, with the code the extension's
+  form takes. The wizard puts it on your project, and `config.toml` on the
+  Supabase that `supabase start` runs on your computer
+  ([how](https://extensionstart.com/docs/guides/supabase/#run-it-on-your-computer)).
 - `migrations/`: the schema, who may read what (grants and row security),
   and the RPCs
   (`apply_webhook_event` commits a webhook event's writes with its dedupe

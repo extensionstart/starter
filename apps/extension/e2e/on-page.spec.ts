@@ -90,7 +90,7 @@ test("shadow UI on a hostile page: the status card keeps its size and can be hid
   await expect
     .poll(() =>
       host.evaluate((el) => {
-        const wrapper = el.shadowRoot?.querySelector("div");
+        const wrapper = el.shadowRoot?.querySelector("div.font-sans");
         return wrapper ? getComputedStyle(wrapper).fontSize : null;
       }),
     )
@@ -104,6 +104,8 @@ test("shadow UI on a hostile page: the status card keeps its size and can be hid
   const action = page.getByRole("button", { name: FREE_ACTION });
   await expect(action).toBeVisible();
   expect(await action.evaluate((el) => getComputedStyle(el).fontSize)).toBe("14px");
+  // The kit's font stack, not the browser's Times: WXT's reset clears the host's font.
+  expect(await action.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("system-ui");
 
   // Despite the cover, the card is the topmost thing at its own center, so
   // the click below reaches the button.

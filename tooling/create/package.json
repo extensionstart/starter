@@ -1,6 +1,6 @@
 {
   "name": "create-extstart",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Free, open-source Chrome extension starter kit with sign-in, payments and a paywall. `pnpm create extstart my-extension` sets up the WXT boilerplate with React, TypeScript, Stripe (or Polar, Paddle) and Firebase or Supabase.",
   "homepage": "https://extensionstart.com/docs/getting-started/quickstart/",
   "repository": {

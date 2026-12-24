@@ -1,6 +1,6 @@
 # ExtensionStart agent instructions
 
-Single source of truth for AI agents working in this repo. Cursor, Codex and Copilot read it as is; `CLAUDE.md` is a symlink to it for Claude Code, so edit only `AGENTS.md`.
+Single source of truth for AI agents working in this repo. Cursor, Codex and Copilot read it as is; `CLAUDE.md` imports it for Claude Code, so edit only `AGENTS.md`.
 
 ## Architecture map (pnpm workspace)
 
@@ -95,6 +95,7 @@ pnpm is pinned in `packageManager` (pnpm 12): pnpm 11 or newer (and 10.34.5) swi
 From root: `pnpm build` / `pnpm typecheck` / `pnpm lint` / `pnpm test` (each runs that script in every workspace package with `pnpm -r`: vitest in the packages and apps, node --test in the wizard) / `pnpm format` (Prettier; CI runs `pnpm format:check`). Unit tests run in Node without a DOM: keep page parsing and other logic in pure functions the unit tests can call, and cover what needs a real page or the extension in the e2e suite.
 Extension (root aliases forward to the package): `pnpm dev` (builds `.output/chrome-mv3-dev` and rebuilds on every edit; it opens no browser, so load that folder once in `chrome://extensions`) · `pnpm e2e` (builds, then the Playwright suite against the real extension) · `pnpm zip`/`zip:firefox`/`zip:edge` · `pnpm audit:remote-code` (scans built output) · `pnpm store-assets:capture` then `pnpm store-assets` (the store images, from a `pnpm build`).
 Release: bump `version` in `wxt.config.ts`, push that one tag (`git push origin v1.2.3`; GitHub starts no run for more than three tags at once, and `--tags` sends the starter's too); `release.yml` runs CI and packages the zips into a GitHub Release. Uploading them is a second step a person starts: Actions → "Publish to stores" with the tag (`publish-to-stores.yml`). The pre-flight, the one-time store setup and every secret: `/prep-store-submission` (`.claude/commands/prep-store-submission.md`).
+Kit updates: on a clean git tree, `pnpm create extstart --update` brings the newest starter release into a clone as one commit, then prints what is left to do (guide: https://extensionstart.com/docs/guides/updates/). Never merge or cherry-pick a starter tag: the wizard rewrote files at setup, so it stops in files nobody edited.
 <!-- module:backend-supabase:start -->
 Supabase function: `DENO_NO_PACKAGE_JSON=1 deno test --allow-read backend/supabase/tests` (the routes on `functions/api/app.ts`'s wiring, the store and the migrations, on a Postgres that runs in memory; CI's deno job runs it).
 <!-- module:backend-supabase:end -->

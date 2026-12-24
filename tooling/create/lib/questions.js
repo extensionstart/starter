@@ -53,6 +53,34 @@ const LOCKED = (/** @type {string} */ id) =>
  */
 
 /**
+ * The answers, read back from a clone: the defaults of a rerun, and what an
+ * update (lib/update.js) sets a release up with. Null where the clone does
+ * not say, such as a paywall you edited until it matches no recipe.
+ * @param {string} root
+ * @param {any[]} modules
+ */
+export function readAnswers(root, modules) {
+  const read = (/** @type {string} */ path) =>
+    existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : "";
+  const has = (/** @type {string} */ id) => modules.some((m) => m.id === id);
+  const site = read(APPLY_PATHS.siteConfig);
+  const stack = modules.find((m) => BACKEND_IDS.includes(m.id));
+  return {
+    name: readStringField(site, "name"),
+    description: readStringField(site, "description"),
+    palette: detectPalette(read(APPLY_PATHS.extensionCss)),
+    backend: stack?.id.replace("backend-", "") ?? null,
+    sidePanel: has("sidepanel") ? "yes" : "no",
+    onPage: has("on-page") ? "yes" : "no",
+    signIn: readStringField(site, "signIn"),
+    billingModel: has("billing") ? detectBillingModel(site) : FREE,
+    payments: has("billing") ? (shippedProviders(modules.map((m) => m.id)).at(-1) ?? null) : null,
+    recipe: detectRecipe(read(APPLY_PATHS.paywallConfig)),
+    keepMarkers: stack !== undefined && markersIntact(root, stack),
+  };
+}
+
+/**
  * A menu question, answered by its flag first. `current` is what the clone
  * says now; when it matches no choice, an as-is entry keeps it. Returns the
  * new value, or null for no change.
@@ -84,10 +112,10 @@ async function ask({ flag, current, prompter, title, choices, fallback = null, a
  * come first, then any other file in packages/ui/palettes/ (your own).
  * An explicit --palette always applies, even the one the clone has, so it
  * also recolors the pages with marked colors to match.
+ * @param {string | null} current the palette the clone has
  * @param {Context} ctx
  */
-async function askPalette({ root, args, prompter }) {
-  const current = detectPalette(readFileSync(join(root, APPLY_PATHS.extensionCss), "utf8"));
+async function askPalette(current, { root, args, prompter }) {
   const files = readdirSync(join(root, "packages/ui/palettes"))
     .filter((file) => file.endsWith(".css"))
     .map((file) => file.slice(0, -".css".length));
@@ -379,15 +407,16 @@ export async function askQuestions(
     ? preflights.firebase().catch(() => ({ installed: false, version: null, email: null }))
     : null;
 
-  const site = readFileSync(join(root, APPLY_PATHS.siteConfig), "utf8");
-  const currentName = readStringField(site, "name") ?? "ExtensionStart";
-  const currentDescription = readStringField(site, "description") ?? "";
+  // Every question below defaults to what the clone says now.
+  const current = readAnswers(root, modules);
+  const currentName = current.name ?? "ExtensionStart";
+  const currentDescription = current.description ?? "";
   const name = args.name ?? (prompter ? await prompter.ask("Extension name", currentName) : currentName);
   const description =
     args.description ??
     (prompter ? await prompter.ask("One-line description", currentDescription) : currentDescription);
 
-  const palette = await askPalette(ctx);
+  const palette = await askPalette(current.palette, ctx);
   const availableBackends = BACKEND_IDS.filter((id) => modules.some((m) => m.id === id));
   const found = await askBackend(availableBackends, preflight, preflights.supabase, ctx);
   const billingState = moduleState(root, modules, "billing");
@@ -398,16 +427,6 @@ export async function askQuestions(
   const ignored = (/** @type {string} */ flag, /** @type {string | null} */ value) => {
     if (value !== null) out.say(c.dim(`  ${flag} ${value} ignored: the extension is free`));
     return null;
-  };
-
-  // Every question below defaults to what the clone says now.
-  const paywallPath = join(root, APPLY_PATHS.paywallConfig);
-  const paywallSource = existsSync(paywallPath) ? readFileSync(paywallPath, "utf8") : null;
-  const current = {
-    signIn: readStringField(site, "signIn"),
-    billingModel: detectBillingModel(site),
-    provider: currentProvider(root, found.backend),
-    recipe: paywallSource === null ? null : detectRecipe(paywallSource),
   };
 
   // The first screen of a signed-out user. The paywall asks for an account
@@ -437,12 +456,11 @@ export async function askQuestions(
   // keeps or drops, so a configured clone offers only Stripe and the one it
   // kept. PAYMENT_PROVIDER picks between them per deploy.
   const shipped = shippedProviders(modules.map((m) => m.id));
-  const provider = billingKept
-    ? await askProvider(shipped, current.provider, ctx)
-    : ignored("--payments", args.payments);
+  const recorded = currentProvider(root, found.backend);
+  const provider = billingKept ? await askProvider(shipped, recorded, ctx) : ignored("--payments", args.payments);
 
   const recipe =
-    billingKept && paywallSource !== null
+    billingKept && existsSync(join(root, APPLY_PATHS.paywallConfig))
       ? await ask({
           flag: args.recipe,
           current: current.recipe,
@@ -492,7 +510,7 @@ export async function askQuestions(
     billingModel,
     billingKept,
     provider,
-    providerChanged: provider !== null && provider !== current.provider,
+    providerChanged: provider !== null && provider !== recorded,
     recipe,
   };
 }

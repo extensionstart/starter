@@ -231,6 +231,17 @@ export async function seedStorage(context: BrowserContext, items: Record<string,
   await worker.evaluate((data) => new Promise<void>((resolve) => chrome.storage.local.set(data, resolve)), items);
 }
 
+/**
+ * Signs a user in on an extension page: stores what the background stores
+ * after a sign-in. On every start the background first learns that nobody is
+ * signed in (this build has no project) and removes a stored user. Its answer
+ * to "signOut" comes after that, so the user written here stays.
+ */
+export async function seedSignedIn(page: Page, items: Record<string, unknown>): Promise<void> {
+  await page.evaluate(() => chrome.runtime.sendMessage({ __coreExt: true, type: "signOut" }));
+  await seedStorage(page.context(), items);
+}
+
 export async function readStorage(context: BrowserContext, key: string): Promise<unknown> {
   const worker = await backgroundWorker(context);
   return worker.evaluate(

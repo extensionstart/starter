@@ -6,7 +6,7 @@
  * uninstall survey at /uninstall. The extension's icon goes to /icon.png,
  * where those pages show it next to the product's name.
  */
-import { execFileSync } from "node:child_process";
+import { execSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,11 +32,7 @@ export function stage({ here, root, build = buildSite }) {
 }
 
 function buildSite(root) {
-  execFileSync("pnpm", ["--filter", "@extensionstart/site", "build"], {
-    cwd: root,
-    stdio: "inherit",
-    shell: process.platform === "win32",
-  });
+  execSync("pnpm --filter @extensionstart/site build", { cwd: root, stdio: "inherit" });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

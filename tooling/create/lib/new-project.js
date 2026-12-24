@@ -14,7 +14,8 @@ import { color as c } from "./prompts.js";
 import { run, runCaptured } from "./run.js";
 
 /** The public starter. EXTSTART_STARTER_URL overrides it (the wizard's tests clone a local repo). */
-export const STARTER_URL = "https://github.com/extensionstart/starter.git";
+export const starterUrl = (env = process.env) =>
+  env["EXTSTART_STARTER_URL"] || "https://github.com/extensionstart/starter.git";
 
 /**
  * The folder argument, when the run starts a new extension: the first
@@ -96,7 +97,7 @@ export async function startNewExtension(
     return 1;
   }
 
-  const url = env["EXTSTART_STARTER_URL"] || STARTER_URL;
+  const url = starterUrl(env);
   say(`\nA new extension in ${c.accent(folder)}, from the ExtensionStart starter`);
   try {
     await task(

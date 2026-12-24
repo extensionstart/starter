@@ -14,11 +14,12 @@ import { SIGN_IN_POLICIES } from "./site-config.js";
  * @typedef {{
  *   help: boolean, yes: boolean, dryRun: boolean, force: boolean, skipVerify: boolean, withTests: boolean, verbose: boolean,
  *   keepMarkers: boolean, firebase: boolean, firebaseCreate: boolean, supabase: boolean, supabaseCreate: boolean,
- *   paymentsSetup: boolean,
+ *   paymentsSetup: boolean, update: boolean,
  *   name: string | null, description: string | null, palette: string | null,
  *   sidePanel: string | null, onPage: string | null, backend: string | null,
  *   payments: string | null, billingModel: string | null, recipe: string | null, signIn: string | null,
  *   firebaseProject: string | null, supabaseProject: string | null, supabaseOrg: string | null, supabaseRegion: string | null,
+ *   from: string | null,
  * }} Args
  */
 
@@ -111,6 +112,13 @@ const OPTIONS = [
     help: "with --supabase-create: the region (default us-east-1)",
   },
   { key: "paymentsSetup", flag: "--payments-setup", help: "run only the payments step" },
+  { key: "update", flag: "--update", help: "bring the newest release into this project, as one commit" },
+  {
+    key: "from",
+    flag: "--from",
+    value: "<version>",
+    help: "with --update: the release the project is on (default: the one its files match best)",
+  },
   { key: "yes", flag: "--yes", short: "-y", help: "no prompts: the flags, else the defaults" },
   { key: "dryRun", flag: "--dry-run", help: "print the prune plan, change nothing" },
   { key: "force", flag: "--force", help: "run on a dirty git working tree" },
@@ -125,7 +133,7 @@ const usage = (/** @type {(typeof OPTIONS)[number]} */ o) =>
 const WIDTH = Math.max(...OPTIONS.map((o) => usage(o).length)) + 2;
 
 export const HELP = [
-  "create-extstart: start a new ExtensionStart extension, or configure your clone in place",
+  "create-extstart: start a new ExtensionStart extension, or configure or update your clone in place",
   "",
   "Usage: create-extstart [folder] [options]",
   "  with a folder: copies the starter into it, then the questions there",
@@ -166,4 +174,20 @@ export function parseArgs(argv) {
     throw new Error(`Unknown --palette "${args.palette}": a palette is a file name in packages/ui/palettes/`);
   }
   return args;
+}
+
+/**
+ * The command line that gives these answers: parseArgs the other way round.
+ * An answer that is null, false or missing is left out, and so is one whose
+ * flag `takes` refuses.
+ * @param {Partial<Args>} answers
+ * @param {(flag: string) => boolean} [takes]
+ * @returns {string[]}
+ */
+export function toArgv(answers, takes = () => true) {
+  return OPTIONS.flatMap(({ key, flag, value }) => {
+    const answer = answers[key];
+    if (answer === null || answer === undefined || answer === false || !takes(flag)) return [];
+    return value ? [flag, String(answer)] : [flag];
+  });
 }

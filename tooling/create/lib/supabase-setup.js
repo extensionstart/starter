@@ -37,6 +37,7 @@ const PATHS = {
   migrations: "backend/supabase/migrations",
   functionDir: "backend/supabase/functions/api",
   configToml: "backend/supabase/config.toml",
+  resetEmail: "backend/supabase/templates/recovery.html",
 };
 /**
  * How the Supabase CLI names the function's files when it uploads them:
@@ -596,33 +597,19 @@ export async function deployApi(token, ref, root, { api, log = print }) {
 const DEFAULT_SITE_URL = "http://localhost:3000";
 
 /**
- * The password reset email with the code (`{{ .Token }}`) the extension's
- * sign-in form takes. Supabase's default sends a link, which opens a web
- * page where nothing can finish the reset.
- */
-export const RESET_EMAIL = {
-  subject: "Your password reset code",
-  content: [
-    "<h2>Reset your password</h2>",
-    "<p>Enter this code in the extension, with your new password:</p>",
-    '<p style="font-size:24px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>',
-    "<p>If you did not ask for a reset, ignore this email: your password stays as it is.</p>",
-  ].join("\n"),
-};
-
-/**
  * Switch on the auth settings the extension needs: anonymous sign-ins (when
  * the extension runs anonymous-first), manual linking (so sign-in upgrades
  * the guest in place), email sign-in with a confirmed address, a page for
- * the confirmation link to end on (unless you set a Site URL), a password
- * reset email that carries a code (unless the template already has one, so
+ * the confirmation link to end on (unless you set a Site URL), the kit's
+ * password reset email with a code (unless your template already has one, so
  * your own wording stays), and the extension's redirect URL on the
  * allowlist. With a Google client id and secret, Google sign-in too.
+ * backend/supabase/config.toml has the same settings for a local run.
  *
  * "Confirm email" stays on: without it anyone can register someone else's
  * address, and Supabase later links that person's Google sign-in to the
  * same account.
- * @param {string} token @param {string} ref
+ * @param {string} token @param {string} ref @param {string} root
  * @param {{
  *   api: ReturnType<typeof createSupabaseApi>,
  *   anonymous: boolean,
@@ -632,7 +619,7 @@ export const RESET_EMAIL = {
  * }} deps
  * @returns {Promise<{ ok: boolean, google: boolean | null, redirectAllowed: boolean | null, mailSender: boolean | null }>}
  */
-export async function configureAuth(token, ref, { api, anonymous, redirect, google = null, log = print }) {
+export async function configureAuth(token, ref, root, { api, anonymous, redirect, google = null, log = print }) {
   const current = await task("Reading the auth settings", () => api.getAuthConfig(token, ref), { done: null, log });
   if (!current.ok) {
     log(`  could not read the auth settings: ${apiErrorMessage(current)}`);
@@ -675,12 +662,13 @@ export async function configureAuth(token, ref, { api, anonymous, redirect, goog
   // The reset email goes in a request of its own: a free project may change
   // its templates only once it has its own email service, and Supabase
   // refuses a whole request over one setting. An empty template is the
-  // default, which sends a link.
+  // default, which sends a link: it opens a web page, where nothing can
+  // finish the reset.
   let resetByCode = String(config.mailer_templates_recovery_content ?? "").includes("{{ .Token }}");
   if (!resetByCode) {
     const reset = await api.patchAuthConfig(token, ref, {
-      mailer_subjects_recovery: RESET_EMAIL.subject,
-      mailer_templates_recovery_content: RESET_EMAIL.content,
+      mailer_subjects_recovery: "Your password reset code",
+      mailer_templates_recovery_content: readFileSync(join(root, PATHS.resetEmail), "utf8"),
     });
     resetByCode = reset.ok;
     if (!reset.ok && mailSender) log(`  could not set the password reset email: ${apiErrorMessage(reset)}`);
@@ -914,7 +902,7 @@ export async function runSupabaseSetup(
     const anonymous = readEnv(readFileSync(join(root, PATHS.env), "utf8"), "WXT_ANONYMOUS_AUTH") === "true";
     const id = extensionId(root, log);
     const redirect = id !== null ? redirectUri(id) : null;
-    let auth = await configureAuth(token, ref, { api, anonymous, redirect, log });
+    let auth = await configureAuth(token, ref, root, { api, anonymous, redirect, log });
 
     const printChecklist = () => {
       log("");
@@ -929,7 +917,7 @@ export async function runSupabaseSetup(
       if (clientId !== null && secret === "") log(`  no secret given; Google stays off (${RERUN} adds both)`);
       if (clientId !== null && secret !== "") {
         const allowed = auth.redirectAllowed;
-        auth = await configureAuth(token, ref, { api, anonymous, redirect, google: { clientId, secret }, log });
+        auth = await configureAuth(token, ref, root, { api, anonymous, redirect, google: { clientId, secret }, log });
         auth = { ...auth, redirectAllowed: auth.redirectAllowed ?? allowed };
         // The paste closes the checklist's own step: show what is left now.
         printChecklist();
