@@ -3,23 +3,16 @@
  * trials, promo codes and Stripe Tax. Prices resolve by lookup_key, so a
  * price id never appears in client input or env.
  *
- * Every event finds its account without a customer-to-uid index: the
- * checkout session carries the uid as client_reference_id, the subscription
- * in its metadata (on every customer.subscription.* event), and a one-time
- * payment on its payment intent (so charge.refunded can revoke Lifetime).
+ * Every event finds its account without a customer-to-uid index: the server
+ * writes the uid into the metadata of the checkout session, of the
+ * subscription (on every customer.subscription.* event), and of a one-time
+ * payment's intent (so charge.refunded can revoke Lifetime).
  *
  * The SDK stays behind the StripeGateway port (stripe-gateway.ts), so every
  * mapping decision here is testable without Stripe.
  */
 import { parseCredits, toCatalog, type CatalogPriceInput } from "./catalog.js";
-import {
-  periodDeltas,
-  purchaseDelta,
-  refundDelta,
-  subscriptionDelta,
-  subscriptionEndedDelta,
-  subscriptionStatus,
-} from "./entitlements.js";
+import { periodDeltas, purchaseDelta, refundDelta, subscriptionDelta, subscriptionStatus } from "./entitlements.js";
 import {
   AlreadySubscribedError,
   NoBillingAccountError,
@@ -33,7 +26,6 @@ import {
 export interface StripeCheckoutParams {
   mode: "subscription" | "payment";
   priceId: string;
-  clientReferenceId: string;
   successUrl: string;
   cancelUrl: string;
   allowPromotionCodes: boolean;
@@ -117,7 +109,6 @@ export function createStripeAdapter(gateway: StripeGateway, config: StripeBillin
       const params: StripeCheckoutParams = {
         mode: price.type === "recurring" ? "subscription" : "payment",
         priceId: price.id,
-        clientReferenceId: input.uid,
         successUrl: config.successUrl,
         cancelUrl: config.cancelUrl,
         allowPromotionCodes: config.allowPromotionCodes,
@@ -188,16 +179,21 @@ export function mapEvent(event: StripeEvent): EntitlementDelta[] {
     // never granted, so it has nothing to revoke.
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
-      const uid = typeof object["client_reference_id"] === "string" ? object["client_reference_id"] : null;
-      if (uid === null) return [];
+      // Only the server can set metadata. A client_reference_id proves
+      // nothing: the address of a Payment Link takes any.
+      const metadata = (object["metadata"] ?? {}) as Record<string, string>;
+      const uid = metadata["uid"];
+      if (uid === undefined) return [];
       const customerId = typeof object["customer"] === "string" ? object["customer"] : null;
       // A subscription's state comes from customer.subscription.*; this
       // event only records the customer link the portal needs.
       if (object["mode"] !== "payment") return periodDeltas(uid, occurredAt, customerId, null);
       if (object["payment_status"] === "unpaid") return [];
-      const metadata = (object["metadata"] ?? {}) as Record<string, string>;
       return [
         purchaseDelta(uid, occurredAt, {
+          // The refund's charge names the payment intent. A session paid in
+          // full by a promotion code has none, and nothing to refund.
+          id: String(object["payment_intent"] ?? object["id"]),
           customerId,
           lookupKey: metadata["lookupKey"] ?? null,
           credits: parseCredits(metadata["credits"]),
@@ -206,8 +202,11 @@ export function mapEvent(event: StripeEvent): EntitlementDelta[] {
     }
 
     case "invoice.paid": {
-      // Each paid invoice of a metered subscription opens a period and
-      // resets its allowance. Other plans' invoices change nothing.
+      // The first invoice of a metered subscription (a trial's zero-amount one
+      // too) and every renewal open a period and reset its allowance. The
+      // invoice of a plan change (subscription_update) opens none, and other
+      // plans' invoices change nothing.
+      if (!["subscription_create", "subscription_cycle"].includes(String(object["billing_reason"]))) return [];
       const metadata = invoiceSubscriptionMetadata(object);
       const uid = metadata["uid"];
       if (uid === undefined) return [];
@@ -215,10 +214,11 @@ export function mapEvent(event: StripeEvent): EntitlementDelta[] {
     }
 
     case "customer.subscription.created":
-    case "customer.subscription.updated": {
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted": {
       const sub = object as unknown as SubscriptionObject;
       const uid = sub.metadata?.["uid"];
-      const status = subscriptionStatus(sub.status);
+      const status = event.type === "customer.subscription.deleted" ? "canceled" : subscriptionStatus(sub.status);
       if (uid === undefined || status === undefined) return [];
       const item = sub.items?.data?.[0];
       // Webhooks render in the account's API version. From 2025-03-31 the
@@ -226,6 +226,7 @@ export function mapEvent(event: StripeEvent): EntitlementDelta[] {
       const periodEnd = sub.current_period_end ?? item?.current_period_end;
       return [
         subscriptionDelta(uid, occurredAt, {
+          id: sub.id,
           status,
           plan: item?.price?.lookup_key ?? null,
           currentPeriodEnd: periodEnd !== undefined ? periodEnd * 1000 : null,
@@ -235,18 +236,18 @@ export function mapEvent(event: StripeEvent): EntitlementDelta[] {
       ];
     }
 
-    case "customer.subscription.deleted": {
-      const uid = (object as unknown as SubscriptionObject).metadata?.["uid"];
-      return uid === undefined ? [] : [subscriptionEndedDelta(uid, occurredAt)];
-    }
-
     case "charge.refunded": {
       // The metadata is the payment intent's, set at checkout. `refunded`
       // turns true only once the whole charge is refunded.
       const metadata = (object["metadata"] ?? {}) as Record<string, string>;
       const uid = metadata["uid"];
       if (uid === undefined || object["refunded"] !== true) return [];
-      return [refundDelta(uid, occurredAt, parseCredits(metadata["credits"]))];
+      return [
+        refundDelta(uid, occurredAt, {
+          id: String(object["payment_intent"]),
+          credits: parseCredits(metadata["credits"]),
+        }),
+      ];
     }
 
     default:

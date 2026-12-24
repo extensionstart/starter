@@ -311,7 +311,14 @@ describe("POST /billing/webhook", () => {
     const { call, docs, claims, processed } = setup({
       handleWebhook: async (rawBody, headers) => {
         received.push([rawBody, headers("stripe-signature")]);
-        return { eventId: "evt_1", deltas: [{ uid: "u1", occurredAt: 1, patch: { status: "active" } }] };
+        const purchase = {
+          id: "sub_1",
+          status: "active" as const,
+          plan: "premium_monthly",
+          currentPeriodEnd: null,
+          cancelAtPeriodEnd: false,
+        };
+        return { eventId: "evt_1", deltas: [{ uid: "u1", occurredAt: 1, purchase }] };
       },
     });
     const body = '{"id":"evt_1"}';

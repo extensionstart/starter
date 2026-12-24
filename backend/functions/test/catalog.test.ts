@@ -13,7 +13,7 @@ it("a malformed credit amount is no credit amount, in the picker and the webhook
     id: "evt_1",
     type: "checkout.session.completed",
     created: 1,
-    data: { object: { mode: "payment", client_reference_id: "u1", metadata: { uid: "u1", credits: "500abc" } } },
+    data: { object: { mode: "payment", metadata: { uid: "u1", credits: "500abc" } } },
   });
   expect(deltas[0]?.credits).toBeUndefined(); // …and the webhook grants none
 });

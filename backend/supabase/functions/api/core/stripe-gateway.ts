@@ -63,7 +63,6 @@ export function createStripeGateway(secretKey: string, webhookSecret: string, fe
       const session = await stripe.checkout.sessions.create({
         mode: params.mode,
         line_items: [{ price: params.priceId, quantity: 1 }],
-        client_reference_id: params.clientReferenceId,
         success_url: params.successUrl,
         cancel_url: params.cancelUrl,
         allow_promotion_codes: params.allowPromotionCodes,

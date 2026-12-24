@@ -108,6 +108,8 @@ for (const plan of PLANS) {
       description: `${plan.lookupKey}${variant.trial ? " (trial)" : ""}`,
       unit_price: { amount: String(plan.amount), currency_code: CURRENCY.toUpperCase() },
       billing_cycle: plan.interval !== null ? { interval: plan.interval, frequency: 1 } : null,
+      // Paddle's default lets a buyer pick up to 100.
+      quantity: { minimum: 1, maximum: 1 },
       ...(variant.trial
         ? {
             trial_period: {

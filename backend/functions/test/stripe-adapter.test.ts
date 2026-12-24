@@ -50,7 +50,6 @@ describe("createCheckout", () => {
     expect(calls.checkout[0]).toMatchObject({
       mode: "subscription",
       priceId: "price_premium_monthly",
-      clientReferenceId: "u1",
       allowPromotionCodes: true,
       automaticTax: false,
       metadata: { uid: "u1", lookupKey: "premium_monthly" },
@@ -143,66 +142,42 @@ function subscription(overrides: Record<string, unknown> = {}): Record<string, u
 
 describe("mapEvent: the webhook event table", () => {
   it("a payment-mode completion grants Lifetime, with the customer link when Stripe made a customer", () => {
-    const deltas = mapEvent(
-      event("checkout.session.completed", {
-        mode: "payment",
-        client_reference_id: "u1",
-        customer: "cus_1",
-        metadata: { uid: "u1", lookupKey: "premium_lifetime" },
-      }),
-    );
-    expect(deltas).toEqual([
-      {
-        uid: "u1",
-        occurredAt: OCCURRED,
-        patch: {
-          status: "lifetime",
-          plan: "premium_lifetime",
-          currentPeriodEnd: null,
-          cancelAtPeriodEnd: false,
-          customerId: "cus_1",
-        },
-      },
+    const session = {
+      id: "cs_1",
+      payment_intent: "pi_1",
+      mode: "payment",
+      customer: "cus_1",
+      metadata: { uid: "u1", lookupKey: "premium_lifetime" },
+    };
+    const purchase = { status: "lifetime", plan: "premium_lifetime", currentPeriodEnd: null, cancelAtPeriodEnd: false };
+    expect(mapEvent(event("checkout.session.completed", session))).toEqual([
+      { uid: "u1", occurredAt: OCCURRED, customerId: "cus_1", purchase: { id: "pi_1", ...purchase } },
     ]);
-    const noCustomer = mapEvent(
-      event("checkout.session.completed", {
-        mode: "payment",
-        client_reference_id: "u1",
-        customer: null,
-        metadata: { uid: "u1", lookupKey: "premium_lifetime" },
-      }),
-    );
-    expect(noCustomer[0]?.patch).toEqual({
-      status: "lifetime",
-      plan: "premium_lifetime",
-      currentPeriodEnd: null,
-      cancelAtPeriodEnd: false,
-    });
+    // A promotion code that covers the whole price leaves no payment intent.
+    const free = { ...session, payment_intent: null, customer: null };
+    expect(mapEvent(event("checkout.session.completed", free))).toEqual([
+      { uid: "u1", occurredAt: OCCURRED, purchase: { id: "cs_1", ...purchase } },
+    ]);
   });
 
   it("a credit pack (metadata.credits) grants credits and links the customer, never Lifetime", () => {
     const deltas = mapEvent(
       event("checkout.session.completed", {
         mode: "payment",
-        client_reference_id: "u1",
         customer: "cus_1",
         metadata: { uid: "u1", lookupKey: "credits_pack_small", credits: "500" },
       }),
     );
-    expect(deltas).toEqual([
-      { uid: "u1", occurredAt: OCCURRED, patch: { customerId: "cus_1" }, credits: { grant: 500 } },
-    ]);
+    expect(deltas).toEqual([{ uid: "u1", occurredAt: OCCURRED, customerId: "cus_1", credits: { grant: 500 } }]);
   });
 
   const lifetimeSession = {
     mode: "payment",
-    client_reference_id: "u1",
     customer: "cus_1",
     metadata: { uid: "u1", lookupKey: "premium_lifetime" },
   };
   const packSession = {
     mode: "payment",
-    client_reference_id: "u1",
     customer: "cus_1",
     metadata: { uid: "u1", lookupKey: "credits_pack_small", credits: "500" },
   };
@@ -210,7 +185,7 @@ describe("mapEvent: the webhook event table", () => {
   it("a one-time purchase grants only once paid: unpaid at completion (ACH, SEPA), it waits for async success", () => {
     for (const status of ["paid", "no_payment_required"]) {
       const deltas = mapEvent(event("checkout.session.completed", { ...lifetimeSession, payment_status: status }));
-      expect(deltas[0]?.patch.status, status).toBe("lifetime");
+      expect(deltas[0]?.purchase?.status, status).toBe("lifetime");
     }
     for (const session of [lifetimeSession, packSession]) {
       expect(mapEvent(event("checkout.session.completed", { ...session, payment_status: "unpaid" }))).toEqual([]);
@@ -218,28 +193,31 @@ describe("mapEvent: the webhook event table", () => {
     const lifetime = mapEvent(
       event("checkout.session.async_payment_succeeded", { ...lifetimeSession, payment_status: "paid" }),
     );
-    expect(lifetime[0]?.patch).toMatchObject({ status: "lifetime", plan: "premium_lifetime", customerId: "cus_1" });
+    expect(lifetime[0]).toMatchObject({
+      customerId: "cus_1",
+      purchase: { status: "lifetime", plan: "premium_lifetime" },
+    });
     const pack = mapEvent(
       event("checkout.session.async_payment_succeeded", { ...packSession, payment_status: "paid" }),
     );
     expect(pack[0]?.credits).toEqual({ grant: 500 });
   });
 
-  it("every Stripe subscription status out of good standing is canceled; incomplete touches nothing", () => {
+  it("every Stripe subscription status out of good standing is canceled; one never paid touches nothing", () => {
     const table: Array<[string, string | null]> = [
       ["trialing", "trialing"],
       ["active", "active"],
       ["past_due", "past_due"],
       ["canceled", "canceled"],
       ["unpaid", "canceled"],
-      ["incomplete", null], // checkout not finished: entitlements untouched
-      ["incomplete_expired", "canceled"],
+      ["incomplete", null], // checkout not finished
+      ["incomplete_expired", null], // and never will be: the customer may have paid in another one
       ["paused", "canceled"],
     ];
     for (const [stripeStatus, expected] of table) {
       const deltas = mapEvent(event("customer.subscription.updated", subscription({ status: stripeStatus })));
       if (expected === null) expect(deltas, stripeStatus).toEqual([]);
-      else expect(deltas[0]?.patch.status, stripeStatus).toBe(expected);
+      else expect(deltas[0]?.purchase?.status, stripeStatus).toBe(expected);
     }
   });
 
@@ -255,25 +233,24 @@ describe("mapEvent: the webhook event table", () => {
         }),
       ),
     );
-    expect(deltas[0]?.patch.currentPeriodEnd).toBe(trialEnd * 1000);
-    expect(deltas[0]?.patch.plan).toBe("premium_monthly");
+    expect(deltas[0]?.purchase).toMatchObject({ currentPeriodEnd: trialEnd * 1000, plan: "premium_monthly" });
   });
 
-  it("invoice.paid of a metered plan resets the allowance, in either invoice shape", () => {
+  it("a metered plan's first invoice and every renewal reset the allowance, in either invoice shape", () => {
     const metadata = { uid: "u1", monthly_credits: "1000" };
-    for (const invoice of [
-      { subscription_details: { metadata } },
-      { parent: { subscription_details: { metadata } } },
-    ]) {
-      expect(mapEvent(event("invoice.paid", invoice))).toEqual([
-        { uid: "u1", occurredAt: OCCURRED, patch: {}, credits: { setAllowance: 1000 } },
-      ]);
+    for (const shape of [{ subscription_details: { metadata } }, { parent: { subscription_details: { metadata } } }]) {
+      const paid = (billing_reason: string) => mapEvent(event("invoice.paid", { billing_reason, ...shape }));
+      for (const reason of ["subscription_create", "subscription_cycle"]) {
+        expect(paid(reason), reason).toEqual([{ uid: "u1", occurredAt: OCCURRED, credits: { setAllowance: 1000 } }]);
+      }
+      // The invoice of a plan change opens no period: switching back and forth must not refill the credits.
+      expect(paid("subscription_update")).toEqual([]);
     }
   });
 
   it("a refunded credit pack takes its credits back, status untouched", () => {
     const deltas = mapEvent(event("charge.refunded", { refunded: true, metadata: { uid: "u1", credits: "500" } }));
-    expect(deltas).toEqual([{ uid: "u1", occurredAt: OCCURRED, patch: {}, credits: { grant: -500 } }]);
+    expect(deltas).toEqual([{ uid: "u1", occurredAt: OCCURRED, credits: { grant: -500 } }]);
   });
 
   it("an event that is not ours (no uid) or not handled → no delta", () => {

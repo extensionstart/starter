@@ -10,9 +10,13 @@
  * extension only opens that URL in a tab; no provider script runs in it.
  *
  * The transaction's custom_data carries the uid, and Paddle copies it to
- * the subscription and every renewal. Refund adjustments carry none, so the
- * refund path reads the adjusted transaction: the one API call in the
- * webhook path.
+ * the subscription and every renewal. It says who bought, never what: the
+ * client-side token on the /pay page is public, so a customer can open a
+ * checkout with custom data of their own, or replace it in an open one
+ * (Paddle.Checkout.open, updateCheckout). What was bought comes from the
+ * custom_data of the event's price, which only the seller can set. Refund
+ * adjustments carry neither, so the refund path reads the adjusted
+ * transaction: the one API call in the webhook path.
  *
  * Paddle sets trials on the price, so the seed makes two variants of each
  * recurring plan. Checkout picks the trial one (custom_data.trial = "true")
@@ -27,7 +31,7 @@
  * Paddle API keys expire (after 90 days by default, a year at most), so
  * rotating PADDLE_API_KEY is part of running this provider.
  */
-import { parseCredits, toCatalog } from "./catalog.js";
+import { soldPlan, toCatalog } from "./catalog.js";
 import { periodDeltas, purchaseDelta, refundDelta, subscriptionDelta, subscriptionStatus } from "./entitlements.js";
 import {
   AlreadySubscribedError,
@@ -75,9 +79,7 @@ interface PaddlePrice {
 }
 
 /** The refund path's lookup of the adjusted transaction. */
-type TransactionLookup = (
-  transactionId: string,
-) => Promise<{ customData: Record<string, unknown>; subscriptionId: string | null }>;
+type TransactionLookup = (transactionId: string) => Promise<Record<string, unknown>>;
 
 export function createPaddleAdapter(config: PaddleConfig): BillingAdapter {
   const base = config.sandbox === true ? "https://sandbox-api.paddle.com" : "https://api.paddle.com";
@@ -132,12 +134,8 @@ export function createPaddleAdapter(config: PaddleConfig): BillingAdapter {
     return prices;
   }
 
-  const getTransaction: TransactionLookup = async (transactionId) => {
-    const { data } = await request<{
-      data: { custom_data?: Record<string, string> | null; subscription_id?: string | null };
-    }>(`/transactions/${transactionId}`);
-    return { customData: data.custom_data ?? {}, subscriptionId: data.subscription_id ?? null };
-  };
+  const getTransaction: TransactionLookup = async (transactionId) =>
+    (await request<{ data: Record<string, unknown> }>(`/transactions/${transactionId}`)).data;
 
   return {
     async createCheckout(input) {
@@ -154,22 +152,13 @@ export function createPaddleAdapter(config: PaddleConfig): BillingAdapter {
       if (price === undefined) throw new PriceUnavailableError(input.lookupKey);
       if (price.billing_cycle != null && input.hasPaidPlan === true) throw new AlreadySubscribedError();
 
-      // Credit amounts live in the price's custom_data (`credits` on packs,
-      // `monthly_credits` on metered plans). The server copies them into the
-      // transaction, so the webhook grants without an API call and a client
-      // never supplies an amount.
-      const customData: Record<string, string> = { uid: input.uid, lookupKey: input.lookupKey };
-      const packCredits = price.custom_data?.["credits"];
-      const monthlyCredits = price.custom_data?.["monthly_credits"];
-      if (packCredits !== undefined) customData["credits"] = packCredits;
-      if (monthlyCredits !== undefined) customData["monthly_credits"] = monthlyCredits;
-
       const { data } = await request<{ data: { checkout?: { url?: string | null } | null } }>("/transactions", {
         method: "POST",
         body: JSON.stringify({
           items: [{ price_id: price.id, quantity: 1 }],
-          custom_data: customData,
-          ...(input.email !== undefined ? { customer: { email: input.email } } : {}),
+          custom_data: { uid: input.uid },
+          // No email here: the API takes only an existing customer's id, so
+          // Paddle's checkout asks for it.
         }),
       });
       const url = data.checkout?.url;
@@ -213,9 +202,16 @@ export function createPaddleAdapter(config: PaddleConfig): BillingAdapter {
         `/customers/${input.customerId}/portal-sessions`,
         { method: "POST", body: JSON.stringify({}) },
       );
-      const url = data.urls?.general?.overview;
-      if (typeof url !== "string") throw new Error("[paddle] the portal session came back without an overview url");
-      return { url };
+      const overview = data.urls?.general?.overview;
+      if (typeof overview !== "string") {
+        throw new Error("[paddle] the portal session came back without an overview url");
+      }
+      // The token signs its holder in as the recorded customer, and that can
+      // be somebody else: Paddle sells to the customer whose email the buyer
+      // types. Without it, the portal mails a sign-in link to that address.
+      const url = new URL(overview);
+      url.searchParams.delete("token");
+      return { url: url.href };
     },
 
     async handleWebhook(rawBody, headers) {
@@ -296,39 +292,48 @@ async function verifyPaddleWebhook(
   };
 }
 
-function uidOf(customData: Record<string, unknown>): string | null {
-  const uid = customData["uid"];
+/** Who bought, from a transaction or a subscription. */
+function buyerOf(object: Record<string, unknown>): string | null {
+  const uid = (object["custom_data"] as Record<string, unknown> | null | undefined)?.["uid"];
   return typeof uid === "string" && uid !== "" ? uid : null;
+}
+
+/**
+ * What they bought: the kit's plan among the prices, or null when there is
+ * none. Three packs at once are three times the credits.
+ */
+function planOf(object: Record<string, unknown>): ReturnType<typeof soldPlan> {
+  const items = (object["items"] ?? []) as Array<{ price?: PaddlePrice | null; quantity?: number }>;
+  for (const { price, quantity = 1 } of items) {
+    const plan = soldPlan(price?.custom_data);
+    if (plan === null) continue;
+    const times = (credits: number | null) => (credits === null ? null : credits * quantity);
+    return { ...plan, credits: times(plan.credits), monthlyCredits: times(plan.monthlyCredits) };
+  }
+  return null;
 }
 
 /** Every Paddle event the backend acts on, and what it changes. */
 async function mapPaddleEvent(event: PaddleEvent, getTransaction: TransactionLookup): Promise<EntitlementDelta[]> {
   const occurredAt = event.occurredAt;
   const object = event.data;
-  const customData = (object["custom_data"] ?? {}) as Record<string, unknown>;
   const customerId = typeof object["customer_id"] === "string" ? object["customer_id"] : null;
-  const lookupKey = typeof customData["lookupKey"] === "string" ? customData["lookupKey"] : null;
 
   switch (event.type) {
     case "transaction.completed": {
-      const uid = uidOf(customData);
-      if (uid === null) return [];
+      const uid = buyerOf(object);
+      const plan = planOf(object);
+      if (uid === null || plan === null) return [];
+      const { lookupKey, credits, monthlyCredits } = plan;
       if (object["subscription_id"] == null) {
-        return [
-          purchaseDelta(uid, occurredAt, { customerId, lookupKey, credits: parseCredits(customData["credits"]) }),
-        ];
+        return [purchaseDelta(uid, occurredAt, { id: String(object["id"]), customerId, lookupKey, credits })];
       }
       // A subscription's transaction. The checkout that created it (origin
       // web or api, a trial's zero-amount one too) and every renewal
       // (subscription_recurring) open a billing period; plan changes and
       // one-off charges open none.
       const opensPeriod = ["web", "api", "subscription_recurring"].includes(String(object["origin"]));
-      return periodDeltas(
-        uid,
-        occurredAt,
-        customerId,
-        opensPeriod ? parseCredits(customData["monthly_credits"]) : null,
-      );
+      return periodDeltas(uid, occurredAt, customerId, opensPeriod ? monthlyCredits : null);
     }
 
     case "subscription.created":
@@ -339,18 +344,21 @@ async function mapPaddleEvent(event: PaddleEvent, getTransaction: TransactionLoo
     case "subscription.paused":
     case "subscription.resumed":
     case "subscription.canceled": {
-      const uid = uidOf(customData);
+      const uid = buyerOf(object);
+      const plan = planOf(object);
       const status = subscriptionStatus(object["status"]);
       if (uid === null || status === undefined) return [];
+      // A price the kit does not sell opens nothing. An end counts whatever the price says.
+      if (plan === null && status !== "canceled") return [];
       const scheduled = object["scheduled_change"] as { action?: string } | null | undefined;
       const period = object["current_billing_period"] as { ends_at?: string } | null | undefined;
-      const ended = status === "canceled";
       return [
         subscriptionDelta(uid, occurredAt, {
+          id: String(object["id"]),
           status,
-          plan: lookupKey,
-          currentPeriodEnd: !ended && typeof period?.ends_at === "string" ? Date.parse(period.ends_at) : null,
-          cancelAtPeriodEnd: !ended && scheduled?.action === "cancel",
+          plan: plan?.lookupKey ?? null,
+          currentPeriodEnd: typeof period?.ends_at === "string" ? Date.parse(period.ends_at) : null,
+          cancelAtPeriodEnd: scheduled?.action === "cancel",
           customerId,
         }),
       ];
@@ -358,19 +366,21 @@ async function mapPaddleEvent(event: PaddleEvent, getTransaction: TransactionLoo
 
     case "adjustment.updated":
     case "adjustment.created": {
-      // A refund or chargeback. Only a full, approved one takes the purchase
-      // back. Adjustments carry no custom_data, so it comes from the transaction.
-      if (object["action"] !== "refund" && object["action"] !== "chargeback") return [];
-      if (object["status"] !== "approved" || object["type"] !== "full") return [];
+      // The money went back, once approved: a full refund, or a chargeback
+      // (Paddle refunds some on their early warning). The buyer and the price
+      // come from the transaction.
+      const chargeback = object["action"] === "chargeback" || object["action"] === "chargeback_warning";
+      const fullRefund = object["action"] === "refund" && object["type"] === "full";
+      if (object["status"] !== "approved" || !(chargeback || fullRefund)) return [];
       const transactionId = object["transaction_id"];
       if (typeof transactionId !== "string") return [];
       const transaction = await getTransaction(transactionId);
-      const uid = uidOf(transaction.customData);
+      const uid = buyerOf(transaction);
+      const credits = planOf(transaction)?.credits ?? null;
       if (uid === null) return [];
-      const credits = parseCredits(transaction.customData["credits"]);
-      // A subscription's refund ends it through subscription.canceled.
-      if (credits === null && transaction.subscriptionId !== null) return [];
-      return [refundDelta(uid, occurredAt, credits)];
+      // A refund does not end a subscription. Canceling it does, in its own event.
+      if (credits === null && transaction["subscription_id"] != null) return [];
+      return [refundDelta(uid, occurredAt, { id: transactionId, credits })];
     }
 
     default:

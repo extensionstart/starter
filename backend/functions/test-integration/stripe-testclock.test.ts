@@ -220,7 +220,6 @@ describe.skipIf(!KEY)("credits allowance lifecycle", () => {
     doc = applyDelta(doc, {
       uid: "credits-user",
       occurredAt: Date.now(),
-      patch: {},
       credits: { grant: 500 },
     });
     expect(doc).toMatchObject({ creditsRemaining: 900, packCreditsRemaining: 500 });

@@ -18,7 +18,16 @@ import { memoryPorts } from "./fakes.js";
 
 export type CanonicalEvent =
   | { kind: "checkoutSubscription"; uid: string; customerId: string; eventId: string; at: number }
-  | { kind: "checkoutLifetime"; uid: string; customerId: string; plan: string; eventId: string; at: number }
+  | {
+      kind: "checkoutLifetime";
+      uid: string;
+      customerId: string;
+      plan: string;
+      /** The provider's id for the payment, "1" unless the test makes two. */
+      paymentId?: string;
+      eventId: string;
+      at: number;
+    }
   | {
       kind: "subscriptionStatus";
       uid: string;
@@ -27,16 +36,23 @@ export type CanonicalEvent =
       plan: string;
       cancelAtPeriodEnd?: boolean;
       periodEnd?: number;
+      /** The provider's id for the subscription, "sub_1" unless the test makes two. */
+      subscriptionId?: string;
       eventId: string;
       at: number;
     }
-  | { kind: "subscriptionDeleted"; uid: string; eventId: string; at: number }
+  | { kind: "subscriptionDeleted"; uid: string; subscriptionId?: string; eventId: string; at: number }
   /** The payment that opens a metered subscription's first period (a trial's zero-amount one too). */
   | { kind: "meteredFirstPeriod"; uid: string; customerId: string; monthlyCredits: number; eventId: string; at: number }
-  /** A full refund of the purchase. */
-  | { kind: "refund"; uid: string; eventId: string; at: number }
+  /** A full refund of the payment. */
+  | { kind: "refund"; uid: string; paymentId?: string; eventId: string; at: number }
   /** Part of the purchase refunded, the rest kept. */
-  | { kind: "partialRefund"; uid: string; eventId: string; at: number };
+  | { kind: "partialRefund"; uid: string; eventId: string; at: number }
+  /**
+   * A paid one-time purchase of something else in the same provider account,
+   * by one of the kit's users, with whatever a customer can write into it.
+   */
+  | { kind: "foreignPurchase"; uid: string; eventId: string; at: number };
 
 export interface AdapterContractBinding {
   /**
@@ -187,6 +203,88 @@ export function runBillingAdapterContract(name: string, makeBinding: () => Adapt
       expect(h.docs.get("u2")).toMatchObject({ paid: false, status: "refunded" });
     });
 
+    /** An account with more than one purchase: short events about u4's subscriptions and Lifetime payments. */
+    const subscription = (
+      subscriptionId: string,
+      status: "active" | "paused",
+      eventId: string,
+      at: number,
+    ): CanonicalEvent => ({
+      kind: "subscriptionStatus",
+      uid: "u4",
+      customerId: "c4",
+      status,
+      plan: "premium_monthly",
+      subscriptionId,
+      eventId,
+      at,
+    });
+    const subscriptionEnd = (subscriptionId: string, eventId: string, at: number): CanonicalEvent => ({
+      kind: "subscriptionDeleted",
+      uid: "u4",
+      subscriptionId,
+      eventId,
+      at,
+    });
+    const lifetime = (paymentId: string, eventId: string, at: number): CanonicalEvent => ({
+      kind: "checkoutLifetime",
+      uid: "u4",
+      customerId: "c4",
+      plan: "premium_lifetime",
+      paymentId,
+      eventId,
+      at,
+    });
+
+    it("Lifetime next to a subscription: the end of either leaves the other", async () => {
+      const h = createHarness(makeBinding());
+      const shows = (status: string) => expect(h.docs.get("u4")).toMatchObject({ paid: true, status });
+      await h.deliver(subscription("sub_1", "active", "e1", T));
+      // Lifetime counts even when a newer event about the subscription overtakes it.
+      await h.deliver(subscription("sub_1", "active", "e3", T + 2 * MIN));
+      await h.deliver(lifetime("1", "e2", T + MIN));
+      shows("lifetime");
+      // The buyer returns it, and the subscription is still there.
+      await h.deliver({ kind: "refund", uid: "u4", paymentId: "1", eventId: "e4", at: T + 3 * MIN });
+      shows("active");
+      // They buy it again, and this time the subscription ends.
+      await h.deliver(lifetime("2", "e5", T + 4 * MIN));
+      await h.deliver(subscriptionEnd("sub_1", "e6", T + 5 * MIN));
+      shows("lifetime");
+      expect(h.docs.get("u4")).toMatchObject({ plan: "premium_lifetime", currentPeriodEnd: null });
+
+      await h.deliver({ kind: "refund", uid: "u4", paymentId: "2", eventId: "e7", at: T + 6 * MIN });
+      expect(h.docs.get("u4")).toMatchObject({ paid: false, status: "refunded" });
+    });
+
+    it("two subscriptions, or two Lifetime payments: the end of one leaves the other", async () => {
+      const h = createHarness(makeBinding());
+      // The first one stops being paid, so the customer subscribes again.
+      await h.deliver(subscription("sub_1", "active", "e1", T));
+      await h.deliver(subscription("sub_1", "paused", "e2", T + MIN));
+      expect(h.docs.get("u4")).toMatchObject({ paid: false });
+      await h.deliver(subscription("sub_2", "active", "e3", T + 2 * MIN));
+      await h.deliver({
+        kind: "meteredFirstPeriod",
+        uid: "u4",
+        customerId: "c4",
+        monthlyCredits: 1000,
+        eventId: "e4",
+        at: T + 2 * MIN,
+      });
+      await h.deliver(subscription("sub_1", "paused", "e5", T + 3 * MIN));
+      await h.deliver(subscriptionEnd("sub_1", "e6", T + 4 * MIN));
+      expect(h.docs.get("u4")).toMatchObject({ paid: true, status: "active", creditsRemaining: 1000 });
+      await h.deliver(subscriptionEnd("sub_2", "e7", T + 5 * MIN));
+      expect(h.docs.get("u4")).toMatchObject({ paid: false, status: "canceled", creditsRemaining: 0 });
+
+      // Paid twice by mistake, and one payment refunded.
+      await h.deliver(lifetime("1", "e8", T + 6 * MIN));
+      await h.deliver(lifetime("2", "e9", T + 7 * MIN));
+      await h.deliver({ kind: "refund", uid: "u4", paymentId: "2", eventId: "e10", at: T + 8 * MIN });
+      expect(h.docs.get("u4")).toMatchObject({ paid: true, status: "lifetime" });
+    });
+
     it("only a full refund revokes: a partial one leaves the purchase", async () => {
       const h = createHarness(makeBinding());
       await h.deliver({
@@ -260,6 +358,31 @@ export function runBillingAdapterContract(name: string, makeBinding: () => Adapt
       expect(h.docs.get("u1")).toMatchObject({ paid: false, status: "canceled" });
     });
 
+    it("an end holds against another status from the same second, in either order", async () => {
+      // Stripe dates events to the second, so the end of a subscription can
+      // share its time with the update before it.
+      for (const endFirst of [true, false]) {
+        const h = createHarness(makeBinding());
+        const events: CanonicalEvent[] = [
+          { kind: "subscriptionDeleted", uid: "u1", eventId: "e2", at: T },
+          {
+            kind: "subscriptionStatus",
+            uid: "u1",
+            customerId: "c1",
+            status: "past_due",
+            plan: "p",
+            eventId: "e1",
+            at: T,
+          },
+        ];
+        for (const event of endFirst ? events : events.reverse()) await h.deliver(event);
+        expect(h.docs.get("u1"), endFirst ? "end first" : "end last").toMatchObject({
+          paid: false,
+          status: "canceled",
+        });
+      }
+    });
+
     it("a retry is dated by when the event happened, not by its redelivery", async () => {
       // e1's first delivery failed; the provider retries it after e2 landed.
       // Its signature is fresh, its event is not.
@@ -304,6 +427,12 @@ export function runBillingAdapterContract(name: string, makeBinding: () => Adapt
       await expect(binding.adapter.handleWebhook("{}", () => undefined)).rejects.toBeInstanceOf(
         WebhookVerificationError,
       );
+    });
+
+    it("a purchase the kit did not sell grants nothing", async () => {
+      const h = createHarness(makeBinding());
+      expect(await h.deliver({ kind: "foreignPurchase", uid: "u1", eventId: "e1", at: T })).toBe("ignored");
+      expect(h.docs.size).toBe(0);
     });
 
     it("unknown events are acknowledged without entitlement writes", async () => {

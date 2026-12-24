@@ -23,6 +23,22 @@ export function parseCredits(value: unknown): number | null {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
+/**
+ * What a webhook's product or price sells, from the metadata the seller gave
+ * it. Null without a lookup key: the kit does not sell it.
+ */
+export function soldPlan(
+  metadata: Record<string, unknown> | null | undefined,
+): Pick<CatalogPrice, "lookupKey" | "credits" | "monthlyCredits"> | null {
+  const lookupKey = metadata?.["lookup_key"];
+  if (typeof lookupKey !== "string") return null;
+  return {
+    lookupKey,
+    credits: parseCredits(metadata?.["credits"]),
+    monthlyCredits: parseCredits(metadata?.["monthly_credits"]),
+  };
+}
+
 /** A provider's interval as the catalog's; unknown or absent is null (one-time). */
 function parseInterval(value: string | null | undefined): CatalogInterval {
   return typeof value === "string" && INTERVALS.has(value) ? (value as Exclude<CatalogInterval, null>) : null;

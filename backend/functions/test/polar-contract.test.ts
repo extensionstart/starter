@@ -27,28 +27,33 @@ function encodePolar(event: CanonicalEvent): { type: string; data: Record<string
           billing_reason: "subscription_create",
           subscription_id: "sub_1",
           customer: { id: event.customerId, external_id: event.uid },
-          metadata: { uid: event.uid, lookupKey: "premium_monthly" },
+          metadata: { uid: event.uid },
+          product: { metadata: { lookup_key: "premium_monthly" } },
         },
       };
     case "checkoutLifetime":
       return {
         type: "order.paid",
         data: {
+          id: `order_${event.paymentId ?? "1"}`,
           billing_reason: "purchase",
           subscription_id: null,
           customer: { id: event.customerId, external_id: event.uid },
-          metadata: { uid: event.uid, lookupKey: event.plan },
+          metadata: { uid: event.uid },
+          product: { metadata: { lookup_key: event.plan } },
         },
       };
     case "subscriptionStatus":
       return {
         type: "subscription.updated",
         data: {
+          id: event.subscriptionId ?? "sub_1",
           status: event.status,
           cancel_at_period_end: event.cancelAtPeriodEnd ?? false,
           ...(event.periodEnd !== undefined ? { current_period_end: new Date(event.periodEnd).toISOString() } : {}),
           customer: { id: event.customerId, external_id: event.uid },
-          metadata: { uid: event.uid, lookupKey: event.plan },
+          metadata: { uid: event.uid },
+          product: { metadata: { lookup_key: event.plan } },
         },
       };
     case "meteredFirstPeriod":
@@ -58,17 +63,33 @@ function encodePolar(event: CanonicalEvent): { type: string; data: Record<string
           billing_reason: "subscription_create",
           subscription_id: "sub_1",
           customer: { id: event.customerId, external_id: event.uid },
-          metadata: {
-            uid: event.uid,
-            lookupKey: "premium_metered_monthly",
-            monthly_credits: String(event.monthlyCredits),
+          metadata: { uid: event.uid },
+          product: {
+            metadata: { lookup_key: "premium_metered_monthly", monthly_credits: String(event.monthlyCredits) },
           },
         },
       };
     case "subscriptionDeleted":
       return {
         type: "subscription.revoked",
-        data: { customer: { external_id: event.uid }, metadata: { uid: event.uid } },
+        data: {
+          id: event.subscriptionId ?? "sub_1",
+          customer: { external_id: event.uid },
+          metadata: { uid: event.uid },
+        },
+      };
+    case "foreignPurchase":
+      return {
+        type: "order.paid",
+        data: {
+          id: "order_book",
+          billing_reason: "purchase",
+          subscription_id: null,
+          // Polar keeps one customer per email, so the kit's uid is on this one too.
+          customer: { id: "c1", external_id: event.uid },
+          metadata: {},
+          product: { metadata: {} },
+        },
       };
     case "refund":
     case "partialRefund":
@@ -76,6 +97,7 @@ function encodePolar(event: CanonicalEvent): { type: string; data: Record<string
         // Polar sends order.refunded for both; the order status tells them apart.
         type: "order.refunded",
         data: {
+          id: `order_${(event.kind === "refund" ? event.paymentId : undefined) ?? "1"}`,
           status: event.kind === "refund" ? "refunded" : "partially_refunded",
           subscription_id: null,
           customer: { external_id: event.uid },
@@ -224,7 +246,8 @@ describe("Polar adapter specifics", () => {
         billing_reason: "purchase",
         subscription_id: null,
         customer: { id: "c9", external_id: "u9" },
-        metadata: { uid: "u9", lookupKey: "credits_500", credits: "500" },
+        metadata: { uid: "u9" },
+        product: { metadata: { lookup_key: "credits_500", credits: "500" } },
       },
     });
     const headers: Record<string, string> = {
@@ -237,47 +260,60 @@ describe("Polar adapter specifics", () => {
       {
         uid: "u9",
         occurredAt: 1_700_000_000_000,
-        patch: { customerId: "c9" },
+        customerId: "c9",
         credits: { grant: 500 },
       },
     ]);
   });
 
-  it("a cycle order resets the monthly allowance; a plan change order opens no period and resets nothing", async () => {
-    const rawBody = JSON.stringify({
-      type: "order.paid",
-      data: {
-        billing_reason: "subscription_cycle",
-        subscription_id: "sub_1",
-        customer: { external_id: "u3" },
-        metadata: { uid: "u3", lookupKey: "metered_monthly", monthly_credits: "1000" },
-      },
-    });
-    const headers: Record<string, string> = {
-      "webhook-id": "evt-cycle",
-      "webhook-timestamp": "1700000000",
-      "webhook-signature": sign("evt-cycle", 1_700_000_000, rawBody),
+  it("a cycle order resets the allowance to the current plan's; a plan change order resets nothing", async () => {
+    const order = async (billingReason: string, product: Record<string, string>) => {
+      const rawBody = JSON.stringify({
+        type: "order.paid",
+        data: {
+          billing_reason: billingReason,
+          subscription_id: "sub_1",
+          // Polar has one customer per email, which an earlier account may have named.
+          customer: { external_id: "u-earlier" },
+          // The metadata of the first checkout stays on the subscription.
+          metadata: { uid: "u3", monthly_credits: "1000" },
+          product: { metadata: product },
+        },
+      });
+      const headers: Record<string, string> = {
+        "webhook-id": "evt-order",
+        "webhook-timestamp": "1700000000",
+        "webhook-signature": sign("evt-order", 1_700_000_000, rawBody),
+      };
+      return (await adapter.handleWebhook(rawBody, (name) => headers[name.toLowerCase()])).deltas;
     };
-    const result = await adapter.handleWebhook(rawBody, (name) => headers[name.toLowerCase()]);
-    expect(result.deltas[0]?.credits).toEqual({ setAllowance: 1000 });
-
+    const metered = { lookup_key: "metered_monthly", monthly_credits: "1000" };
+    expect((await order("subscription_cycle", metered))[0]).toMatchObject({
+      uid: "u3",
+      credits: { setAllowance: 1000 },
+    });
     // A plan change order (subscription_update) opens no period: no allowance reset.
-    const updateBody = JSON.stringify({
-      type: "order.paid",
-      data: {
-        billing_reason: "subscription_update",
-        subscription_id: "sub_1",
-        customer: { external_id: "u3" },
-        metadata: { uid: "u3", lookupKey: "metered_monthly", monthly_credits: "1000" },
-      },
-    });
-    const updateHeaders: Record<string, string> = {
-      "webhook-id": "evt-update",
-      "webhook-timestamp": "1700000000",
-      "webhook-signature": sign("evt-update", 1_700_000_000, updateBody),
+    expect(await order("subscription_update", metered)).toEqual([]);
+    // The customer moved to a plan without credits in Polar's portal.
+    expect(await order("subscription_cycle", { lookup_key: "premium_monthly" })).toEqual([]);
+  });
+
+  it("a move to a product the kit does not sell ends the plan", async () => {
+    const statusOn = async (product: Record<string, string>) => {
+      const rawBody = JSON.stringify({
+        type: "subscription.updated",
+        data: { id: "sub_1", status: "active", metadata: { uid: "u3" }, product: { metadata: product } },
+      });
+      const headers: Record<string, string> = {
+        "webhook-id": "evt-move",
+        "webhook-timestamp": "1700000000",
+        "webhook-signature": sign("evt-move", 1_700_000_000, rawBody),
+      };
+      const { deltas } = await adapter.handleWebhook(rawBody, (name) => headers[name.toLowerCase()]);
+      return deltas[0]?.purchase?.status;
     };
-    const update = await adapter.handleWebhook(updateBody, (name) => updateHeaders[name.toLowerCase()]);
-    expect(update.deltas).toEqual([]);
+    expect(await statusOn({ lookup_key: "premium_yearly" })).toBe("active");
+    expect(await statusOn({})).toBe("canceled");
   });
 });
 

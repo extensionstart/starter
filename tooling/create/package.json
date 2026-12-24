@@ -1,7 +1,7 @@
 {
   "name": "create-extstart",
-  "version": "0.5.0",
-  "description": "ExtensionStart setup wizard: `pnpm create extstart my-extension` copies the free, open-source starter into a new folder and configures it. Inside a clone, it configures that clone in place.",
+  "version": "0.5.1",
+  "description": "Free, open-source Chrome extension starter kit with sign-in, payments and a paywall. `pnpm create extstart my-extension` sets up the WXT boilerplate with React, TypeScript, Stripe (or Polar, Paddle) and Firebase or Supabase.",
   "homepage": "https://extensionstart.com/docs/getting-started/quickstart/",
   "repository": {
     "type": "git",
@@ -14,11 +14,21 @@
   "license": "MIT",
   "keywords": [
     "chrome-extension",
+    "chrome-extension-starter",
+    "chrome-extension-boilerplate",
+    "chrome-extension-template",
     "browser-extension",
+    "web-extension",
     "manifest-v3",
     "wxt",
-    "starter",
+    "react",
+    "typescript",
+    "starter-kit",
     "boilerplate",
+    "template",
+    "paywall",
+    "payments",
+    "subscriptions",
     "stripe",
     "firebase",
     "supabase"

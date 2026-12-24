@@ -10,10 +10,10 @@
  * - Idempotent: an event's dedupe marker commits with its writes
  *   (EntitlementStore.applyEvent), so a replay writes nothing, and it
  *   re-mirrors the claims in case a failure cut them short.
- * - Stale-event guard: providers deliver out of order under retry, so a
- *   status change older than the doc's updatedAt is ignored. A customerId
- *   link or a credit op never moves updatedAt, so it cannot hide the
- *   subscription event it races with.
+ * - In any order: providers deliver out of order under retry, so an event
+ *   older than the last one about the same purchase is ignored. Each
+ *   subscription and Lifetime payment keeps its own state, because an
+ *   account can hold more than one and the end of one must not end another.
  * - `paid` is copied into the auth claims after every write, so a gated
  *   check reads the ID token without a database round trip.
  */
@@ -26,6 +26,7 @@ import {
   type EntitlementStatus,
   type EntitlementStore,
   type EventWrite,
+  type Purchase,
   type WebhookResult,
 } from "./types.ts";
 
@@ -42,8 +43,9 @@ export function isPaidStatus(status: EntitlementStatus | null): boolean {
 
 /**
  * A provider's subscription status as the kit's: every provider uses these
- * names, or some of them. Anything else (`incomplete`: checkout not
- * finished) is undefined and changes nothing.
+ * names, or some of them. Anything else is undefined and changes nothing:
+ * `incomplete` is a checkout nobody has paid yet, `incomplete_expired` one
+ * nobody ever paid.
  */
 const SUBSCRIPTION_STATUSES: Record<string, EntitlementStatus> = {
   trialing: "trialing",
@@ -51,8 +53,8 @@ const SUBSCRIPTION_STATUSES: Record<string, EntitlementStatus> = {
   past_due: "past_due",
   canceled: "canceled",
   unpaid: "canceled",
-  incomplete_expired: "canceled",
   paused: "canceled",
+  trial_ended: "canceled", // Polar: a trial without a card is over, and nobody has paid yet
 };
 
 export function subscriptionStatus(status: unknown): EntitlementStatus | undefined {
@@ -61,17 +63,15 @@ export function subscriptionStatus(status: unknown): EntitlementStatus | undefin
     : undefined;
 }
 
-/**
- * A subscription's state from a status event. A trial sets trialUsed for
- * good (trial-once). The monthly allowance lasts only while the
- * subscription is in good standing: a status the kit reads as canceled
- * (canceled, unpaid, paused, incomplete_expired) clears it and keeps the
- * packs, while past_due keeps it through the provider's payment retries.
- */
+/** Nothing renews and nothing is about to end: Lifetime, and whatever is over. */
+const NO_PERIOD = { currentPeriodEnd: null, cancelAtPeriodEnd: false };
+
+/** A subscription's state from a status event. A trial sets trialUsed for good (trial-once). */
 export function subscriptionDelta(
   uid: string,
   occurredAt: number,
-  state: {
+  subscription: {
+    id: string;
     status: EntitlementStatus;
     plan: string | null;
     currentPeriodEnd: number | null;
@@ -79,45 +79,34 @@ export function subscriptionDelta(
     customerId: string | null;
   },
 ): EntitlementDelta {
-  const { customerId, ...patch } = state;
+  const { customerId, ...purchase } = subscription;
   return {
     uid,
     occurredAt,
-    patch: {
-      ...patch,
-      ...(customerId !== null ? { customerId } : {}),
-      ...(state.status === "trialing" ? { trialUsed: true } : {}),
-    },
-    ...(state.status === "canceled" ? { credits: { setAllowance: null } } : {}),
-  };
-}
-
-/** A subscription that is over: its monthly allowance goes with it, purchased packs stay. */
-export function subscriptionEndedDelta(uid: string, occurredAt: number): EntitlementDelta {
-  return {
-    uid,
-    occurredAt,
-    patch: { status: "canceled", cancelAtPeriodEnd: false, currentPeriodEnd: null },
-    credits: { setAllowance: null },
+    purchase: purchase.status === "canceled" ? { ...purchase, ...NO_PERIOD } : purchase,
+    ...(customerId !== null ? { customerId } : {}),
+    ...(purchase.status === "trialing" ? { trialUsed: true } : {}),
   };
 }
 
 /**
- * A paid one-time purchase. A credit pack (`credits`, copied from the
- * price's metadata by the server at checkout, never from client input)
- * grants its credits; any other one-time price is Lifetime.
+ * A paid one-time purchase. A credit pack (`credits`, from the seller's
+ * catalog, never from anything the buyer can set) grants its credits; any
+ * other one-time price is Lifetime. `id` names the payment, and its refund
+ * carries the same one.
  */
 export function purchaseDelta(
   uid: string,
   occurredAt: number,
-  purchase: { customerId: string | null; lookupKey: string | null; credits: number | null },
+  payment: { id: string; customerId: string | null; lookupKey: string | null; credits: number | null },
 ): EntitlementDelta {
-  const link = purchase.customerId !== null ? { customerId: purchase.customerId } : {};
-  if (purchase.credits !== null) return { uid, occurredAt, patch: link, credits: { grant: purchase.credits } };
+  const link = payment.customerId !== null ? { customerId: payment.customerId } : {};
+  if (payment.credits !== null) return { uid, occurredAt, ...link, credits: { grant: payment.credits } };
   return {
     uid,
     occurredAt,
-    patch: { status: "lifetime", plan: purchase.lookupKey, currentPeriodEnd: null, cancelAtPeriodEnd: false, ...link },
+    ...link,
+    purchase: { id: payment.id, status: "lifetime", plan: payment.lookupKey, ...NO_PERIOD },
   };
 }
 
@@ -126,10 +115,14 @@ export function purchaseDelta(
  * (the balance stops at 0), or Lifetime. Every adapter skips a partial
  * refund: it is a goodwill credit on something the buyer keeps.
  */
-export function refundDelta(uid: string, occurredAt: number, credits: number | null): EntitlementDelta {
-  return credits !== null
-    ? { uid, occurredAt, patch: {}, credits: { grant: -credits } }
-    : { uid, occurredAt, patch: { status: "refunded", plan: null } };
+export function refundDelta(
+  uid: string,
+  occurredAt: number,
+  payment: { id: string; credits: number | null },
+): EntitlementDelta {
+  return payment.credits !== null
+    ? { uid, occurredAt, credits: { grant: -payment.credits } }
+    : { uid, occurredAt, purchase: { id: payment.id, status: "refunded", plan: null, ...NO_PERIOD } };
 }
 
 /**
@@ -144,39 +137,71 @@ export function periodDeltas(
   customerId: string | null,
   monthlyCredits: number | null,
 ): EntitlementDelta[] {
-  const patch = customerId !== null ? { customerId } : {};
-  if (monthlyCredits !== null) return [{ uid, occurredAt, patch, credits: { setAllowance: monthlyCredits } }];
-  return customerId !== null ? [{ uid, occurredAt, patch }] : [];
+  const link = customerId !== null ? { customerId } : {};
+  if (monthlyCredits !== null) return [{ uid, occurredAt, ...link, credits: { setAllowance: monthlyCredits } }];
+  return customerId !== null ? [{ uid, occurredAt, ...link }] : [];
+}
+
+/**
+ * Whether an event is old news about a purchase. Stripe dates events to the
+ * second, so an end can share its time with the change before it: the end
+ * holds, in whichever order the two arrive.
+ */
+function isStale(
+  known: Pick<EntitlementDoc, "status" | "updatedAt"> | undefined,
+  status: EntitlementStatus,
+  occurredAt: number,
+): boolean {
+  if (known === undefined) return false;
+  if (occurredAt === known.updatedAt) return isPaidStatus(status) && !isPaidStatus(known.status);
+  return occurredAt < known.updatedAt;
+}
+
+/**
+ * The purchase the account shows: Lifetime, else a running subscription, else
+ * what is over. Among equals, the one with the newest event.
+ */
+function bestPurchase(purchases: Purchase[]): Purchase | undefined {
+  const rank = ({ status }: Purchase) => (status === "lifetime" ? 2 : isPaidStatus(status) ? 1 : 0);
+  return purchases.sort((a, b) => rank(b) - rank(a) || b.updatedAt - a.updatedAt)[0];
 }
 
 /**
  * Applies one delta. `paid` always follows from the resulting status.
  *
- * Only a patch with fields besides `customerId` is stale-guarded. A
- * customerId-only patch (Stripe's subscription-mode
- * checkout.session.completed, a credit pack) merges without moving
- * `updatedAt`. Stripe stamps customer.subscription.created about a second
- * before the session event and delivers them in either order; if the link
- * moved the clock, the status patch would look stale and the account would
- * lose paid and trialUsed, which reopens the free trial.
+ * An event about a subscription or a Lifetime payment changes that purchase
+ * only, and the account then shows the best one it has. So Lifetime outlives
+ * the subscription the buyer had before, and canceling a duplicate
+ * subscription leaves the other. A metered plan's monthly allowance goes when
+ * the last running subscription ends (past_due still runs, unpaid and paused
+ * do not); purchased packs stay.
  *
- * Credit ops always apply, since a skipped grant would lose purchased
- * credits. Event-id dedupe keeps a replay from applying them twice.
+ * An event that is not about one of them has no clock. A customer link
+ * (Stripe's checkout.session.completed) cannot hide the subscription event it
+ * races with, and paid credits apply however late they arrive, since a
+ * skipped grant would lose what someone bought. Event-id dedupe keeps a
+ * replay from applying them twice.
  */
 export function applyDelta(current: EntitlementDoc, delta: EntitlementDelta): EntitlementDoc {
-  const { customerId, ...statusPatch } = delta.patch;
+  const { occurredAt, purchase, customerId, trialUsed, credits } = delta;
   let next = current;
-  if (Object.keys(statusPatch).length > 0) {
-    if (delta.occurredAt >= current.updatedAt) {
-      next = { ...current, ...delta.patch, updatedAt: delta.occurredAt };
-    }
-  } else if (customerId !== undefined && customerId !== current.customerId) {
-    next = { ...current, customerId };
+  // Even a stale event says that the account had its trial.
+  if (trialUsed === true && !current.trialUsed) next = { ...next, trialUsed };
+  if (purchase !== undefined) {
+    const { id, ...state } = purchase;
+    // A doc from before `purchases` has one clock, its own. Without it, a late
+    // event could bring back what that doc says is over.
+    const known = current.purchases[id] ?? (Object.keys(current.purchases).length === 0 ? current : undefined);
+    if (isStale(known, state.status, occurredAt)) return next;
+    const purchases = { ...current.purchases, [id]: { ...state, updatedAt: occurredAt } };
+    const all = Object.values(purchases);
+    next = { ...next, purchases, ...bestPurchase(all) };
+    const running = all.some(({ status }) => status !== "lifetime" && isPaidStatus(status));
+    if (state.status === "canceled" && !running) next = applyCredits(next, { setAllowance: null });
   }
-  if (delta.credits !== undefined) next = applyCredits(next, delta.credits);
-  if (next === current) return current;
-  next.paid = isPaidStatus(next.status);
-  return next;
+  if (customerId !== undefined && customerId !== current.customerId) next = { ...next, customerId };
+  if (credits !== undefined) next = applyCredits(next, credits);
+  return next === current ? current : { ...next, paid: isPaidStatus(next.status) };
 }
 
 export type ProcessOutcome = { outcome: "applied"; uids: string[] } | { outcome: "duplicate" } | { outcome: "ignored" };

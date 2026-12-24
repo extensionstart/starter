@@ -41,18 +41,34 @@ export interface EntitlementDoc {
   creditsAllowance: number | null;
   /** Trial-once: set for good when the first trial starts. */
   trialUsed: boolean;
-  /** Epoch ms of the event that produced this state, for the stale-event guard. */
+  /** Epoch ms of the event that produced this state. */
   updatedAt: number;
   // mirror:core-billing:end entitlement-fields
 
   /** The provider's customer id (Stripe cus_…), set by the first purchase. Never sent to the client. */
   customerId: string | null;
   /**
+   * Every subscription and Lifetime payment, by the provider's id. `status`
+   * and the plan fields around it show the best of them (applyDelta). Empty
+   * in a doc from before this field, until its next event.
+   */
+  purchases: Record<string, Purchase>;
+  /**
    * The pack part of creditsRemaining; the rest is allowance. Consume spends
    * allowance first, and the monthly reset replaces only the allowance, so
    * packs roll over. Never sent to the client.
    */
   packCreditsRemaining: number;
+}
+
+/** One subscription or Lifetime payment, as its own events left it. */
+export interface Purchase {
+  status: EntitlementStatus;
+  plan: string | null;
+  currentPeriodEnd: number | null;
+  cancelAtPeriodEnd: boolean;
+  /** Epoch ms of its newest event: an older one is stale. */
+  updatedAt: number;
 }
 
 // mirror:core-billing:start entitlement-status
@@ -72,6 +88,7 @@ export const DEFAULT_ENTITLEMENTS: EntitlementDoc = {
   updatedAt: 0,
   // mirror:core-billing:end entitlement-defaults
   customerId: null,
+  purchases: {},
   packCreditsRemaining: 0,
 };
 
@@ -81,9 +98,10 @@ export function hydrateDoc(data: unknown): EntitlementDoc {
 }
 
 /**
- * A credit change carried by a webhook. Unlike `patch`, it is relative (or
- * scoped to a billing period) and always applies: skipping it as stale would
- * lose purchased credits. Event-id dedupe keeps a replay from applying it twice.
+ * A credit change carried by a webhook. Unlike a purchase's state, it is
+ * relative (or scoped to a billing period) and always applies: skipping it as
+ * stale would lose purchased credits. Event-id dedupe keeps a replay from
+ * applying it twice.
  */
 export interface CreditsOp {
   /** Pack credits to add (they roll over). Negative on a refund; the balance stops at 0. */
@@ -91,7 +109,7 @@ export interface CreditsOp {
   /**
    * Resets the allowance: creditsRemaining becomes packCreditsRemaining +
    * amount, so unused allowance does not roll over. null clears the
-   * allowance (the subscription ended) and keeps the packs.
+   * allowance (the last subscription ended) and keeps the packs.
    */
   setAllowance?: number | null;
 }
@@ -101,8 +119,12 @@ export interface EntitlementDelta {
   uid: string;
   /** When the provider event happened (epoch ms), for the stale-event guard. */
   occurredAt: number;
-  /** Absolute values, stale-guarded unless customerId is the only field (see applyDelta). */
-  patch: Partial<Omit<EntitlementDoc, "updatedAt">>;
+  /** The subscription or Lifetime payment the event is about, as it stands now. */
+  purchase?: Omit<Purchase, "updatedAt"> & { id: string };
+  /** The provider's customer, when the event names one. */
+  customerId?: string;
+  /** The event is about a trial. */
+  trialUsed?: true;
   credits?: CreditsOp;
 }
 

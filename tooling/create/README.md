@@ -1,6 +1,6 @@
 # create-extstart
 
-The setup wizard for [ExtensionStart](https://extensionstart.com), the free, open-source (MIT) starter kit for browser extensions that charge money: sign-in, payments, a store-safe paywall and a backend you own.
+The setup wizard for [ExtensionStart](https://extensionstart.com), a free, open-source (MIT) Chrome extension starter kit with sign-in, payments, a store-safe paywall and a backend you own. The template runs on WXT, React and TypeScript, and builds for Chrome, Edge and Firefox.
 
 ```bash
 pnpm create extstart my-extension

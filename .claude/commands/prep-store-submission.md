@@ -54,6 +54,9 @@ and report a pass/fail checklist at the end.
    keeps only on the device (`chrome.storage`, never sent anywhere) is not collected in the
    store's sense: those categories stay "No", and the privacy policy says what stays on
    the device (its section "Data that stays on your device"). Then check:
+   - The dashboard has a privacy policy URL. In early 2027 Google requires one for every
+     new item and every update, also when the extension collects nothing
+     (https://developer.chrome.com/blog/cws-updates-dec-2026).
    - The privacy policy and terms in `apps/site` are deployed, linked, and have no
      `[FILL IN` left (`grep -rn "FILL IN" apps/site/src`).
    - In `apps/extension/site.config.ts`, `urls.docs`, `urls.privacy`, `urls.welcome` and

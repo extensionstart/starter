@@ -5,10 +5,12 @@
  * client input or env. Plain fetch and Web Crypto, no SDK, so the same file
  * runs on Node and on Deno.
  *
- * The checkout sets `external_customer_id` to the uid, and every webhook
- * carries it back as `data.customer.external_id`. Polar copies the
- * checkout's metadata (lookup key, credit amounts) onto the order and the
- * subscription, so the webhook path makes no API calls.
+ * The checkout puts the uid in its metadata, which Polar copies onto the
+ * order, the subscription and every renewal: that is who bought. The
+ * customer's own external id (also the uid, for the portal) says less, since
+ * Polar keeps one customer per email for everything the organization sells.
+ * What was bought comes from the metadata of the event's product, so it
+ * follows a plan change in the portal. The webhook path makes no API calls.
  *
  * Trials follow BILLING_TRIAL_DAYS as on Stripe: `allow_trial: false`
  * withholds the product's trial when the deploy offers none, and when the
@@ -22,15 +24,8 @@
  * try both, and so does verifyPolarWebhook.
  * crypto.subtle.verify compares in constant time.
  */
-import { parseCredits, toCatalog } from "./catalog.js";
-import {
-  periodDeltas,
-  purchaseDelta,
-  refundDelta,
-  subscriptionDelta,
-  subscriptionEndedDelta,
-  subscriptionStatus,
-} from "./entitlements.js";
+import { soldPlan, toCatalog } from "./catalog.js";
+import { periodDeltas, purchaseDelta, refundDelta, subscriptionDelta, subscriptionStatus } from "./entitlements.js";
 import {
   AlreadySubscribedError,
   NoBillingAccountError,
@@ -126,23 +121,13 @@ export function createPolarAdapter(config: PolarConfig): BillingAdapter {
       if (product === undefined) throw new PriceUnavailableError(input.lookupKey, "product");
       if (product.recurring_interval !== null && input.hasPaidPlan === true) throw new AlreadySubscribedError();
 
-      // Credit amounts live in the product's metadata (`credits` on packs,
-      // `monthly_credits` on metered plans). The server copies them into the
-      // checkout, so the webhook grants without an API call and a client
-      // never supplies an amount.
-      const metadata: Record<string, string> = { uid: input.uid, lookupKey: input.lookupKey };
-      const packCredits = product.metadata?.["credits"];
-      const monthlyCredits = product.metadata?.["monthly_credits"];
-      if (packCredits !== undefined) metadata["credits"] = packCredits;
-      if (monthlyCredits !== undefined) metadata["monthly_credits"] = monthlyCredits;
-
       const session = await request<{ url: string }>("/checkouts/", {
         method: "POST",
         body: JSON.stringify({
           products: [product.id],
           success_url: config.successUrl,
           external_customer_id: input.uid,
-          metadata,
+          metadata: { uid: input.uid },
           // Trial-once: trialEligible comes from the entitlement doc, so a
           // reinstall cannot reset it. Polar's own trial-abuse check (email
           // and card fingerprint) backs it up.
@@ -288,24 +273,8 @@ async function verifyPolarWebhook(
   };
 }
 
-interface PolarCustomer {
-  id?: string;
-  external_id?: string | null;
-}
-
-/** The external customer id, else metadata.uid. */
-function uidOf(object: Record<string, unknown>): string | null {
-  const customer = object["customer"] as PolarCustomer | undefined;
-  if (typeof customer?.external_id === "string" && customer.external_id !== "") {
-    return customer.external_id;
-  }
-  const metadata = (object["metadata"] ?? {}) as Record<string, unknown>;
-  const uid = metadata["uid"];
-  return typeof uid === "string" && uid !== "" ? uid : null;
-}
-
 function customerIdOf(object: Record<string, unknown>): string | null {
-  const customer = object["customer"] as PolarCustomer | undefined;
+  const customer = object["customer"] as { id?: string } | undefined;
   if (typeof customer?.id === "string") return customer.id;
   return typeof object["customer_id"] === "string" ? object["customer_id"] : null;
 }
@@ -314,10 +283,10 @@ function customerIdOf(object: Record<string, unknown>): string | null {
 function mapPolarEvent(event: PolarEvent): EntitlementDelta[] {
   const occurredAt = event.occurredAt;
   const object = event.data;
-  const metadata = (object["metadata"] ?? {}) as Record<string, unknown>;
-  const uid = uidOf(object);
-  if (uid === null) return [];
-  const lookupKey = typeof metadata["lookupKey"] === "string" ? metadata["lookupKey"] : null;
+  const uid = (object["metadata"] as Record<string, unknown> | undefined)?.["uid"];
+  if (typeof uid !== "string" || uid === "") return [];
+  const id = String(object["id"]); // the order's or the subscription's
+  const plan = soldPlan((object["product"] as PolarProduct | null | undefined)?.metadata);
   const periodEnd = object["current_period_end"];
   const currentPeriodEnd = typeof periodEnd === "string" ? Date.parse(periodEnd) : null;
 
@@ -326,18 +295,19 @@ function mapPolarEvent(event: PolarEvent): EntitlementDelta[] {
       const customerId = customerIdOf(object);
       const billingReason = object["billing_reason"];
       if (billingReason === "purchase" || billingReason === undefined) {
-        const credits = parseCredits(metadata["credits"]);
+        if (plan === null) return [];
+        const { lookupKey, credits } = plan;
         // An order tied to a subscription is never Lifetime.
         if (credits === null && object["subscription_id"] != null) {
           return periodDeltas(uid, occurredAt, customerId, null);
         }
-        return [purchaseDelta(uid, occurredAt, { customerId, lookupKey, credits })];
+        return [purchaseDelta(uid, occurredAt, { id, customerId, lookupKey, credits })];
       }
       // The order that starts a subscription (a trial's zero-amount one
       // too) and every renewal open a billing period; a plan change
       // (subscription_update) opens none.
       if (billingReason === "subscription_create" || billingReason === "subscription_cycle") {
-        return periodDeltas(uid, occurredAt, customerId, parseCredits(metadata["monthly_credits"]));
+        return periodDeltas(uid, occurredAt, customerId, plan?.monthlyCredits ?? null);
       }
       return [];
     }
@@ -347,17 +317,23 @@ function mapPolarEvent(event: PolarEvent): EntitlementDelta[] {
     case "subscription.updated":
     case "subscription.uncanceled":
     case "subscription.past_due":
-    case "subscription.canceled": {
+    case "subscription.canceled":
+    case "subscription.revoked": {
       // Polar sends `canceled` for a cancel at period end too, and access
       // lasts until `revoked`, so the status field decides. An immediate
-      // cancellation carries status canceled and cuts access.
+      // cancellation carries status canceled and cuts access. So does a move
+      // to a product the kit does not sell: customers change plans in Polar's
+      // portal, to any public product.
       const status =
-        subscriptionStatus(object["status"]) ?? (event.type === "subscription.canceled" ? "canceled" : undefined);
+        event.type === "subscription.revoked" || plan === null
+          ? "canceled"
+          : (subscriptionStatus(object["status"]) ?? (event.type === "subscription.canceled" ? "canceled" : undefined));
       if (status === undefined) return [];
       return [
         subscriptionDelta(uid, occurredAt, {
+          id,
           status,
-          plan: lookupKey,
+          plan: plan?.lookupKey ?? null,
           currentPeriodEnd,
           cancelAtPeriodEnd: object["cancel_at_period_end"] === true,
           customerId: customerIdOf(object),
@@ -365,16 +341,14 @@ function mapPolarEvent(event: PolarEvent): EntitlementDelta[] {
       ];
     }
 
-    case "subscription.revoked":
-      return [subscriptionEndedDelta(uid, occurredAt)];
-
     case "order.refunded": {
       // Polar sends this for partial refunds too; only a full one takes the
-      // purchase back. A subscription's refund ends it through subscription.revoked.
+      // purchase back. A refund does not end a subscription: canceling it
+      // does, in its own event.
       if (object["status"] !== "refunded") return [];
-      const credits = parseCredits(metadata["credits"]);
+      const credits = plan?.credits ?? null;
       if (credits === null && object["subscription_id"] != null) return [];
-      return [refundDelta(uid, occurredAt, credits)];
+      return [refundDelta(uid, occurredAt, { id, credits })];
     }
 
     default:

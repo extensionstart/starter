@@ -20,7 +20,6 @@ function encodeStripe(event: CanonicalEvent): StripeEvent {
         data: {
           object: {
             mode: "subscription",
-            client_reference_id: event.uid,
             customer: event.customerId,
             metadata: { uid: event.uid, lookupKey: "premium_monthly" },
           },
@@ -35,7 +34,7 @@ function encodeStripe(event: CanonicalEvent): StripeEvent {
           object: {
             mode: "payment",
             payment_status: "paid",
-            client_reference_id: event.uid,
+            payment_intent: `pi_${event.paymentId ?? "1"}`,
             // Set because checkout asks for customer_creation "always"; a
             // payment session without it completes with customer: null.
             customer: event.customerId,
@@ -50,7 +49,7 @@ function encodeStripe(event: CanonicalEvent): StripeEvent {
         created: at,
         data: {
           object: {
-            id: "sub_1",
+            id: event.subscriptionId ?? "sub_1",
             status: event.status,
             customer: event.customerId,
             cancel_at_period_end: event.cancelAtPeriodEnd ?? false,
@@ -87,7 +86,29 @@ function encodeStripe(event: CanonicalEvent): StripeEvent {
         type: "customer.subscription.deleted",
         created: at,
         data: {
-          object: { id: "sub_1", status: "canceled", customer: "c1", metadata: { uid: event.uid } },
+          object: {
+            id: event.subscriptionId ?? "sub_1",
+            status: "canceled",
+            customer: "c1",
+            metadata: { uid: event.uid },
+          },
+        },
+      };
+    case "foreignPurchase":
+      return {
+        id: event.eventId,
+        type: "checkout.session.completed",
+        created: at,
+        data: {
+          // A Payment Link: its address takes any ?client_reference_id=.
+          object: {
+            mode: "payment",
+            payment_status: "paid",
+            payment_intent: "pi_link",
+            client_reference_id: event.uid,
+            customer: null,
+            metadata: {},
+          },
         },
       };
     case "refund":
@@ -100,7 +121,11 @@ function encodeStripe(event: CanonicalEvent): StripeEvent {
           // An empty uid is a charge the kit did not create (the contract's
           // "unknown event" case): no metadata, so no deltas.
           // `refunded` is true once the whole amount is refunded.
-          object: { refunded: event.kind === "refund", metadata: event.uid ? { uid: event.uid } : {} },
+          object: {
+            refunded: event.kind === "refund",
+            payment_intent: `pi_${(event.kind === "refund" ? event.paymentId : undefined) ?? "1"}`,
+            metadata: event.uid ? { uid: event.uid } : {},
+          },
         },
       };
   }

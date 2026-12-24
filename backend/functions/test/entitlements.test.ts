@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { applyDelta, isPaidStatus, processWebhookResult, subscriptionStatus } from "../src/billing/entitlements.js";
-import { hydrateDoc, type EntitlementDoc, type EntitlementStatus, type WebhookResult } from "../src/billing/types.js";
+import {
+  hydrateDoc,
+  type EntitlementDelta,
+  type EntitlementDoc,
+  type EntitlementStatus,
+  type WebhookResult,
+} from "../src/billing/types.js";
 import { memoryPorts } from "./fakes.js";
 
 const T1 = 1_700_000_000_000;
@@ -22,47 +28,34 @@ it("isPaidStatus: trialing, active, past_due (grace) and lifetime are paid; noth
 });
 
 it("subscriptionStatus reads only the provider statuses it knows", () => {
-  expect(subscriptionStatus("unpaid")).toBe("canceled");
-  for (const status of ["incomplete", "constructor", "toString", undefined, 1]) {
+  for (const status of ["unpaid", "paused", "trial_ended"]) expect(subscriptionStatus(status), status).toBe("canceled");
+  for (const status of ["incomplete", "incomplete_expired", "constructor", "toString", undefined, 1]) {
     expect(subscriptionStatus(status), String(status)).toBeUndefined();
   }
 });
 
 describe("applyDelta", () => {
-  it("derives paid from the resulting status, never from the patch", () => {
-    const canceled = applyDelta(doc({ status: "active", paid: true, updatedAt: T1 }), {
-      uid: "u1",
-      occurredAt: T2,
-      patch: { status: "canceled" },
-    });
-    expect(canceled.paid).toBe(false);
+  const subscription = (status: EntitlementStatus, occurredAt: number, customerId?: string): EntitlementDelta => ({
+    uid: "u1",
+    occurredAt,
+    purchase: { id: "sub_1", status, plan: "premium_monthly", currentPeriodEnd: null, cancelAtPeriodEnd: false },
+    ...(customerId !== undefined ? { customerId } : {}),
+    ...(status === "trialing" ? { trialUsed: true } : {}),
+  });
+  const run = (...deltas: EntitlementDelta[]) => deltas.reduce(applyDelta, doc());
+
+  it("derives paid from the resulting status", () => {
+    expect(run(subscription("active", T1)).paid).toBe(true);
+    expect(run(subscription("active", T1), subscription("canceled", T2)).paid).toBe(false);
   });
 
-  it("checkout/subscription race: a link-only patch never shadows the status patch", () => {
+  it("checkout/subscription race: a customer link has no clock, so it hides nothing", () => {
     // Stripe stamps customer.subscription.created about a second before
     // checkout.session.completed and delivers them in either order. When
-    // completed lands first, its customerId-only patch must not move the
-    // clock, or the status patch (paid, trialUsed) is dropped and the same
-    // customer can claim a second free trial.
-    const afterCompleted = applyDelta(doc(), {
-      uid: "u1",
-      occurredAt: T2, // completed is stamped later
-      patch: { customerId: "cus_1" },
-    });
-    expect(afterCompleted.customerId).toBe("cus_1");
-    expect(afterCompleted.updatedAt).toBe(0); // clock-neutral
-
-    const afterSubscription = applyDelta(afterCompleted, {
-      uid: "u1",
-      occurredAt: T1, // subscription.created is stamped earlier
-      patch: {
-        status: "trialing",
-        plan: "premium_monthly",
-        customerId: "cus_1",
-        trialUsed: true,
-      },
-    });
-    expect(afterSubscription).toMatchObject({
+    // completed lands first, the older subscription event must still count,
+    // or the account has no paid plan and can claim a second free trial.
+    const after = run({ uid: "u1", occurredAt: T2, customerId: "cus_1" }, subscription("trialing", T1, "cus_1"));
+    expect(after).toMatchObject({
       paid: true,
       status: "trialing",
       trialUsed: true,
@@ -71,37 +64,28 @@ describe("applyDelta", () => {
     });
   });
 
-  it("credit-only deltas are clock-neutral too (empty patch never advances updatedAt)", () => {
-    // invoice.paid for a metered plan carries patch:{} + a credits op; if it
-    // advanced the clock it could shadow the subscription.updated it races
-    // with at every cycle renewal.
-    const afterCredits = applyDelta(doc({ status: "active", paid: true, updatedAt: T1 }), {
-      uid: "u1",
-      occurredAt: T2,
-      patch: {},
-      credits: { setAllowance: 1000 },
-    });
-    expect(afterCredits.creditsAllowance).toBe(1000);
-    expect(afterCredits.updatedAt).toBe(T1);
-
-    const afterStatus = applyDelta(afterCredits, {
-      uid: "u1",
-      occurredAt: T1 + 1, // between T1 and T2: must still apply
-      patch: { status: "past_due" },
-    });
-    expect(afterStatus.status).toBe("past_due");
+  it("credits have no clock either: a late grant is never lost, and a period's reset hides nothing", () => {
+    const after = run(
+      subscription("active", T1),
+      // invoice.paid races with the subscription's own update at every renewal.
+      { uid: "u1", occurredAt: T2, credits: { setAllowance: 1000 } },
+      subscription("past_due", T1 + 1),
+      { uid: "u1", occurredAt: T1 - 1, credits: { grant: 500 } },
+    );
+    expect(after).toMatchObject({ status: "past_due", creditsAllowance: 1000, creditsRemaining: 1500 });
   });
 
-  it("credit ops are not stale-guarded (a late grant must never be lost)", () => {
-    const current = doc({ status: "active", paid: true, updatedAt: T2, creditsRemaining: 100, creditsAllowance: 1000 });
-    const next = applyDelta(current, {
-      uid: "u1",
-      occurredAt: T1, // older than updatedAt
-      patch: { status: "canceled" },
-      credits: { grant: 500 },
-    });
-    // The stale patch is skipped, the grant lands, updatedAt is untouched.
-    expect(next).toMatchObject({ status: "active", paid: true, creditsRemaining: 600, updatedAt: T2 });
+  it("a late event changes nothing but trialUsed", () => {
+    const current = run(subscription("active", T2), { uid: "u1", occurredAt: T2, credits: { setAllowance: 1000 } });
+    // The end of an earlier unpaid spell, delivered after the customer paid.
+    expect(applyDelta(current, subscription("canceled", T1))).toBe(current);
+    expect(applyDelta(current, subscription("trialing", T1))).toEqual({ ...current, trialUsed: true });
+  });
+
+  it("a doc from before `purchases` still has its clock: a late event cannot bring back what ended", () => {
+    const old = doc({ status: "canceled", updatedAt: T2 });
+    expect(applyDelta(old, subscription("active", T1))).toBe(old);
+    expect(applyDelta(old, subscription("active", T2 + 1)).paid).toBe(true);
   });
 });
 
@@ -109,7 +93,7 @@ function result(deltas: WebhookResult["deltas"], eventId = "evt_1"): WebhookResu
   return { eventId, deltas };
 }
 
-const grant = result([{ uid: "u1", occurredAt: T1, patch: {}, credits: { grant: 500 } }], "evt_grant");
+const grant = result([{ uid: "u1", occurredAt: T1, credits: { grant: 500 } }], "evt_grant");
 
 describe("processWebhookResult", () => {
   it("a failure after a grant committed cannot grant twice; the retry mirrors the claim", async () => {
@@ -126,8 +110,8 @@ describe("processWebhookResult", () => {
     const ports = memoryPorts();
     await processWebhookResult(
       result([
-        { uid: "u1", occurredAt: T1, patch: {}, credits: { grant: 500 } },
-        { uid: "u1", occurredAt: T1, patch: {}, credits: { grant: 200 } },
+        { uid: "u1", occurredAt: T1, credits: { grant: 500 } },
+        { uid: "u1", occurredAt: T1, credits: { grant: 200 } },
       ]),
       ports.store,
       ports.claims,
